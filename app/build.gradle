@@ -232,8 +232,9 @@ dependencies {
     implementation 'org.jcodec:jcodec:0.2.5'
     implementation 'com.squareup.okhttp3:okhttp:5.5.0'
     implementation 'org.jmdns:jmdns:3.6.3'
-    // In-app QR scanner. transitive=false + core 3.3.0 keeps minSdk 21 support (per the library README).
-    implementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
+    // In-app QR scanner. Its AndroidX deps are required (the scanner crashed without them);
+    // only zxing core is pinned to 3.3.0, which still runs on minSdk 21.
+    implementation('com.journeyapps:zxing-android-embedded:4.3.0') { exclude group: 'com.google.zxing' }
     implementation 'com.google.zxing:core:3.3.0'
     implementation 'com.github.cgutman:ShieldControllerExtensions:1.0.1'
 
