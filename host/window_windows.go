@@ -74,7 +74,7 @@ func pickFile(filterSpec, titleText string) (string, bool) {
 		defer windows.CoUninitialize()
 	}
 	buf := make([]uint16, 1024)
-	filter := windows.StringToUTF16(filterSpec)
+	filter := win32Filter(filterSpec)
 	title, _ := windows.UTF16PtrFromString(titleText)
 	owner, _, _ := getFgWindow.Call()
 	ofn := openFileName{owner: owner, filter: &filter[0], file: &buf[0], maxFile: uint32(len(buf)), title: title,

@@ -145,8 +145,8 @@ func (u *UI) Handler() http.Handler {
 		}
 		type item struct {
 			Name, Source, Exe, Key string
-			OnPhone, Hidden       bool
-			Cover                 int64 // cover file mtime, 0 = none (also busts the <img> cache)
+			OnPhone, Hidden        bool
+			Cover                  int64 // cover file mtime, 0 = none (also busts the <img> cache)
 		}
 		custom := map[string]string{}
 		for _, g := range u.app.Cfg().CustomGames {

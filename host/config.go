@@ -13,12 +13,12 @@ type Config struct {
 	SunshineUser string `json:"sunshine_user"`
 	// SunshinePassword holds the Sunshine web UI password encrypted with Windows DPAPI
 	// (only this Windows user can decrypt it). Set it with `gamebridge-cli set-password`.
-	SunshinePassword string       `json:"sunshine_password_dpapi,omitempty"`
-	ScanSteam        bool         `json:"scan_steam"`
-	ScanEpic         bool         `json:"scan_epic"`
-	CustomGames      []CustomGame `json:"custom_games"`
-	MappingEnabled   bool         `json:"mapping_enabled"`
-	Profiles         []Profile    `json:"profiles"`
+	SunshinePassword string              `json:"sunshine_password_dpapi,omitempty"`
+	ScanSteam        bool                `json:"scan_steam"`
+	ScanEpic         bool                `json:"scan_epic"`
+	CustomGames      []CustomGame        `json:"custom_games"`
+	MappingEnabled   bool                `json:"mapping_enabled"`
+	Profiles         []Profile           `json:"profiles"`
 	Games            map[string]GameMeta `json:"games,omitempty"` // by Game.Key()
 }
 

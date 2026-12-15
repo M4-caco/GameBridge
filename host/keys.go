@@ -1,6 +1,9 @@
 package main
 
-import "unsafe"
+import (
+	"unicode/utf16"
+	"unsafe"
+)
 
 // Win32 SendInput structures, kept platform-neutral so their amd64 layout is unit-tested on any OS.
 type keyboardInput struct {
@@ -119,4 +122,10 @@ func buildInputs(o Output) [][40]byte {
 		put(mouseInput{typ: inputMouse, dx: int32(o.DX), dy: int32(o.DY), flags: mouseeventfMove})
 	}
 	return recs
+}
+
+// win32Filter encodes an OPENFILENAME filter ("label\x00pattern\x00..."). It contains NULs on purpose,
+// which windows.StringToUTF16 rejects, and must end with a double NUL.
+func win32Filter(spec string) []uint16 {
+	return append(utf16.Encode([]rune(spec)), 0, 0)
 }

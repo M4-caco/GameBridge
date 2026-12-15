@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -259,5 +260,16 @@ func TestPairLinkAndApproval(t *testing.T) {
 	polls = -1000
 	if got, _ := s.ApprovePairings("1111", time.Now().Add(50*time.Millisecond), 10*time.Millisecond); len(got) != 0 {
 		t.Fatalf("expected no approvals, got %v", got)
+	}
+}
+
+func TestWin32Filter(t *testing.T) {
+	f := win32Filter("Jogos (*.exe)\x00*.exe\x00")
+	n := len(f)
+	if f[n-1] != 0 || f[n-2] != 0 || f[n-3] != 0 { // spec's own trailing NUL + double terminator
+		t.Fatalf("filter not double-NUL terminated: %v", f[n-4:])
+	}
+	if string(utf16.Decode(f[:13])) != "Jogos (*.exe)" || f[13] != 0 {
+		t.Fatal("label not encoded")
 	}
 }

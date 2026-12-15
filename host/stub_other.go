@@ -23,4 +23,4 @@ func openAppWindow(string)                                               {}
 func sunshineService() (bool, bool)                                      { return false, false }
 func startSunshine() error                                               { return errWinOnly }
 func installSunshine() error                                             { return errWinOnly }
-func pickImage() (string, bool) { return "", false }
+func pickImage() (string, bool)                                          { return "", false }
