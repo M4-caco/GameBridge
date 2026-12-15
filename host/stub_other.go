@@ -24,3 +24,4 @@ func sunshineService() (bool, bool)                                      { retur
 func startSunshine() error                                               { return errWinOnly }
 func installSunshine() error                                             { return errWinOnly }
 func pickImage() (string, bool)                                          { return "", false }
+func installedApps() []InstalledApp                                      { return nil }

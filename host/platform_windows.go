@@ -156,3 +156,39 @@ func unprotect(b64 string) (string, error) {
 func openURL(u string) {
 	windows.ShellExecute(0, syscall.StringToUTF16Ptr("open"), syscall.StringToUTF16Ptr(u), nil, nil, windows.SW_SHOWNORMAL)
 }
+
+// installedApps reads Windows' installed-programs list (machine 64/32-bit and current user).
+func installedApps() []InstalledApp {
+	var out []InstalledApp
+	roots := []struct {
+		k    registry.Key
+		path string
+	}{
+		{registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`},
+		{registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall`},
+		{registry.CURRENT_USER, `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`},
+	}
+	seen := map[string]bool{}
+	for _, r := range roots {
+		k, err := registry.OpenKey(r.k, r.path, registry.ENUMERATE_SUB_KEYS)
+		if err != nil {
+			continue
+		}
+		names, _ := k.ReadSubKeyNames(-1)
+		k.Close()
+		for _, n := range names {
+			sk, err := registry.OpenKey(r.k, r.path+`\`+n, registry.QUERY_VALUE)
+			if err != nil {
+				continue
+			}
+			get := func(v string) string { s, _, _ := sk.GetStringValue(v); return s }
+			a := InstalledApp{Name: get("DisplayName"), Publisher: get("Publisher"), InstallLocation: get("InstallLocation"), DisplayIcon: get("DisplayIcon")}
+			sk.Close()
+			if a.Name != "" && !seen[a.Name] {
+				seen[a.Name] = true
+				out = append(out, a)
+			}
+		}
+	}
+	return out
+}

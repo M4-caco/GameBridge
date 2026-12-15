@@ -160,3 +160,24 @@ func TestAutomaticCoverSources(t *testing.T) {
 		t.Fatal("game without a source should be marked, not retried forever")
 	}
 }
+
+func TestScanEA(t *testing.T) {
+	dir := t.TempDir()
+	fc := filepath.Join(dir, "EA FC 26")
+	os.MkdirAll(fc, 0o755)
+	os.WriteFile(filepath.Join(fc, "FC26.exe"), bytes.Repeat([]byte{1}, 5000), 0o644)
+	os.WriteFile(filepath.Join(fc, "Cleanup.exe"), bytes.Repeat([]byte{1}, 9000), 0o644)
+	other := filepath.Join(dir, "Sims")
+	os.MkdirAll(other, 0o755)
+	os.WriteFile(filepath.Join(other, "TS4.exe"), []byte("x"), 0o644)
+	g := ScanEA([]InstalledApp{
+		{Name: "EA SPORTS FC™ 26", Publisher: "Electronic Arts", InstallLocation: fc},                                                               // exe found by size, cleanup ignored
+		{Name: "The Sims 4", Publisher: "Electronic Arts Inc.", InstallLocation: other, DisplayIcon: `"` + filepath.Join(other, "TS4.exe") + `",0`}, // exe from DisplayIcon
+		{Name: "EA app", Publisher: "Electronic Arts", InstallLocation: dir},
+		{Name: "EA AntiCheat", Publisher: "Electronic Arts", InstallLocation: dir},
+		{Name: "Steam", Publisher: "Valve", InstallLocation: dir},
+	})
+	if len(g) != 2 || g[0].ID != filepath.Join(fc, "FC26.exe") || g[1].ID != filepath.Join(other, "TS4.exe") || g[0].Source != "EA" {
+		t.Fatalf("got %+v", g)
+	}
+}

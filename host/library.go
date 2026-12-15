@@ -200,6 +200,48 @@ func epicCovers(catcache string) map[string]string {
 	return out
 }
 
+// InstalledApp is one entry of Windows' "installed programs" list (Uninstall registry keys).
+type InstalledApp struct {
+	Name, Publisher, InstallLocation, DisplayIcon string
+}
+
+// ScanEA picks EA app games from the installed-programs list (the EA app keeps its own library encrypted).
+// The game exe comes from DisplayIcon; otherwise the biggest .exe in the install folder.
+func ScanEA(apps []InstalledApp) []Game {
+	var games []Game
+	for _, a := range apps {
+		low := strings.ToLower(a.Name)
+		if !strings.Contains(strings.ToLower(a.Publisher), "electronic arts") || a.InstallLocation == "" ||
+			low == "ea app" || strings.Contains(low, "anticheat") || strings.Contains(low, "anti-cheat") || strings.Contains(low, "origin") {
+			continue
+		}
+		exe := strings.Trim(strings.SplitN(a.DisplayIcon, ",", 2)[0], `" `)
+		if !strings.EqualFold(filepath.Ext(exe), ".exe") || !fileExists(exe) {
+			exe = biggestExe(a.InstallLocation)
+		}
+		if exe == "" {
+			continue
+		}
+		games = append(games, Game{Name: a.Name, Source: "EA", ID: exe, Cmd: `"` + exe + `"`, WorkDir: filepath.Dir(exe)})
+	}
+	return games
+}
+
+func biggestExe(dir string) string {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.exe"))
+	best, size := "", int64(0)
+	for _, f := range files {
+		low := strings.ToLower(filepath.Base(f))
+		if strings.Contains(low, "unins") || strings.Contains(low, "crash") || strings.Contains(low, "setup") || strings.Contains(low, "cleanup") {
+			continue
+		}
+		if st, err := os.Stat(f); err == nil && st.Size() > size {
+			best, size = f, st.Size()
+		}
+	}
+	return best
+}
+
 // CustomToGame turns a user entry into a direct launch command.
 func CustomToGame(c CustomGame) Game {
 	cmd := `"` + c.Exe + `"`

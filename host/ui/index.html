@@ -85,7 +85,7 @@
   .game .name { font-weight: 700; font-size: 14.5px; line-height: 1.25; padding-right: 26px; word-break: break-word; }
   .game .meta { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
   .tag { font-size: 10px; font-weight: 800; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px; background: var(--card-hi); color: var(--dim); }
-  .tag.steam { color: #9BC4F2; } .tag.epic { color: #E6E6E6; } .tag.custom { color: var(--orange); } .tag.off { color: var(--text); background: #444; }
+  .tag.steam { color: #9BC4F2; } .tag.epic { color: #E6E6E6; } .tag.ea { color: #FF6B6B; } .tag.custom { color: var(--orange); } .tag.off { color: var(--text); background: #444; }
   .onphone { display: flex; align-items: center; gap: 5px; }
   .more { position: absolute; right: -4px; bottom: 18px; border: 0; background: none; color: var(--dim); cursor: pointer;
     font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 4px; letter-spacing: 1px; }
@@ -380,7 +380,7 @@ function renderGames() {
     if (g.Cover) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = "/cover?t=" + TOKEN + "&k=" + encodeURIComponent(g.Key) + "&v=" + g.Cover; cov.append(img); }
     else { const ph = el("div", "ph"); ph.append(el("div", "ini", g.Name.trim().charAt(0).toUpperCase()), el("div", "pn", g.Name)); cov.append(ph); }
     const meta = el("div", "meta");
-    meta.append(el("span", "tag " + ({ Steam: "steam", Epic: "epic", Custom: "custom" }[g.Source] || ""), g.Source === "Custom" ? "EXE" : g.Source.toUpperCase()));
+    meta.append(el("span", "tag " + ({ Steam: "steam", Epic: "epic", EA: "ea", Custom: "custom" }[g.Source] || ""), g.Source === "Custom" ? "EXE" : g.Source.toUpperCase()));
     if (g.Hidden) meta.append(el("span", "tag off", "OCULTO"));
     else { const on = el("span", "onphone"); on.append(el("span", "dot " + (g.OnPhone ? "ok" : "")), g.OnPhone ? "No celular" : "Pendente"); meta.append(on); }
     const more = el("button", "more", "⋯"); more.setAttribute("aria-label", "Opções de " + g.Name);

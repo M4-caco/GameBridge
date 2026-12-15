@@ -33,6 +33,7 @@ func scanAll(c Config) ([]Game, []error) {
 			errs = append(errs, fmt.Errorf("Epic: %w", err))
 		}
 	}
+	games = append(games, ScanEA(installedApps())...)
 	for _, cg := range c.CustomGames {
 		if _, err := os.Stat(cg.Exe); err != nil {
 			errs = append(errs, fmt.Errorf("%s: executável não encontrado (%s)", cg.Name, cg.Exe))
