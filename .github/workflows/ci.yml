@@ -119,6 +119,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+
       - uses: actions/download-artifact@v7
         with:
           name: GameBridge-apk
@@ -148,22 +152,12 @@ jobs:
             sleep 4
             adb exec-out screencap -p > shots/inicio-paisagem.png
             adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml shots/inicio-paisagem.xml
-            adb shell settings put system user_rotation 0
-            sleep 3
-            adb shell pm grant app.gamebridge.debug android.permission.CAMERA || true
-            adb logcat -c
-            adb shell uiautomator dump /sdcard/ui2.xml && adb pull /sdcard/ui2.xml shots/ui2.xml
-            b=$(grep -o 'resource-id="app.gamebridge.debug:id/scanQrBig"[^>]*bounds="[^"]*"' shots/ui2.xml | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-            set -- $b
-            adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
-            sleep 5
-            adb exec-out screencap -p > shots/leitor-qr.png
-            adb logcat -d -b crash > shots/crash.txt
-            adb shell pidof app.gamebridge.debug > shots/app-vivo.txt || echo "APP FECHOU" > shots/app-vivo.txt
+            bash .github/scripts/tap-qr.sh
 
       - name: Publicar prints na branch "screens"
         run: |
           cd shots
+          rm -rf .git
           git init -q && git checkout -q -b screens
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "prints de $GITHUB_SHA"
