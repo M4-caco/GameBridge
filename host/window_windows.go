@@ -1,13 +1,24 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+// closeOtherInstances ends other gamebridge.exe processes (used when a newer version starts).
+func closeOtherInstances() {
+	cmd := exec.Command("taskkill", "/F", "/IM", "gamebridge.exe", "/FI", fmt.Sprintf("PID ne %d", os.Getpid()))
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	cmd.Run()
+	time.Sleep(500 * time.Millisecond) // let the old one release its tray icon
+}
 
 // openAppWindow opens the UI as a standalone app window (Edge app mode, built into Windows 10/11).
 func openAppWindow(url string) {

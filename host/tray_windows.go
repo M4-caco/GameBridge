@@ -13,9 +13,12 @@ var iconICO []byte
 
 // runTray starts the window UI plus a small tray icon to reopen it. A second launch just reopens the window.
 func runTray(path string) error {
-	if url, ok := runningInstance(path); ok {
-		openAppWindow(url)
-		return nil
+	if url, ver, ok := runningInstance(path); ok {
+		if ver == version {
+			openAppWindow(url)
+			return nil
+		}
+		closeOtherInstances() // an older version is still in the tray: replace it
 	}
 	app, err := NewApp(path)
 	if err != nil {

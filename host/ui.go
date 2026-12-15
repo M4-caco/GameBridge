@@ -82,7 +82,7 @@ func (u *UI) Handler() http.Handler {
 			"profiles": c.Profiles,
 		}, nil
 	})
-	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, nil })
+	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
 	api("POST /api/login", func(r *http.Request) (any, error) {
 		var in struct{ User, Pass string }
 		if err := body(r, &in); err != nil {
@@ -202,23 +202,26 @@ func (u *UI) Serve(ln net.Listener) error {
 
 func instanceFile(cfgPath string) string { return filepath.Join(filepath.Dir(cfgPath), "instance.url") }
 
-// runningInstance returns the window URL of an already running GameBridge, if any.
-func runningInstance(cfgPath string) (string, bool) {
+// runningInstance returns the window URL and version of an already running GameBridge, if any.
+// Versions before 0.4 report no version.
+func runningInstance(cfgPath string) (url, ver string, ok bool) {
 	b, err := os.ReadFile(instanceFile(cfgPath))
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
-	url := strings.TrimSpace(string(b))
+	url = strings.TrimSpace(string(b))
 	tok := url[strings.LastIndex(url, "=")+1:]
 	req, _ := http.NewRequest("GET", strings.Replace(url, "/?t="+tok, "/api/ping", 1), nil)
 	if req == nil {
-		return "", false
+		return "", "", false
 	}
 	req.Header.Set("X-GB-Token", tok)
 	resp, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
-	resp.Body.Close()
-	return url, resp.StatusCode == 200
+	defer resp.Body.Close()
+	var p struct{ Version string }
+	json.NewDecoder(resp.Body).Decode(&p)
+	return url, p.Version, resp.StatusCode == 200
 }
