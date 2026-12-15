@@ -1,0 +1,208 @@
+package main
+
+import (
+	"encoding/base64"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
+)
+
+// App is the shared state behind the tray icon and the window UI.
+type App struct {
+	path string
+
+	mu        sync.Mutex
+	cfg       Config
+	mapStop   chan struct{}
+	mapStatus string
+	pair      PairInfo
+}
+
+type PairInfo struct {
+	QR      string    `json:"qr"` // data: URI of the PNG
+	PIN     string    `json:"pin"`
+	IP      string    `json:"ip"`
+	Until   time.Time `json:"until"`
+	State   string    `json:"state"` // waiting | paired | expired | error
+	Message string    `json:"message"`
+}
+
+func NewApp(path string) (*App, error) {
+	c, err := LoadConfig(path)
+	if err != nil {
+		return nil, err
+	}
+	return &App{path: path, cfg: c}, nil
+}
+
+func (a *App) Cfg() Config { a.mu.Lock(); defer a.mu.Unlock(); return a.cfg }
+
+// update applies f to the config and saves it.
+func (a *App) update(f func(*Config)) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	f(&a.cfg)
+	return SaveConfig(a.path, a.cfg)
+}
+
+func (a *App) client() (*Sunshine, error) {
+	c := a.Cfg()
+	pass, err := unprotect(c.SunshinePassword)
+	if err != nil {
+		return nil, errNeedLogin
+	}
+	return NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+}
+
+var errNeedLogin = errors.New("entre com o usuário e a senha do Sunshine")
+
+// Login checks the credentials against Sunshine before storing them (DPAPI-encrypted).
+func (a *App) Login(user, pass string) error {
+	user = strings.TrimSpace(user)
+	if user == "" || pass == "" {
+		return errors.New("preencha usuário e senha")
+	}
+	s, err := NewSunshine(a.Cfg().SunshineURL, user, pass)
+	if err != nil {
+		return err
+	}
+	if err := s.Ping(); err != nil {
+		if strings.Contains(err.Error(), "401") {
+			return errors.New("usuário ou senha incorretos")
+		}
+		return errors.New("não consegui falar com o Sunshine; ele está instalado e aberto?")
+	}
+	enc, err := protect(pass)
+	if err != nil {
+		return err
+	}
+	return a.update(func(c *Config) { c.SunshineUser, c.SunshinePassword = user, enc })
+}
+
+func (a *App) SunshineState() (state, msg string) {
+	s, err := a.client()
+	if err != nil {
+		return "login", err.Error()
+	}
+	if err := s.Ping(); err != nil {
+		if strings.Contains(err.Error(), "401") {
+			return "login", "a senha do Sunshine mudou; entre de novo"
+		}
+		return "offline", "Sunshine não está respondendo"
+	}
+	return "ok", "Sunshine conectado"
+}
+
+func (a *App) Sync() (string, error) {
+	if _, err := a.client(); err != nil {
+		return "", err
+	}
+	return syncNow(a.Cfg())
+}
+
+func (a *App) SetMapping(on bool) error {
+	if err := a.update(func(c *Config) { c.MappingEnabled = on }); err != nil {
+		return err
+	}
+	a.applyMapping(on)
+	return nil
+}
+
+// applyMapping starts/stops the mapper without touching the saved preference.
+func (a *App) applyMapping(on bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if on && a.mapStop == nil {
+		a.mapStop = make(chan struct{})
+		go runMapper(a.mapStop, a.Cfg, func(s string) { a.mu.Lock(); a.mapStatus = s; a.mu.Unlock() })
+	} else if !on && a.mapStop != nil {
+		close(a.mapStop)
+		a.mapStop = nil
+		a.mapStatus = ""
+	}
+}
+
+func (a *App) MapStatus() string { a.mu.Lock(); defer a.mu.Unlock(); return a.mapStatus }
+
+func (a *App) AddGame(name, exe string) error {
+	name, exe = strings.TrimSpace(name), strings.TrimSpace(exe)
+	if exe == "" {
+		return errors.New("escolha o executável do jogo")
+	}
+	if !strings.EqualFold(filepath.Ext(exe), ".exe") {
+		return errors.New("o arquivo precisa ser um .exe")
+	}
+	if _, err := os.Stat(exe); err != nil {
+		return errors.New("arquivo não encontrado")
+	}
+	if name == "" {
+		name = strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe))
+	}
+	return a.update(func(c *Config) {
+		for _, g := range c.CustomGames {
+			if strings.EqualFold(g.Exe, exe) {
+				return
+			}
+		}
+		c.CustomGames = append(c.CustomGames, CustomGame{Name: name, Exe: exe})
+	})
+}
+
+func (a *App) RemoveGame(exe string) error {
+	return a.update(func(c *Config) {
+		out := c.CustomGames[:0]
+		for _, g := range c.CustomGames {
+			if !strings.EqualFold(g.Exe, exe) {
+				out = append(out, g)
+			}
+		}
+		c.CustomGames = out
+	})
+}
+
+// StartPair creates a fresh QR + PIN and approves the phone in Sunshine in the background.
+func (a *App) StartPair() (PairInfo, error) {
+	s, err := a.client()
+	if err != nil {
+		return PairInfo{}, err
+	}
+	ip, err := localIP()
+	if err != nil {
+		return PairInfo{}, err
+	}
+	pin := newPIN()
+	png, err := qrcode.Encode(pairLink(ip, pin), qrcode.Medium, 512)
+	if err != nil {
+		return PairInfo{}, err
+	}
+	p := PairInfo{QR: "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), PIN: pin, IP: ip,
+		Until: time.Now().Add(2 * time.Minute), State: "waiting"}
+	a.mu.Lock()
+	a.pair = p
+	a.mu.Unlock()
+	go func() {
+		got, err := s.ApprovePairings(pin, p.Until, 500*time.Millisecond)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.pair.PIN != pin {
+			return // a newer QR replaced this one
+		}
+		switch {
+		case err != nil:
+			a.pair.State, a.pair.Message = "error", err.Error()
+		case len(got) == 0:
+			a.pair.State = "expired"
+		default:
+			a.pair.State, a.pair.Message = "paired", got[0]
+		}
+		a.pair.QR = "" // single-use
+	}()
+	return p, nil
+}
+
+func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }

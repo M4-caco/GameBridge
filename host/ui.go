@@ -1,0 +1,213 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+//go:embed ui/index.html
+var indexHTML string
+
+// UI serves the GameBridge window on 127.0.0.1 only. Every request must carry the random
+// per-run token, and the Host header must be our loopback address (blocks DNS rebinding).
+type UI struct {
+	app   *App
+	token string
+	addr  string
+}
+
+func NewUI(app *App) (*UI, net.Listener, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, err
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return nil, nil, err
+	}
+	return &UI{app: app, token: hex.EncodeToString(b), addr: ln.Addr().String()}, ln, nil
+}
+
+func (u *UI) URL() string { return "http://" + u.addr + "/?t=" + u.token }
+
+func (u *UI) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		if !u.ok(r.URL.Query().Get("t")) {
+			http.Error(w, "acesso negado", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+		fmt.Fprint(w, strings.Replace(indexHTML, "{{TOKEN}}", u.token, 1))
+	})
+	api := func(pattern string, h func(r *http.Request) (any, error)) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if !u.ok(r.Header.Get("X-GB-Token")) {
+				http.Error(w, "acesso negado", http.StatusForbidden)
+				return
+			}
+			out, err := h(r)
+			w.Header().Set("Content-Type", "application/json")
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+			json.NewEncoder(w).Encode(out)
+		})
+	}
+	body := func(r *http.Request, v any) error {
+		return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(v)
+	}
+
+	api("GET /api/status", func(r *http.Request) (any, error) {
+		st, msg := u.app.SunshineState()
+		_, slot, pad := readPad()
+		c := u.app.Cfg()
+		return map[string]any{
+			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
+			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
+			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
+			"profiles": c.Profiles,
+		}, nil
+	})
+	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, nil })
+	api("POST /api/login", func(r *http.Request) (any, error) {
+		var in struct{ User, Pass string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.Login(in.User, in.Pass)
+	})
+	api("GET /api/games", func(r *http.Request) (any, error) {
+		games, errs := scanAll(u.app.Cfg())
+		inSun := map[string]bool{}
+		if s, err := u.app.client(); err == nil {
+			var res struct{ Apps []struct{ Name string } }
+			if s.do("GET", "/api/apps", nil, &res) == nil {
+				for _, a := range res.Apps {
+					inSun[a.Name] = true
+				}
+			}
+		}
+		type item struct {
+			Name, Source, Exe string
+			OnPhone           bool
+		}
+		custom := map[string]string{}
+		for _, g := range u.app.Cfg().CustomGames {
+			custom[g.Name] = g.Exe
+		}
+		out := []item{}
+		for _, g := range games {
+			out = append(out, item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], OnPhone: inSun[g.Name]})
+		}
+		warn := []string{}
+		for _, e := range errs {
+			warn = append(warn, e.Error())
+		}
+		return map[string]any{"games": out, "warnings": warn}, nil
+	})
+	api("POST /api/sync", func(r *http.Request) (any, error) {
+		msg, err := u.app.Sync()
+		return map[string]string{"message": msg}, err
+	})
+	api("POST /api/pair", func(r *http.Request) (any, error) { return u.app.StartPair() })
+	api("POST /api/mapping", func(r *http.Request) (any, error) {
+		var in struct{ On bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.SetMapping(in.On)
+	})
+	api("POST /api/pick-exe", func(r *http.Request) (any, error) {
+		p, ok := pickExe()
+		return map[string]any{"path": p, "picked": ok}, nil
+	})
+	api("POST /api/games/add", func(r *http.Request) (any, error) {
+		var in struct{ Name, Exe string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		if err := u.app.AddGame(in.Name, in.Exe); err != nil {
+			return nil, err
+		}
+		if _, err := u.app.client(); err == nil {
+			u.app.Sync() // show up on the phone right away; failures surface on the next status poll
+		}
+		return map[string]bool{"ok": true}, nil
+	})
+	api("POST /api/games/remove", func(r *http.Request) (any, error) {
+		var in struct{ Exe string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.RemoveGame(in.Exe)
+	})
+	api("POST /api/open", func(r *http.Request) (any, error) {
+		var in struct{ What string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		switch in.What {
+		case "sunshine":
+			openURL(u.app.Cfg().SunshineURL)
+		case "config":
+			openURL(filepath.Dir(u.app.path))
+		default:
+			return nil, fmt.Errorf("destino desconhecido")
+		}
+		return map[string]bool{"ok": true}, nil
+	})
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != u.addr {
+			http.Error(w, "host inválido", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func (u *UI) ok(t string) bool { return subtle.ConstantTimeCompare([]byte(t), []byte(u.token)) == 1 }
+
+// Serve runs the UI and records where it lives so a second launch can just reopen the window.
+func (u *UI) Serve(ln net.Listener) error {
+	_ = os.WriteFile(instanceFile(u.app.path), []byte(u.URL()), 0o600)
+	srv := &http.Server{Handler: u.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	return srv.Serve(ln)
+}
+
+func instanceFile(cfgPath string) string { return filepath.Join(filepath.Dir(cfgPath), "instance.url") }
+
+// runningInstance returns the window URL of an already running GameBridge, if any.
+func runningInstance(cfgPath string) (string, bool) {
+	b, err := os.ReadFile(instanceFile(cfgPath))
+	if err != nil {
+		return "", false
+	}
+	url := strings.TrimSpace(string(b))
+	tok := url[strings.LastIndex(url, "=")+1:]
+	req, _ := http.NewRequest("GET", strings.Replace(url, "/?t="+tok, "/api/ping", 1), nil)
+	if req == nil {
+		return "", false
+	}
+	req.Header.Set("X-GB-Token", tok)
+	resp, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
+	if err != nil {
+		return "", false
+	}
+	resp.Body.Close()
+	return url, resp.StatusCode == 200
+}

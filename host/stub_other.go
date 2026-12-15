@@ -14,3 +14,9 @@ func epicManifestDir() string          { return "" }
 func openURL(string)                   {}
 func protect(string) (string, error)   { return "", errWinOnly }
 func unprotect(string) (string, error) { return "", errWinOnly }
+
+func readPad() (Pad, int, bool)                                          { return Pad{}, -1, false }
+func foregroundExe() string                                              { return "" }
+func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }
+func pickExe() (string, bool)                                            { return "", false }
+func openAppWindow(string)                                               {}

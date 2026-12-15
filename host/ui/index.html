@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>GameBridge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #1A1A1A; --side: #141414; --card: #262626; --card-hi: #333333; --line: #2F2F2F;
+    --orange: #FF6A00; --orange-dk: #CC5500; --text: #F2F2F2; --dim: #9E9E9E; --ok: #3DDC84; --bad: #FF4D4D;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  button, input { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-columns: 228px 1fr; height: 100%; }
+
+  /* sidebar */
+  aside { background: var(--side); display: flex; flex-direction: column; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0 22px 28px; }
+  .mark { width: 34px; height: 34px; background: var(--orange); border-radius: 6px; display: grid; place-items: center; }
+  .mark svg { width: 22px; height: 22px; }
+  .brand b { font-size: 15px; letter-spacing: .18em; font-weight: 700; }
+  nav button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 22px; border: 0;
+    background: none; color: var(--dim); cursor: pointer; text-align: left; border-left: 3px solid transparent;
+    font-weight: 600; letter-spacing: .02em; transition: color .12s, background .12s; }
+  nav button svg { width: 18px; height: 18px; flex: none; }
+  nav button:hover { color: var(--text); background: #1C1C1C; }
+  nav button.on { color: var(--text); border-left-color: var(--orange); background: #1F1F1F; }
+  nav button.on svg { color: var(--orange); }
+  .side-foot { margin-top: auto; padding: 0 22px; color: #6B6B6B; font-size: 12px; }
+
+  /* main */
+  main { overflow-y: auto; padding: 34px 40px 48px; }
+  .page { display: none; animation: in .18s ease-out; }
+  .page.on { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h1 { font-size: 26px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.01em; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  .label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+  .card { background: var(--card); border-radius: 8px; padding: 20px; }
+  .tile .val { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 16px; font-weight: 600; }
+  .tile .hint { color: var(--dim); font-size: 12.5px; margin-top: 4px; min-height: 18px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--orange); } .dot.bad { background: var(--bad); }
+
+  .connect { display: grid; grid-template-columns: 1fr auto; gap: 28px; align-items: center; padding: 28px; }
+  .connect h2 { margin: 6px 0 8px; font-size: 20px; }
+  .connect p { color: var(--dim); margin: 0 0 20px; max-width: 460px; }
+  .qrbox { white-space: pre-line; width: 248px; height: 248px; border-radius: 8px; background: var(--card-hi); display: grid; place-items: center;
+    color: var(--dim); text-align: center; font-size: 13px; padding: 16px; }
+  .qrbox img { width: 224px; height: 224px; background: #fff; border-radius: 4px; padding: 8px; }
+  .qrbox.paired { background: #1F2A22; color: var(--ok); font-weight: 600; }
+  .pin { margin-top: 10px; color: var(--dim); font-size: 13px; }
+  .pin b { color: var(--orange); letter-spacing: .3em; font-size: 16px; }
+
+  .btn { border: 0; border-radius: 6px; padding: 11px 18px; font-weight: 700; cursor: pointer; letter-spacing: .02em;
+    background: var(--orange); color: #111; transition: background .12s, transform .06s; }
+  .btn:hover { background: #FF7D1F; } .btn:active { transform: scale(.98); }
+  .btn:disabled { background: #4A4A4A; color: #888; cursor: default; }
+  .btn.ghost { background: var(--card-hi); color: var(--text); }
+  .btn.ghost:hover { background: #3D3D3D; }
+  .btn.small { padding: 7px 12px; font-size: 12.5px; }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .search { flex: 1; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 10px 14px; outline: none; }
+  .search:focus { border-color: var(--orange); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .game { background: var(--card); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    border: 2px solid transparent; transition: border-color .12s, background .12s; min-height: 118px; }
+  .game:hover { border-color: var(--orange); background: #2B2B2B; }
+  .game .name { font-weight: 700; font-size: 15px; word-break: break-word; }
+  .game .meta { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tag { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; padding: 3px 7px; border-radius: 4px; background: var(--card-hi); color: var(--dim); }
+  .tag.steam { color: #9BC4F2; } .tag.epic { color: #E6E6E6; } .tag.custom { color: var(--orange); }
+  .onphone { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .x { border: 0; background: none; color: #777; cursor: pointer; padding: 2px 4px; font-size: 16px; line-height: 1; }
+  .x:hover { color: var(--bad); }
+  .empty { color: var(--dim); padding: 40px; text-align: center; background: var(--card); border-radius: 8px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 20px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .t { font-weight: 600; } .row .d { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; position: absolute; z-index: 1; }
+  .switch span { position: absolute; inset: 0; background: #4A4A4A; border-radius: 13px; transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #DDD; transition: transform .15s; }
+  .switch input:checked + span { background: var(--orange); }
+  .switch input:checked + span::after { transform: translateX(20px); background: #fff; }
+  .switch input:focus-visible + span { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .profiles { display: grid; gap: 10px; margin-top: 12px; }
+  .profile { background: var(--card); border-radius: 8px; padding: 14px 18px; display: flex; justify-content: space-between; gap: 12px; border-left: 3px solid var(--card-hi); }
+  .profile.active { border-left-color: var(--orange); }
+  .profile .p { color: var(--dim); font-size: 12.5px; }
+  h3 { margin: 30px 0 4px; font-size: 15px; }
+
+  /* login overlay */
+  .overlay { position: fixed; inset: 0; background: var(--bg); display: none; place-items: center; z-index: 10; }
+  .overlay.on { display: grid; }
+  .login { width: 380px; }
+  .login .mark { width: 44px; height: 44px; margin-bottom: 18px; } .login .mark svg { width: 28px; height: 28px; }
+  .login h1 { font-size: 22px; } .login p { color: var(--dim); margin: 6px 0 22px; }
+  .field { display: block; margin-bottom: 14px; }
+  .field span { display: block; margin-bottom: 6px; }
+  .field input { width: 100%; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 11px 13px; outline: none; user-select: text; }
+  .field input:focus { border-color: var(--orange); }
+  .err { color: var(--bad); min-height: 20px; font-size: 13px; margin-bottom: 8px; }
+  .login .btn { width: 100%; padding: 13px; }
+  .login .help { margin-top: 18px; font-size: 12.5px; color: var(--dim); }
+  .link { background: none; border: 0; color: var(--orange); cursor: pointer; padding: 0; font-weight: 600; }
+
+  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--card-hi); border-left: 3px solid var(--orange);
+    padding: 12px 16px; border-radius: 6px; max-width: 420px; opacity: 0; transform: translateY(8px);
+    transition: opacity .18s, transform .18s; pointer-events: none; z-index: 20; white-space: pre-line; }
+  .toast.on { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="pad" viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7Z"/></symbol>
+  <symbol id="lib" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24"><path fill="currentColor" d="m19.4 13 .1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></symbol>
+</svg>
+
+<div class="overlay" id="loginView">
+  <form class="login" id="loginForm">
+    <div class="mark"><svg color="#111"><use href="#pad"/></svg></div>
+    <h1>Conectar ao Sunshine</h1>
+    <p>O GameBridge usa o Sunshine para transmitir os jogos. Entre com o usuário e a senha que você criou nele.</p>
+    <label class="field"><span class="label">Usuário</span><input id="lUser" autocomplete="username" required></label>
+    <label class="field"><span class="label">Senha</span><input id="lPass" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lErr" role="alert"></div>
+    <button class="btn" id="lBtn">Entrar</button>
+    <div class="help">Ainda não criou? <button type="button" class="link" data-open="sunshine">Abrir o Sunshine para criar</button></div>
+  </form>
+</div>
+
+<div class="app">
+  <aside>
+    <div class="brand"><div class="mark"><svg color="#111"><use href="#pad"/></svg></div><b>GAMEBRIDGE</b></div>
+    <nav>
+      <button data-page="home" class="on"><svg><use href="#home"/></svg>Início</button>
+      <button data-page="library"><svg><use href="#lib"/></svg>Biblioteca</button>
+      <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
+      <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
+    </nav>
+    <div class="side-foot">v0.3 · só na sua rede local</div>
+  </aside>
+
+  <main>
+    <section class="page on" id="home">
+      <h1>Início</h1>
+      <p class="sub">Conecte o celular e jogue no PC com o seu controle.</p>
+      <div class="tiles">
+        <div class="card tile"><div class="label">PC</div><div class="val"><span class="dot" id="sunDot"></span><span id="sunVal">Verificando…</span></div><div class="hint" id="sunHint"></div></div>
+        <div class="card tile"><div class="label">Celular</div><div class="val"><span class="dot" id="phoneDot"></span><span id="phoneVal">Não conectado agora</span></div><div class="hint" id="phoneHint">Pareie uma vez pelo QR code</div></div>
+        <div class="card tile"><div class="label">Controle virtual</div><div class="val"><span class="dot" id="padDot"></span><span id="padVal">Aguardando</span></div><div class="hint" id="padHint">Aparece quando você joga pelo celular</div></div>
+      </div>
+      <div class="card connect">
+        <div>
+          <div class="label">Conectar celular</div>
+          <h2>Pareie em segundos</h2>
+          <p>Gere o código, abra o app GameBridge no celular e toque no botão laranja de QR code. Só precisa fazer isso uma vez por celular.</p>
+          <button class="btn" id="pairBtn">Gerar QR code</button>
+        </div>
+        <div>
+          <div class="qrbox" id="qrBox">O QR code aparece aqui</div>
+          <div class="pin" id="pinLine"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="library">
+      <h1>Biblioteca</h1>
+      <p class="sub">Jogos encontrados no PC. Eles aparecem sozinhos no app do celular.</p>
+      <div class="bar">
+        <input class="search" id="search" placeholder="Buscar jogo" aria-label="Buscar jogo">
+        <button class="btn ghost" id="syncBtn">Atualizar</button>
+        <button class="btn" id="addBtn">Adicionar jogo (.exe)</button>
+      </div>
+      <div class="grid" id="games"></div>
+    </section>
+
+    <section class="page" id="control">
+      <h1>Controle</h1>
+      <p class="sub">O GameSir chega ao PC como um controle Xbox. Para jogos que não aceitam controle, ligue o mapeamento para teclado e mouse.</p>
+      <div class="card" style="padding:0">
+        <div class="row">
+          <div><div class="t">Mapeamento teclado/mouse</div><div class="d" id="mapStatus">Desligado</div></div>
+          <label class="switch"><input type="checkbox" id="mapToggle" aria-label="Mapeamento teclado e mouse"><span></span></label>
+        </div>
+        <div class="row"><div><div class="t">Janela em foco</div><div class="d" id="fgExe">—</div></div></div>
+      </div>
+      <h3>Perfis</h3>
+      <div class="sub" style="margin:0">Cada perfil vale para um executável. Para editar, abra a pasta de configuração (arquivo config.json).</div>
+      <div class="profiles" id="profiles"></div>
+    </section>
+
+    <section class="page" id="settings">
+      <h1>Configurações</h1>
+      <p class="sub">Conta do Sunshine e opções avançadas.</p>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
+        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel do Sunshine</button></div>
+        <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const TOKEN = "{{TOKEN}}";
+const $ = s => document.querySelector(s);
+const api = async (path, body) => {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-GB-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "erro " + r.status);
+  return j;
+};
+let toastT;
+const toast = msg => { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3800); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const setDot = (id, cls) => { $(id).className = "dot " + (cls || ""); };
+
+// navigation
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === b.dataset.page));
+  if (b.dataset.page === "library") loadGames();
+});
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => api("/api/open", { What: b.dataset.open }).catch(e => toast(e.message)));
+
+// login
+let forceLogin = false;
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("#lBtn").disabled = true; $("#lErr").textContent = "";
+  try { await api("/api/login", { User: $("#lUser").value, Pass: $("#lPass").value }); $("#lPass").value = ""; forceLogin = false; $("#loginView").classList.remove("on"); toast("Conectado ao Sunshine"); refresh(); loadGames(); }
+  catch (err) { $("#lErr").textContent = err.message; }
+  finally { $("#lBtn").disabled = false; }
+};
+$("#relogin").onclick = () => { forceLogin = true; $("#loginView").classList.add("on"); $("#lPass").focus(); };
+
+// status polling
+let countdown;
+async function refresh() {
+  let s; try { s = await api("/api/status"); } catch { return; }
+  const needLogin = s.sunshine === "login" || forceLogin;
+  if (needLogin && !$("#loginView").classList.contains("on")) { $("#loginView").classList.add("on"); $("#lUser").value = s.user || "admin"; $("#lPass").focus(); }
+  if (!needLogin) $("#loginView").classList.remove("on");
+  setDot("#sunDot", s.sunshine === "ok" ? "ok" : s.sunshine === "offline" ? "bad" : "warn");
+  $("#sunVal").textContent = s.sunshine === "ok" ? "Pronto para jogar" : s.sunshine === "offline" ? "Sunshine fechado" : "Falta entrar";
+  $("#sunHint").textContent = s.sunshine === "ok" ? "Streaming disponível" : s.sunshineMsg;
+  setDot("#padDot", s.pad ? "ok" : ""); $("#padVal").textContent = s.pad ? "Controle Xbox ativo" : "Aguardando";
+  $("#padHint").textContent = s.pad ? "Slot " + s.padSlot + " · o GameSir está chegando ao PC" : "Aparece quando você joga pelo celular";
+  $("#acct").textContent = s.sunshine === "login" ? "Não conectado" : "Conectado como " + s.user;
+  $("#mapToggle").checked = s.mapping;
+  $("#mapStatus").textContent = s.mapping ? (s.mapStatus || "Ligado") : "Desligado";
+  $("#fgExe").textContent = s.foreground || "—";
+  renderProfiles(s.profiles || [], s.foreground);
+  renderPair(s.pair);
+}
+function renderPair(p) {
+  const box = $("#qrBox");
+  if (!p || !p.pin) return;
+  box.classList.toggle("paired", p.state === "paired");
+  if (p.state === "waiting" && p.qr) {
+    if (!box.querySelector("img")) { box.textContent = ""; const img = el("img"); img.alt = "QR code de pareamento"; box.append(img); }
+    box.querySelector("img").src = p.qr;
+    clearInterval(countdown);
+    const tick = () => { const s = Math.max(0, Math.round((new Date(p.until) - Date.now()) / 1000)); $("#pinLine").innerHTML = ""; $("#pinLine").append("PIN ", el("b", "", p.pin), " · expira em " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")); };
+    tick(); countdown = setInterval(tick, 1000);
+  } else {
+    clearInterval(countdown); $("#pinLine").textContent = "";
+    box.textContent = p.state === "paired" ? "✓ Celular pareado" + (p.message ? "\n" + p.message : "") : p.state === "expired" ? "O código expirou. Gere outro." : "Falhou: " + (p.message || "tente de novo");
+    if (p.state === "paired") { setDot("#phoneDot", "ok"); $("#phoneVal").textContent = "Pareado"; $("#phoneHint").textContent = "Abra o app GameBridge e escolha um jogo"; }
+  }
+}
+$("#pairBtn").onclick = async () => {
+  $("#pairBtn").disabled = true;
+  try { renderPair(await api("/api/pair", {})); $("#pairBtn").textContent = "Gerar outro código"; }
+  catch (e) { toast(e.message); }
+  finally { $("#pairBtn").disabled = false; }
+};
+
+// library
+let games = [];
+async function loadGames() {
+  try { const r = await api("/api/games"); games = r.games; renderGames(); (r.warnings || []).forEach(w => toast(w)); }
+  catch (e) { toast(e.message); }
+}
+function renderGames() {
+  const q = $("#search").value.trim().toLowerCase();
+  const list = games.filter(g => g.Name.toLowerCase().includes(q));
+  const grid = $("#games"); grid.textContent = "";
+  if (!list.length) { grid.append(el("div", "empty", games.length ? "Nenhum jogo com esse nome." : "Nenhum jogo encontrado ainda. Adicione um .exe ou instale jogos pela Steam/Epic.")); grid.firstChild.style.gridColumn = "1/-1"; return; }
+  for (const g of list) {
+    const c = el("div", "game"); c.append(el("div", "name", g.Name));
+    const meta = el("div", "meta");
+    const src = { Steam: "steam", Epic: "epic", Custom: "custom" }[g.Source] || "";
+    meta.append(el("span", "tag " + src, g.Source === "Custom" ? "EXE" : g.Source.toUpperCase()));
+    const on = el("span", "onphone"); const d = el("span", "dot " + (g.OnPhone ? "ok" : "")); on.append(d, g.OnPhone ? "No celular" : "Pendente"); meta.append(on);
+    if (g.Source === "Custom" && g.Exe) {
+      const x = el("button", "x", "×"); x.title = "Remover"; x.setAttribute("aria-label", "Remover " + g.Name);
+      x.onclick = async () => { try { await api("/api/games/remove", { Exe: g.Exe }); toast("Removido do GameBridge"); loadGames(); } catch (e) { toast(e.message); } };
+      meta.append(x);
+    }
+    c.append(meta); grid.append(c);
+  }
+}
+$("#search").oninput = renderGames;
+$("#syncBtn").onclick = async () => {
+  $("#syncBtn").disabled = true;
+  try { const r = await api("/api/sync", {}); toast(r.message); loadGames(); } catch (e) { toast(e.message); }
+  finally { $("#syncBtn").disabled = false; }
+};
+$("#addBtn").onclick = async () => {
+  try {
+    const p = await api("/api/pick-exe", {});
+    if (!p.picked) return;
+    await api("/api/games/add", { Exe: p.path });
+    toast("Jogo adicionado"); loadGames();
+  } catch (e) { toast(e.message); }
+};
+
+// control
+$("#mapToggle").onchange = e => api("/api/mapping", { On: e.target.checked }).then(refresh).catch(err => toast(err.message));
+function renderProfiles(list, fg) {
+  const box = $("#profiles"); box.textContent = "";
+  if (!list.length) { box.append(el("div", "empty", "Nenhum perfil. Crie no config.json.")); return; }
+  for (const p of list) {
+    const active = fg && p.process && p.process.toLowerCase() === fg.toLowerCase();
+    const r = el("div", "profile" + (active ? " active" : ""));
+    const left = el("div"); left.append(el("div", "t", p.name), el("div", "p", p.process));
+    const sticks = [p.left_stick ? "Analógico esq.: " + p.left_stick.toUpperCase() : "", p.right_stick_mouse ? "Analógico dir.: mouse" : ""].filter(Boolean).join(" · ");
+    r.append(left, el("div", "p", (active ? "ATIVO · " : "") + sticks));
+    box.append(r);
+  }
+}
+
+refresh(); loadGames(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

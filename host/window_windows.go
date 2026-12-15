@@ -1,0 +1,64 @@
+package main
+
+import (
+	"os/exec"
+	"runtime"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// openAppWindow opens the UI as a standalone app window (Edge app mode, built into Windows 10/11).
+func openAppWindow(url string) {
+	cmd := exec.Command("cmd", "/c", "start", "", "msedge", "--app="+url, "--window-size=1180,760")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
+	if cmd.Run() != nil {
+		openURL(url) // no Edge: default browser
+	}
+}
+
+type openFileName struct {
+	structSize    uint32
+	owner         uintptr
+	instance      uintptr
+	filter        *uint16
+	customFilter  *uint16
+	maxCustFilter uint32
+	filterIndex   uint32
+	file          *uint16
+	maxFile       uint32
+	fileTitle     *uint16
+	maxFileTitle  uint32
+	initialDir    *uint16
+	title         *uint16
+	flags         uint32
+	fileOffset    uint16
+	fileExtension uint16
+	defExt        *uint16
+	custData      uintptr
+	hook          uintptr
+	templateName  *uint16
+	reserved      uintptr
+	reserved2     uint32
+	flagsEx       uint32
+}
+
+var getOpenFileName = windows.NewLazySystemDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
+
+// pickExe shows the native "open file" dialog filtered to .exe files.
+func pickExe() (string, bool) {
+	runtime.LockOSThread() // the dialog runs its own message loop on this thread
+	defer runtime.UnlockOSThread()
+	buf := make([]uint16, 1024)
+	filter := windows.StringToUTF16("Jogos e launchers (*.exe)\x00*.exe\x00")
+	title, _ := windows.UTF16PtrFromString("Escolha o executável do jogo ou launcher")
+	owner, _, _ := getFgWindow.Call()
+	ofn := openFileName{owner: owner, filter: &filter[0], file: &buf[0], maxFile: uint32(len(buf)), title: title,
+		flags: 0x00001000 | 0x00000800 | 0x00080000 | 0x00000008} // FILEMUSTEXIST|PATHMUSTEXIST|EXPLORER|NOCHANGEDIR
+	ofn.structSize = uint32(unsafe.Sizeof(ofn))
+	if r, _, _ := getOpenFileName.Call(uintptr(unsafe.Pointer(&ofn))); r == 0 {
+		return "", false
+	}
+	return windows.UTF16ToString(buf), true
+}

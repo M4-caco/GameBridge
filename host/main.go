@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.0"
+const version = "0.3.0"
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {
