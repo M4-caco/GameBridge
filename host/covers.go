@@ -50,43 +50,69 @@ var steamCoverURLs = []string{
 	"https://cdn.cloudflare.steamstatic.com/steam/apps/%s/library_600x900.jpg",
 }
 
-// fetchSteamCover downloads the official cover for a Steam appid. Some apps (tools) have none.
-func fetchSteamCover(client *http.Client, appid, dst string) error {
-	var last error
-	for _, f := range steamCoverURLs {
-		resp, err := client.Get(fmt.Sprintf(f, appid))
-		if err != nil {
-			last = err
-			continue
-		}
-		if resp.StatusCode != 200 {
-			resp.Body.Close()
-			last = fmt.Errorf("HTTP %d", resp.StatusCode)
-			continue
-		}
-		err = saveCover(dst, resp.Body)
-		resp.Body.Close()
+// download saves an image from url as the cover PNG.
+func download(client *http.Client, url, dst string) error {
+	resp, err := client.Get(url)
+	if err != nil {
 		return err
 	}
-	return last
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return saveCover(dst, resp.Body)
 }
 
-// ensureCovers fills missing Steam covers; failures are ignored (the card shows a placeholder).
-func ensureCovers(cfgPath string, games []Game) {
+// steamLocalCover finds the portrait cover the Steam client already cached. Newer clients keep it in
+// librarycache/<appid>/[<hash>/]library_600x900.jpg, older ones in librarycache/<appid>_library_600x900.jpg.
+func steamLocalCover(steamRoot, appid string) string {
+	if steamRoot == "" {
+		return ""
+	}
+	lc := filepath.Join(steamRoot, "appcache", "librarycache")
+	for _, pat := range []string{
+		filepath.Join(lc, appid, "library_600x900*.jpg"),
+		filepath.Join(lc, appid, "*", "library_600x900*.jpg"),
+		filepath.Join(lc, appid+"_library_600x900*.jpg"),
+		filepath.Join(lc, appid, "library_capsule*.jpg"),
+		filepath.Join(lc, appid, "*", "library_capsule*.jpg"),
+	} {
+		if m, _ := filepath.Glob(pat); len(m) > 0 {
+			return m[0]
+		}
+	}
+	return ""
+}
+
+// ensureCovers fills missing covers: Steam from its local cache, then its CDN; Epic from the URL in
+// its catalog cache. Failures are remembered so each sync doesn't retry; the card shows a placeholder.
+func ensureCovers(cfgPath, steamRoot string, games []Game) {
 	client := &http.Client{Timeout: 8 * time.Second}
 	for _, g := range games {
 		dst := coverPath(cfgPath, g.Key())
-		if g.Source != "Steam" {
+		if fileExists(dst) || fileExists(dst+".nocover") {
 			continue
 		}
-		if _, err := os.Stat(dst); err == nil {
-			continue
+		var err error = fmt.Errorf("sem capa")
+		switch {
+		case g.Source == "Steam":
+			if p := steamLocalCover(steamRoot, g.ID); p != "" {
+				if f, e := os.Open(p); e == nil {
+					err = saveCover(dst, f)
+					f.Close()
+				}
+			}
+			for _, u := range steamCoverURLs {
+				if err == nil {
+					break
+				}
+				err = download(client, fmt.Sprintf(u, g.ID), dst)
+			}
+		case g.Art != "":
+			err = download(client, g.Art, dst)
 		}
-		if _, err := os.Stat(dst + ".none"); err == nil {
-			continue
-		}
-		if fetchSteamCover(client, g.ID, dst) != nil {
-			os.WriteFile(dst+".none", nil, 0o600) // don't retry every sync
+		if err != nil {
+			os.WriteFile(dst+".nocover", nil, 0o600)
 		}
 	}
 }

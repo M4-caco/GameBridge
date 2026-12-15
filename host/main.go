@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {
@@ -55,7 +55,7 @@ func syncNow(cfgPath string, c Config) (string, error) {
 		return "", err
 	}
 	games, errs := scanAll(c)
-	ensureCovers(cfgPath, games)
+	ensureCovers(cfgPath, steamRoot(), games)
 	var show []Game
 	var hide []string
 	for _, g := range games {

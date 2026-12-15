@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -123,5 +124,39 @@ func TestCoverSaveAndHide(t *testing.T) {
 	}
 	if coverPath(app.path, "../../etc") == coverPath(app.path, "x") || strings.Contains(coverPath(app.path, "../../etc"), "..") {
 		t.Fatal("cover path must be a hash")
+	}
+}
+
+func TestAutomaticCoverSources(t *testing.T) {
+	// Epic: tall box art from the launcher's base64 catalog cache
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "Catalog"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "Manifests"), 0o755)
+	cat := `[{"id":"cat1","keyImages":[{"type":"Thumbnail","url":"https://x/thumb.jpg"},{"type":"DieselGameBoxTall","url":"https://x/tall.jpg"}]}]`
+	os.WriteFile(filepath.Join(dir, "Catalog", "catcache.bin"), []byte(base64.StdEncoding.EncodeToString([]byte(cat))), 0o644)
+	os.WriteFile(filepath.Join(dir, "Manifests", "h.item"), []byte(`{"DisplayName":"Hogwarts Legacy","AppName":"hl","CatalogNamespace":"ns","CatalogItemId":"cat1"}`), 0o644)
+	g, _ := ScanEpic(filepath.Join(dir, "Manifests"))
+	if len(g) != 1 || g[0].Art != "https://x/tall.jpg" {
+		t.Fatalf("epic art: %+v", g)
+	}
+
+	// Steam: new-style local cache with a hash subfolder
+	steam := t.TempDir()
+	sub := filepath.Join(steam, "appcache", "librarycache", "3472040", "a1b2c3")
+	os.MkdirAll(sub, 0o755)
+	img := image.NewRGBA(image.Rect(0, 0, 60, 90))
+	var b bytes.Buffer
+	jpeg.Encode(&b, img, nil)
+	os.WriteFile(filepath.Join(sub, "library_600x900.jpg"), b.Bytes(), 0o644)
+	if p := steamLocalCover(steam, "3472040"); p == "" {
+		t.Fatal("local Steam cover not found")
+	}
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	ensureCovers(cfg, steam, []Game{{Source: "Steam", ID: "3472040", Name: "NBA 2K27"}, {Source: "Custom", ID: `C:\x.exe`, Name: "X"}})
+	if !fileExists(coverPath(cfg, "Steam:3472040")) {
+		t.Fatal("cover not saved from local cache")
+	}
+	if !fileExists(coverPath(cfg, `Custom:C:\x.exe`) + ".nocover") {
+		t.Fatal("game without a source should be marked, not retried forever")
 	}
 }

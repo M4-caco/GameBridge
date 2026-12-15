@@ -49,10 +49,10 @@ func runTray(path string) error {
 
 	systray.Run(func() {
 		systray.SetIcon(iconICO)
-		systray.SetTitle("GameBridge")
-		systray.SetTooltip("GameBridge " + version)
+		systray.SetTitle("PRO2SIR")
+		systray.SetTooltip("PRO2SIR " + version)
 		systray.SetOnTapped(func() { openAppWindow(ui.URL()) }) // left click opens the window
-		mOpen := systray.AddMenuItem("Abrir GameBridge", "")
+		mOpen := systray.AddMenuItem("Abrir PRO2SIR", "")
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Sair", "")
 		go func() {

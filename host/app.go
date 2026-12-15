@@ -233,7 +233,7 @@ func (a *App) SetCover(key, imagePath string) error {
 	if err := saveCover(dst, f); err != nil {
 		return err
 	}
-	os.Remove(dst + ".none")
+	os.Remove(dst + ".nocover")
 	return nil
 }
 

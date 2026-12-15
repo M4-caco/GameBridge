@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ type Game struct {
 	Source   string   `json:"-"`
 	ID       string   `json:"-"` // Steam appid, Epic AppName or exe path
 	Image    string   `json:"image-path,omitempty"`
+	Art      string   `json:"-"` // remote cover URL known from the launcher (Epic), if any
 	Cmd      string   `json:"cmd,omitempty"`
 	Detached []string `json:"detached,omitempty"`
 	WorkDir  string   `json:"working-dir,omitempty"`
@@ -146,6 +148,7 @@ func ScanEpic(manifestDir string) ([]Game, error) {
 	if err != nil {
 		return nil, err
 	}
+	art := epicCovers(filepath.Join(filepath.Dir(manifestDir), "Catalog", "catcache.bin"))
 	var games []Game
 	for _, f := range files {
 		b, err := os.ReadFile(f)
@@ -160,9 +163,41 @@ func ScanEpic(manifestDir string) ([]Game, error) {
 			continue
 		}
 		url := fmt.Sprintf("com.epicgames.launcher://apps/%s%%3A%s%%3A%s?action=launch&silent=true", m.CatalogNamespace, m.CatalogItemId, m.AppName)
-		games = append(games, Game{Name: m.DisplayName, Source: "Epic", ID: m.AppName, Detached: []string{url}})
+		games = append(games, Game{Name: m.DisplayName, Source: "Epic", ID: m.AppName, Detached: []string{url}, Art: art[m.CatalogItemId]})
 	}
 	return games, nil
+}
+
+// epicCovers reads the Epic launcher's local catalog cache (base64 JSON) and returns the tall
+// box-art URL per catalog item id. Missing or unreadable cache just means no automatic covers.
+func epicCovers(catcache string) map[string]string {
+	out := map[string]string{}
+	raw, err := os.ReadFile(catcache)
+	if err != nil {
+		return out
+	}
+	js, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+	if err != nil {
+		return out
+	}
+	var items []struct {
+		ID        string                       `json:"id"`
+		KeyImages []struct{ Type, URL string } `json:"keyImages"`
+	}
+	if json.Unmarshal(js, &items) != nil {
+		return out
+	}
+	pref := []string{"DieselGameBoxTall", "OfferImageTall", "DieselGameBox", "Thumbnail"}
+	for _, it := range items {
+		for _, want := range pref {
+			for _, k := range it.KeyImages {
+				if k.Type == want && out[it.ID] == "" && strings.HasPrefix(k.URL, "https://") {
+					out[it.ID] = k.URL
+				}
+			}
+		}
+	}
+	return out
 }
 
 // CustomToGame turns a user entry into a direct launch command.
