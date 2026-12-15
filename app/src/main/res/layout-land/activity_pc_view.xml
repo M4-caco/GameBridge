@@ -84,4 +84,18 @@
         android:tint="@color/gb_orange"
         style="?android:attr/borderlessButtonStyle"/>
 
+    <ImageButton
+        android:id="@+id/scanQr"
+        android:layout_width="70dp"
+        android:layout_height="65dp"
+        android:cropToPadding="false"
+        android:scaleType="fitXY"
+        android:contentDescription="Ler QR code do PC"
+        android:src="@drawable/ic_qr"
+        android:tint="@color/gb_orange"
+        android:layout_alignParentStart="true"
+        android:layout_alignParentLeft="true"
+        android:layout_below="@id/manuallyAddPc"
+        style="?android:attr/borderlessButtonStyle"/>
+
 </RelativeLayout>

@@ -43,7 +43,21 @@
                 android:textAppearance="?android:attr/textAppearanceLarge"
                 android:gravity="center"
                 android:text="@string/searching_pc"/>
-        </RelativeLayout>
+            <ImageButton
+        android:id="@+id/scanQr"
+        android:layout_width="70dp"
+        android:layout_height="65dp"
+        android:cropToPadding="false"
+        android:scaleType="fitXY"
+        android:contentDescription="Ler QR code do PC"
+        android:src="@drawable/ic_qr"
+        android:tint="@color/gb_orange"
+        android:layout_alignParentTop="true"
+        android:layout_toLeftOf="@id/manuallyAddPc"
+        android:layout_toStartOf="@id/manuallyAddPc"
+        style="?android:attr/borderlessButtonStyle"/>
+
+</RelativeLayout>
 
     </RelativeLayout>
 

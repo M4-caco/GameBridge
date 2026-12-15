@@ -59,7 +59,7 @@ img{background:#fff;padding:12px;border-radius:12px}h1{margin:0 0 8px;font-size:
 b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
 <main><h1>Conectar celular ao GameBridge</h1>
 <img src="data:image/png;base64,%s" width="360" height="360" alt="QR code de pareamento">
-<p>Abra a câmera do celular e aponte para o código.<br>Toque no link para abrir o app <b style="font-size:inherit;letter-spacing:0">GameBridge</b>.</p>
+<p>No app <b style="font-size:inherit;letter-spacing:0">GameBridge</b>, toque no botão de QR code (laranja) e aponte para este código.<br>A câmera do celular também funciona: toque no link que aparecer.</p>
 <p>PC: %s · PIN <b>%s</b><br>Este código vale por 2 minutos.</p></main>`,
 		base64.StdEncoding.EncodeToString(png), html.EscapeString(ip), pin)
 	p := filepath.Join(os.TempDir(), "gamebridge-pareamento.html")

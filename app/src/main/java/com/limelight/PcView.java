@@ -27,6 +27,8 @@ import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -152,6 +154,17 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             public void onClick(View v) {
                 Intent i = new Intent(PcView.this, AddComputerManually.class);
                 startActivity(i);
+            }
+        });
+        findViewById(R.id.scanQr).setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new IntentIntegrator(PcView.this)
+                        .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                        .setPrompt("Aponte para o QR code do GameBridge no PC")
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(false)
+                        .initiateScan();
             }
         });
         helpButton.setOnClickListener(new OnClickListener() {
@@ -580,6 +593,24 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 });
             }
         }).start();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        IntentResult scan = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+        if (scan == null) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        String text = scan.getContents();
+        if (text == null) {
+            return; // user backed out of the scanner
+        }
+        if (!text.startsWith("gamebridge://pair?")) {
+            Toast.makeText(this, "Este QR code não é do GameBridge", Toast.LENGTH_LONG).show();
+            return;
+        }
+        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(text), this, PairLinkActivity.class));
     }
 
     private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {

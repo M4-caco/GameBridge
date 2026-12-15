@@ -20,6 +20,23 @@ func runTray(path string) error {
 		stopMap chan struct{}
 	)
 	getCfg := func() Config { mu.Lock(); defer mu.Unlock(); return cfg }
+	// ensureLogin returns a config with working Sunshine credentials, asking for them in a dialog if needed.
+	var loginMu sync.Mutex
+	ensureLogin := func(force bool) (Config, error) {
+		loginMu.Lock() // one dialog at a time
+		defer loginMu.Unlock()
+		c := getCfg()
+		if _, err := unprotect(c.SunshinePassword); err == nil && !force {
+			return c, nil
+		}
+		c, err := loginSunshine(path, c)
+		if err == nil {
+			mu.Lock()
+			cfg = c
+			mu.Unlock()
+		}
+		return c, err
+	}
 
 	systray.Run(func() {
 		systray.SetIcon(iconICO)
@@ -34,6 +51,7 @@ func runTray(path string) error {
 			m.Disable()
 		}
 		systray.AddSeparator()
+		mLogin := systray.AddMenuItem("Entrar no Sunshine (usuário e senha)", "")
 		mPair := systray.AddMenuItem("Conectar celular (QR code)", "Mostra um QR code para o app GameBridge")
 		mSync := systray.AddMenuItem("Sincronizar biblioteca com o Sunshine", "Steam, Epic e executáveis personalizados")
 		mToggle := systray.AddMenuItemCheckbox("Mapeamento teclado/mouse", "Para jogos sem suporte a controle", cfg.MappingEnabled)
@@ -55,6 +73,10 @@ func runTray(path string) error {
 		}
 		setMap(cfg.MappingEnabled)
 
+		if getCfg().SunshinePassword == "" { // first run: ask right away instead of failing later
+			go ensureLogin(false)
+		}
+
 		go func() { // library auto-detection: on start and every 10 minutes
 			for {
 				if c := getCfg(); c.SunshinePassword != "" {
@@ -70,7 +92,7 @@ func runTray(path string) error {
 			for {
 				c := getCfg()
 				if pass, err := unprotect(c.SunshinePassword); err != nil {
-					mSun.SetTitle("Sunshine: senha não configurada")
+					mSun.SetTitle("Sunshine: clique em \"Entrar no Sunshine\"")
 				} else if s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass); err != nil {
 					mSun.SetTitle("Sunshine: " + err.Error())
 				} else if err := s.Ping(); err != nil {
@@ -91,14 +113,26 @@ func runTray(path string) error {
 		go func() {
 			for {
 				select {
+				case <-mLogin.ClickedCh:
+					go ensureLogin(true)
 				case <-mPair.ClickedCh:
 					go func() {
-						if err := startPairing(getCfg(), func(s string) { mPair.SetTitle("Conectar celular: " + s) }); err != nil {
+						c, err := ensureLogin(false)
+						if err != nil {
+							mPair.SetTitle("Conectar celular: " + err.Error())
+							return
+						}
+						if err := startPairing(c, func(s string) { mPair.SetTitle("Conectar celular: " + s) }); err != nil {
 							mPair.SetTitle("Conectar celular: erro - " + err.Error())
 						}
 					}()
 				case <-mSync.ClickedCh:
-					msg, err := syncNow(getCfg())
+					c, err := ensureLogin(false)
+					if err != nil {
+						systray.SetTooltip(err.Error())
+						continue
+					}
+					msg, err := syncNow(c)
 					if err != nil {
 						msg += "\nerro: " + err.Error()
 					}

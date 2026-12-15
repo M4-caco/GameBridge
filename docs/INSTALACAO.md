@@ -21,9 +21,10 @@
 
 ## Parte B — Jeito fácil (app GameBridge + QR code)
 
-1. Instale o APK do GameBridge no celular (gerado pelo GitHub Actions, veja `android/LEIA-ME.md`).
-2. No PC, abra `gamebridge.exe` e, no menu da bandeja, escolha **Conectar celular (QR code)**. Pelo terminal: `gamebridge-cli pair`.
-3. Aponte a câmera do celular para o QR code e toque no link. O app pareia sozinho e abre a lista de jogos.
+1. Baixe `GameBridge.apk` (celular) e `gamebridge.exe` (PC) em https://github.com/M4-caco/GameBridge/releases/tag/latest
+2. No PC, com o Sunshine aberto, abra `gamebridge.exe`. Na primeira vez ele pede o usuário e a senha do painel do Sunshine numa janela do Windows.
+3. No ícone da bandeja, escolha **Conectar celular (QR code)**.
+4. No app GameBridge, toque no **botão laranja de QR code** e aponte para a tela do PC. O app pareia sozinho e abre a lista de jogos.
 
 O QR vale por 2 minutos e serve uma vez só. Os jogos são detectados ao abrir o GameBridge e a cada 10 minutos.
 
