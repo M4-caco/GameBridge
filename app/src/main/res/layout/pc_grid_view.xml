@@ -10,4 +10,8 @@
     android:focusableInTouchMode="true"
     android:nextFocusLeft="@id/settingsButton"
     android:clipToPadding="false"
-    android:gravity="center"/>
+    android:gravity="center"
+    android:listSelector="@android:color/transparent"
+    android:verticalSpacing="12dp"
+    android:horizontalSpacing="12dp"
+    android:padding="8dp"/>

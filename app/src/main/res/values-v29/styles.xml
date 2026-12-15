@@ -1,7 +1,18 @@
 <resources>
     <style name="AppBaseTheme" parent="android:Theme.Material">
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:colorPrimary">@color/gb_bg</item>
+        <item name="android:colorPrimaryDark">@color/gb_bg</item>
+        <item name="android:colorAccent">@color/gb_orange</item>
+        <item name="android:colorControlActivated">@color/gb_orange</item>
+        <item name="android:colorControlHighlight">#33FF6A00</item>
+        <item name="android:colorBackground">@color/gb_bg</item>
+        <item name="android:windowBackground">@color/gb_bg</item>
+        <item name="android:textColorPrimary">@color/gb_text</item>
+        <item name="android:textColorSecondary">@color/gb_text_dim</item>
+        <item name="android:alertDialogTheme">@style/GbDialog</item>
+        <item name="android:windowAnimationStyle">@style/GbWindowAnim</item>
+        <item name="android:statusBarColor">@color/gb_bg</item>
+        <item name="android:navigationBarColor">@color/gb_bg</item>
         <!-- Avoid some systems like MIUI which break the visibility of games title -->
         <item name="android:forceDarkAllowed">false</item>
     </style>

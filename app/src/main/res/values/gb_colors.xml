@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GameBridge palette: solid dark grays + one orange accent. -->
+<resources>
+    <color name="gb_bg">#1A1A1A</color>
+    <color name="gb_surface">#262626</color>
+    <color name="gb_surface_hi">#333333</color>
+    <color name="gb_orange">#FF6A00</color>
+    <color name="gb_orange_dark">#CC5500</color>
+    <color name="gb_text">#F2F2F2</color>
+    <color name="gb_text_dim">#9E9E9E</color>
+</resources>
