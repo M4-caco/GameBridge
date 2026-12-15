@@ -164,6 +164,8 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     public void populateView(View parentView, ImageView imgView, ProgressBar prgView, TextView txtView, ImageView overlayView, AppView.AppObject obj) {
         // Let the cached asset loader handle it
         loader.populateImageView(obj.app, imgView, txtView);
+        imgView.setClipToOutline(true); // rounded cover corners (outline comes from gb_cover_shape)
+        ((TextView) parentView.findViewById(R.id.gb_name)).setText(obj.app.getAppName());
 
         if (obj.isRunning) {
             // Show the play button overlay

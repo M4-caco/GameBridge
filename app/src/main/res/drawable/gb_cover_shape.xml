@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cover background; also the outline the image is clipped to (rounded corners). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/gb_surface" />
+    <corners android:radius="8dp" />
+</shape>

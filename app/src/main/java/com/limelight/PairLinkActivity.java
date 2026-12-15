@@ -15,6 +15,7 @@ import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
 import com.limelight.nvstream.http.PairingManager.PairState;
+import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.SpinnerDialog;
 
@@ -76,7 +77,7 @@ public class PairLinkActivity extends Activity {
             ComputerDetails details = new ComputerDetails();
             details.manualAddress = new ComputerDetails.AddressTuple(host, port);
             if (!binder.addComputerBlocking(details)) {
-                throw new Exception(getString(R.string.addpc_fail));
+                throw new Exception("Não consegui alcançar o PC em " + host + ". " + getString(R.string.addpc_fail));
             }
             pc = binder.getComputer(details.uuid);
             if (pc == null) {
@@ -88,9 +89,11 @@ public class PairLinkActivity extends Activity {
                 PairingManager pm = http.getPairingManager();
                 PairState st = pm.pair(http.getServerInfo(true), pin);
                 if (st == PairState.PIN_WRONG) {
-                    throw new Exception(getString(R.string.pair_incorrect_pin) + " (o QR code expira em 2 minutos; gere outro no PC)");
+                    throw new Exception("O PC não aprovou o PIN. O QR code expirou ou já foi usado: gere outro no PC.");
+                } else if (st == PairState.ALREADY_IN_PROGRESS) {
+                    throw new Exception("Já existe um pareamento em andamento no PC. Espere um minuto e gere outro QR code.");
                 } else if (st != PairState.PAIRED) {
-                    throw new Exception(getString(R.string.pair_fail));
+                    throw new Exception(pc.runningGameId != 0 ? getString(R.string.pair_pc_ingame) : getString(R.string.pair_fail));
                 }
                 pc.serverCert = pm.getPairedCert();
                 binder.invalidateStateForComputer(pc.uuid);
@@ -106,7 +109,9 @@ public class PairLinkActivity extends Activity {
                 spinner.dismiss();
             }
             if (err != null) {
-                Toast.makeText(this, "Falha ao parear: " + err, Toast.LENGTH_LONG).show();
+                // A dialog stays on screen (a toast vanished before it could be read); closing it ends this screen.
+                Dialog.displayDialog(this, "Falha ao parear", err + "\n\nConfira:\n• O PRO2SIR está aberto no PC e mostrando o QR code (ele vale 2 minutos e serve uma vez)\n• O celular e o PC estão na mesma rede Wi-Fi\n• O Sunshine está ligado no PC", true);
+                return;
             } else {
                 Intent i = new Intent(this, AppView.class);
                 i.putExtra(AppView.NAME_EXTRA, done.name);
