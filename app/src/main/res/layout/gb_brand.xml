@@ -11,15 +11,15 @@
         android:layout_width="44dp"
         android:layout_height="44dp"
         android:scaleType="centerCrop"
-        android:src="@drawable/gb_icon_fg" />
+        android:src="@drawable/gb_mark" />
     <TextView
         android:id="@+id/brandTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:layout_marginLeft="6dp"
-        android:fontFamily="@font/michroma"
-        android:letterSpacing="0.12"
+        android:fontFamily="@font/audiowide"
+        android:letterSpacing="0.06"
         android:textColor="@color/gb_text"
         android:textSize="20sp"
         android:text="PRO2SIR" />
