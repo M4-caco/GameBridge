@@ -86,3 +86,27 @@ jobs:
           name: GameBridge-windows
           path: dist/*.exe
           if-no-files-found: error
+
+  release:
+    name: Publicar downloads
+    needs: [build, host]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Atualizar release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv out/*.apk out/GameBridge.apk
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest out/GameBridge.apk out/gamebridge.exe out/gamebridge-cli.exe \
+            --target "$GITHUB_SHA" --prerelease --title "GameBridge (build de teste)" \
+            --notes "Build automático de $GITHUB_SHA. Não testado em hardware real. Instalação: docs/INSTALACAO.md"
