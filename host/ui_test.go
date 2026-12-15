@@ -160,3 +160,15 @@ func TestSunshineStates(t *testing.T) {
 		t.Fatalf("down: got %q", st)
 	}
 }
+
+func TestUITokenSurvivesRestart(t *testing.T) {
+	u1, app := newTestUI(t)
+	u2, ln, err := NewUI(app) // same config dir = same GameBridge install, restarted
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
+	if u1.token != u2.token || len(u1.token) != 32 {
+		t.Fatalf("token changed across restarts: %q vs %q", u1.token, u2.token)
+	}
+}

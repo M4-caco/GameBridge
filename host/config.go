@@ -25,8 +25,7 @@ func defaultConfig() Config {
 	return Config{
 		SunshineURL: "https://localhost:47990", SunshineUser: "admin",
 		ScanSteam: true, ScanEpic: true,
-		CustomGames: []CustomGame{{Name: "Exemplo - Vodka", Exe: `C:\Caminho\Para\Vodka.exe`}},
-		Profiles:    []Profile{DefaultProfile()},
+		Profiles: []Profile{DefaultProfile()},
 	}
 }
 
@@ -50,7 +49,18 @@ func LoadConfig(path string) (Config, error) {
 	}
 	c := defaultConfig()
 	c.CustomGames, c.Profiles = nil, nil
-	return c, json.Unmarshal(b, &c)
+	if err := json.Unmarshal(b, &c); err != nil {
+		return c, err
+	}
+	// v0.1-v0.4 shipped a placeholder entry with a fake path; drop it
+	out := c.CustomGames[:0]
+	for _, g := range c.CustomGames {
+		if g.Exe != `C:\Caminho\Para\Vodka.exe` {
+			out = append(out, g)
+		}
+	}
+	c.CustomGames = out
+	return c, nil
 }
 
 // SaveConfig writes atomically so a crash never leaves a half-written file.

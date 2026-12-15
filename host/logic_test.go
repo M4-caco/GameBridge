@@ -201,9 +201,10 @@ func TestConfigRoundTrip(t *testing.T) {
 		t.Fatal("profile match should be case-insensitive")
 	}
 	c.MappingEnabled = true
+	c.CustomGames = []CustomGame{{Name: "Jogo", Exe: `D:\j.exe`}, {Name: "Exemplo - Vodka", Exe: `C:\Caminho\Para\Vodka.exe`}}
 	SaveConfig(p, c)
 	c2, _ := LoadConfig(p)
-	if !c2.MappingEnabled || len(c2.CustomGames) != 1 {
+	if !c2.MappingEnabled || len(c2.CustomGames) != 1 || c2.CustomGames[0].Name != "Jogo" { // old placeholder dropped
 		t.Fatalf("round trip lost data: %+v", c2)
 	}
 }

@@ -3,6 +3,9 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"log"
+	"os"
+	"path/filepath"
 	"time"
 
 	"fyne.io/systray"
@@ -19,6 +22,10 @@ func runTray(path string) error {
 			return nil
 		}
 		closeOtherInstances() // an older version is still in the tray: replace it
+	}
+	if f, err := os.OpenFile(filepath.Join(filepath.Dir(path), "gamebridge.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+		log.SetOutput(f) // one log per run, next to config.json
+		log.Printf("GameBridge %s iniciado", version)
 	}
 	app, err := NewApp(path)
 	if err != nil {

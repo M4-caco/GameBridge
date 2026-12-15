@@ -78,7 +78,14 @@
         android:layout_height="match_parent"
         android:layout_below="@id/brand"
         android:layout_marginTop="8dp">
-        <include layout="@layout/gb_empty_state" />
     </RelativeLayout>
+
+    <!-- Declared after the list so it sits on top and receives touches (the list fills the same area). -->
+    <include layout="@layout/gb_empty_state"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/brand"
+        android:layout_alignParentBottom="true"
+        android:layout_centerHorizontal="true" />
 
 </RelativeLayout>

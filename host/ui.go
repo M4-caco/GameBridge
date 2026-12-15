@@ -7,10 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 )
@@ -26,16 +28,28 @@ type UI struct {
 	addr  string
 }
 
+// uiPort is fixed (with a random fallback) and the token is kept on disk, so a window that is
+// already open keeps working after GameBridge restarts or updates.
+const uiPort = "127.0.0.1:47995"
+
 func NewUI(app *App) (*UI, net.Listener, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", uiPort)
 	if err != nil {
-		return nil, nil, err
+		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			return nil, nil, err
+		}
 	}
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return nil, nil, err
+	tokFile := filepath.Join(filepath.Dir(app.path), "ui.token")
+	tok, _ := os.ReadFile(tokFile)
+	if _, err := hex.DecodeString(string(tok)); err != nil || len(tok) != 32 {
+		b := make([]byte, 16)
+		if _, err := rand.Read(b); err != nil {
+			return nil, nil, err
+		}
+		tok = []byte(hex.EncodeToString(b))
+		_ = os.WriteFile(tokFile, tok, 0o600)
 	}
-	return &UI{app: app, token: hex.EncodeToString(b), addr: ln.Addr().String()}, ln, nil
+	return &UI{app: app, token: string(tok), addr: ln.Addr().String()}, ln, nil
 }
 
 func (u *UI) URL() string { return "http://" + u.addr + "/?t=" + u.token }
@@ -57,7 +71,17 @@ func (u *UI) Handler() http.Handler {
 				http.Error(w, "acesso negado", http.StatusForbidden)
 				return
 			}
+			defer func() { // a bug in one action must answer with a message, not drop the connection
+				if p := recover(); p != nil {
+					log.Printf("PANIC %s: %v\n%s", pattern, p, debug.Stack())
+					w.WriteHeader(http.StatusInternalServerError)
+					json.NewEncoder(w).Encode(map[string]string{"error": fmt.Sprintf("erro interno (%v); detalhes em gamebridge.log", p)})
+				}
+			}()
 			out, err := h(r)
+			if err != nil {
+				log.Printf("%s: %v", pattern, err)
+			}
 			w.Header().Set("Content-Type", "application/json")
 			if err != nil {
 				w.WriteHeader(http.StatusBadRequest)

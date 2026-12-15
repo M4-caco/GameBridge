@@ -61,6 +61,10 @@ var getOpenFileName = windows.NewLazySystemDLL("comdlg32.dll").NewProc("GetOpenF
 func pickExe() (string, bool) {
 	runtime.LockOSThread() // the dialog runs its own message loop on this thread
 	defer runtime.UnlockOSThread()
+	// The Explorer-style dialog needs COM in single-threaded mode on its thread.
+	if windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED) == nil {
+		defer windows.CoUninitialize()
+	}
 	buf := make([]uint16, 1024)
 	filter := windows.StringToUTF16("Jogos e launchers (*.exe)\x00*.exe\x00")
 	title, _ := windows.UTF16PtrFromString("Escolha o executável do jogo ou launcher")

@@ -182,7 +182,7 @@
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
-    <div class="side-foot">v0.4 · só na sua rede local</div>
+    <div class="side-foot">v0.5 · só na sua rede local</div>
   </aside>
 
   <main>
@@ -251,7 +251,9 @@
 const TOKEN = "{{TOKEN}}";
 const $ = s => document.querySelector(s);
 const api = async (path, body) => {
-  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-GB-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  let r;
+  try { r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-GB-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw new Error("Sem resposta do GameBridge. Ele foi fechado ou está reiniciando; se não voltar em alguns segundos, abra o GameBridge de novo."); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "erro " + r.status);
   return j;
