@@ -12,6 +12,7 @@ adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
 sleep 6
 adb exec-out screencap -p > shots/leitor-qr.png
 adb logcat -d -b crash > shots/crash.txt
+adb logcat -d | grep -iE "zxing|journeyapps|CaptureActivity|ActivityTaskManager: (START|Displayed)|AndroidRuntime|camera|PcView" | tail -80 > shots/log.txt
 adb shell pidof app.gamebridge.debug > shots/app-vivo.txt || echo "APP FECHOU" > shots/app-vivo.txt
 adb shell dumpsys activity activities | grep -m3 -i 'topResumedActivity\|mResumedActivity' >> shots/app-vivo.txt || true
 exit 0
