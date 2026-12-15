@@ -62,7 +62,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public class PcView extends Activity implements AdapterFragmentCallbacks {
-    private RelativeLayout noPcFoundLayout;
+    private View noPcFoundLayout;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -156,17 +156,23 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 startActivity(i);
             }
         });
-        findViewById(R.id.scanQr).setOnClickListener(new OnClickListener() {
+        OnClickListener scanQr = new OnClickListener() {
             @Override
             public void onClick(View v) {
                 new IntentIntegrator(PcView.this)
                         .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                        .setPrompt("Aponte para o QR code do GameBridge no PC")
+                        .setPrompt("Aponte para o QR code na tela do PC")
                         .setBeepEnabled(false)
                         .setOrientationLocked(false)
                         .initiateScan();
             }
-        });
+        };
+        findViewById(R.id.scanQr).setOnClickListener(scanQr);
+        findViewById(R.id.scanQrBig).setOnClickListener(scanQr);
+        // PRO2SIR wordmark with the "2" in the accent color
+        android.text.SpannableString brand = new android.text.SpannableString("PRO2SIR");
+        brand.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF6A00), 3, 4, 0);
+        ((android.widget.TextView) findViewById(R.id.brandTitle)).setText(brand);
         helpButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -607,7 +613,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             return; // user backed out of the scanner
         }
         if (!text.startsWith("gamebridge://pair?")) {
-            Toast.makeText(this, "Este QR code não é do GameBridge", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Este QR code não é do PRO2SIR", Toast.LENGTH_LONG).show();
             return;
         }
         startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(text), this, PairLinkActivity.class));

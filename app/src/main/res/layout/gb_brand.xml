@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRO2SIR brand: controller mark + wordmark. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/brand"
+    android:layout_width="wrap_content"
+    android:layout_height="56dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:importantForAccessibility="no">
+    <ImageView
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/gb_icon_fg" />
+    <TextView
+        android:id="@+id/brandTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginLeft="6dp"
+        android:fontFamily="@font/michroma"
+        android:letterSpacing="0.12"
+        android:textColor="@color/gb_text"
+        android:textSize="20sp"
+        android:text="PRO2SIR" />
+</LinearLayout>

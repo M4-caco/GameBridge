@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown while no PC is found: spinner, short text and the main action (scan the PC's QR code). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/no_pc_found_layout"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_centerInParent="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+    <ProgressBar
+        android:id="@+id/pcs_loading"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:indeterminate="true" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:maxWidth="420dp"
+        android:gravity="center"
+        android:textSize="15sp"
+        android:textColor="@color/gb_text_dim"
+        android:text="@string/searching_pc" />
+    <Button
+        android:id="@+id/scanQrBig"
+        android:layout_width="wrap_content"
+        android:layout_height="52dp"
+        android:layout_marginTop="26dp"
+        android:paddingLeft="28dp"
+        android:paddingRight="28dp"
+        android:background="@drawable/gb_button"
+        android:textColor="#111111"
+        android:textStyle="bold"
+        android:textAllCaps="false"
+        android:textSize="16sp"
+        android:text="Ler QR code do PC" />
+</LinearLayout>

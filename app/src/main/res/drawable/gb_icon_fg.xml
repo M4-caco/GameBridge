@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GameBridge launcher foreground: solid orange gamepad, centered in the 66dp safe zone. -->
+<!-- PRO2SIR launcher foreground: phone-clamp controller (generic shape, no brand logos), inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF6A00"
-        android:pathData="M38,40 L70,40 C77,40 81,45 82.5,52 L85,66 C86,72 80,75 76,70 L71,64 L37,64 L32,70 C28,75 22,72 23,66 L25.5,52 C27,45 31,40 38,40 Z" />
-    <path android:fillColor="#1A1A1A" android:pathData="M37,47 h4 v5 h5 v4 h-5 v5 h-4 v-5 h-5 v-4 h5 Z" />
-    <path android:fillColor="#1A1A1A" android:pathData="M70,47 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
-    <path android:fillColor="#1A1A1A" android:pathData="M64,54 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+        android:pathData="M30,36 h10 v36 h-10 a8,8 0 0 1 -8,-8 v-20 a8,8 0 0 1 8,-8 z" />
+    <path android:fillColor="#FF6A00"
+        android:pathData="M68,36 h10 a8,8 0 0 1 8,8 v20 a8,8 0 0 1 -8,8 h-10 z" />
+    <path android:fillColor="#333333"
+        android:pathData="M40,38 h28 v32 h-28 z" />
+    <path android:fillColor="#262626"
+        android:pathData="M42.5,40.5 h23 v27 h-23 z" />
+    <path android:fillColor="#1A1A1A"
+        android:pathData="M31,46 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0" />
+    <path android:fillColor="#1A1A1A"
+        android:pathData="M26.5,59.5 h9 v3 h-9 z M29.5,56.5 h3 v9 h-3 z" />
+    <path android:fillColor="#1A1A1A"
+        android:pathData="M77,42.6 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M73.4,46 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M80.6,46 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M77,49.4 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#1A1A1A"
+        android:pathData="M77,61 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0" />
 </vector>

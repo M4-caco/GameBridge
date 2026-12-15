@@ -56,11 +56,11 @@ public class PairLinkActivity extends Activity {
             host = null;
         }
         if (host == null || host.isEmpty() || pin == null || !pin.matches("\\d{4}") || port < 1 || port > 65535) {
-            Toast.makeText(this, "QR code do GameBridge inválido", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "QR code inválido", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        spinner = SpinnerDialog.displayDialog(this, "GameBridge", "Conectando ao PC " + host + "…", false);
+        spinner = SpinnerDialog.displayDialog(this, "PRO2SIR", "Conectando ao PC " + host + "…", false);
         bound = bindService(new Intent(this, ComputerManagerService.class), conn, BIND_AUTO_CREATE);
     }
 
