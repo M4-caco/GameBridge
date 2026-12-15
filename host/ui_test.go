@@ -60,7 +60,7 @@ func TestUIStatusAndGames(t *testing.T) {
 	w := call(u, "GET", "/api/status", u.token, u.addr, "")
 	var st map[string]any
 	json.Unmarshal(w.Body.Bytes(), &st)
-	if w.Code != 200 || st["sunshine"] != "login" {
+	if w.Code != 200 || st["sunshine"] != "missing" { // nothing listening on 47990 in tests
 		t.Fatalf("status %d %v", w.Code, st)
 	}
 	exe := filepath.Join(t.TempDir(), "Vodka.exe")
@@ -107,5 +107,56 @@ func TestLoginRejectsWrongPassword(t *testing.T) {
 	// correct password reaches DPAPI, which only exists on Windows
 	if err := app.Login("admin", "certa"); err != nil && strings.Contains(err.Error(), "incorretos") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestSunshineStates(t *testing.T) {
+	hasAccount := false
+	var created map[string]string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/password" && r.Method == "POST" {
+			if hasAccount {
+				w.WriteHeader(400)
+				w.Write([]byte(`{"status":false,"error":"Invalid Current Credentials"}`))
+				return
+			}
+			json.NewDecoder(r.Body).Decode(&created)
+			hasAccount = true
+			w.Write([]byte(`{"status":true}`))
+			return
+		}
+		if !hasAccount {
+			http.Redirect(w, r, "/welcome", http.StatusTemporaryRedirect)
+			return
+		}
+		w.WriteHeader(401)
+	}))
+	defer srv.Close()
+	_, app := newTestUI(t)
+	app.update(func(c *Config) { c.SunshineURL = strings.Replace(srv.URL, "127.0.0.1", "localhost", 1) })
+
+	if st, _ := app.SunshineState(); st != "setup" {
+		t.Fatalf("no account: got %q", st)
+	}
+	if err := app.CreateAccount("admin", "123", "123"); err == nil {
+		t.Fatal("short password accepted")
+	}
+	if err := app.CreateAccount("admin", "segredo1", "segredo2"); err == nil {
+		t.Fatal("mismatched passwords accepted")
+	}
+	app.CreateAccount("admin", "segredo1", "segredo1") // reaches DPAPI save (Windows only) after creating
+	if created["newUsername"] != "admin" || created["newPassword"] != "segredo1" || created["confirmNewPassword"] != "segredo1" {
+		t.Fatalf("account request wrong: %v", created)
+	}
+	if st, _ := app.SunshineState(); st != "login" {
+		t.Fatalf("account exists, no saved password: got %q", st)
+	}
+	if err := app.CreateAccount("admin", "outra123", "outra123"); err == nil || !strings.Contains(err.Error(), "já tem um usuário") {
+		t.Fatalf("second setup: %v", err)
+	}
+
+	srv.Close() // Sunshine down; stub reports service not installed
+	if st, _ := app.SunshineState(); st != "missing" {
+		t.Fatalf("down: got %q", st)
 	}
 }

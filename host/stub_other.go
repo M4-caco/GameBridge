@@ -20,3 +20,6 @@ func foregroundExe() string                                              { retur
 func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }
 func pickExe() (string, bool)                                            { return "", false }
 func openAppWindow(string)                                               {}
+func sunshineService() (bool, bool)                                      { return false, false }
+func startSunshine() error                                               { return errWinOnly }
+func installSunshine() error                                             { return errWinOnly }

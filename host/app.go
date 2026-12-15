@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,18 +85,58 @@ func (a *App) Login(user, pass string) error {
 	return a.update(func(c *Config) { c.SunshineUser, c.SunshinePassword = user, enc })
 }
 
+// SunshineState is one of: ok, login, setup (no account yet), missing (not installed),
+// stopped (service off), starting (service on, not answering yet).
 func (a *App) SunshineState() (state, msg string) {
-	s, err := a.client()
+	c := a.Cfg()
+	pass, _ := unprotect(c.SunshinePassword) // empty if not saved yet: Sunshine still tells us setup vs login
+	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
 	if err != nil {
-		return "login", err.Error()
+		return "starting", err.Error()
 	}
-	if err := s.Ping(); err != nil {
-		if strings.Contains(err.Error(), "401") {
-			return "login", "a senha do Sunshine mudou; entre de novo"
+	err = s.Ping()
+	var netErr net.Error
+	switch {
+	case err == nil:
+		return "ok", "Sunshine conectado"
+	case errors.Is(err, errNoAccount):
+		return "setup", "crie o usuário do Sunshine"
+	case strings.Contains(err.Error(), "401"):
+		if pass == "" {
+			return "login", "entre com o usuário e a senha do Sunshine"
 		}
-		return "offline", "Sunshine não está respondendo"
+		return "login", "a senha do Sunshine mudou; entre de novo"
+	case errors.As(err, &netErr) || strings.Contains(err.Error(), "refused"):
+		switch installed, running := sunshineService(); {
+		case !installed:
+			return "missing", "o Sunshine não está instalado"
+		case !running:
+			return "stopped", "o Sunshine está desligado"
+		}
 	}
-	return "ok", "Sunshine conectado"
+	return "starting", "o Sunshine está iniciando"
+}
+
+// CreateAccount creates the first Sunshine login, then stores it like a normal login.
+func (a *App) CreateAccount(user, pass, confirm string) error {
+	user = strings.TrimSpace(user)
+	if user == "" || pass == "" {
+		return errors.New("preencha usuário e senha")
+	}
+	if pass != confirm {
+		return errors.New("as senhas não são iguais")
+	}
+	if len(pass) < 6 {
+		return errors.New("use uma senha com pelo menos 6 caracteres")
+	}
+	s, err := NewSunshine(a.Cfg().SunshineURL, "", "")
+	if err != nil {
+		return err
+	}
+	if err := s.CreateAccount(user, pass); err != nil {
+		return err
+	}
+	return a.Login(user, pass)
 }
 
 func (a *App) Sync() (string, error) {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -29,7 +30,8 @@ func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
 	}
 	// shortcut: Sunshine uses a self-signed cert, so verification is skipped; safe only because the host is pinned to loopback above.
 	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: nil}
-	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second}}, nil
+	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // Sunshine redirects to /welcome when no account exists
+	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect}}, nil
 }
 
 func (s *Sunshine) do(method, path string, body any, out any) error {
@@ -55,6 +57,9 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode/100 == 3 && strings.Contains(resp.Header.Get("Location"), "welcome") {
+		return errNoAccount
+	}
 	if resp.StatusCode == http.StatusUnauthorized {
 		return fmt.Errorf("Sunshine recusou usuário/senha (401)")
 	}
@@ -65,6 +70,17 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 		return json.Unmarshal(b, out)
 	}
 	return nil
+}
+
+var errNoAccount = fmt.Errorf("o Sunshine ainda não tem usuário criado")
+
+// CreateAccount sets the first Sunshine login. Sunshine only allows this while no account exists.
+func (s *Sunshine) CreateAccount(user, pass string) error {
+	err := s.do("POST", "/api/password", map[string]string{"newUsername": user, "newPassword": pass, "confirmNewPassword": pass}, nil)
+	if err != nil && strings.Contains(err.Error(), "Invalid Current Credentials") {
+		return fmt.Errorf("o Sunshine já tem um usuário; entre com ele")
+	}
+	return err
 }
 
 // Ping reports whether the Sunshine API answers and accepts our credentials.

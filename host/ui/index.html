@@ -128,16 +128,49 @@
 </svg>
 
 <div class="overlay" id="loginView">
-  <form class="login" id="loginForm">
+  <div class="login">
     <div class="mark"><svg color="#111"><use href="#pad"/></svg></div>
-    <h1>Conectar ao Sunshine</h1>
-    <p>O GameBridge usa o Sunshine para transmitir os jogos. Entre com o usuário e a senha que você criou nele.</p>
-    <label class="field"><span class="label">Usuário</span><input id="lUser" autocomplete="username" required></label>
-    <label class="field"><span class="label">Senha</span><input id="lPass" type="password" autocomplete="current-password" required></label>
-    <div class="err" id="lErr" role="alert"></div>
-    <button class="btn" id="lBtn">Entrar</button>
-    <div class="help">Ainda não criou? <button type="button" class="link" data-open="sunshine">Abrir o Sunshine para criar</button></div>
-  </form>
+    <div class="label" id="ovStep">Configuração inicial</div>
+
+    <div data-ov="missing">
+      <h1>Instalar o Sunshine</h1>
+      <p>O GameBridge usa o Sunshine (gratuito) para transmitir a imagem dos jogos. Ele ainda não está neste PC.</p>
+      <button class="btn" data-act="install">Instalar o Sunshine</button>
+      <div class="help">Uma janela vai mostrar o progresso e o Windows vai pedir permissão. Esta tela avança sozinha quando terminar.<br>
+        Não funcionou? <button type="button" class="link" data-open="sunshine-download">Baixar manualmente</button></div>
+    </div>
+
+    <div data-ov="stopped">
+      <h1>Ligar o Sunshine</h1>
+      <p>O Sunshine está instalado, mas desligado.</p>
+      <button class="btn" data-act="start">Ligar o Sunshine</button>
+      <div class="help">O Windows vai pedir permissão de administrador.</div>
+    </div>
+
+    <div data-ov="starting">
+      <h1>Iniciando o Sunshine…</h1>
+      <p>Isso leva alguns segundos.</p>
+    </div>
+
+    <form data-ov="setup" id="setupForm">
+      <h1>Crie seu acesso</h1>
+      <p>Escolha um usuário e uma senha para o Sunshine. O GameBridge guarda a senha criptografada; você não vai precisar digitá-la de novo.</p>
+      <label class="field"><span class="label">Usuário</span><input id="sUser" value="admin" autocomplete="username" required></label>
+      <label class="field"><span class="label">Senha</span><input id="sPass" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label class="field"><span class="label">Confirmar senha</span><input id="sConf" type="password" autocomplete="new-password" required></label>
+      <div class="err" id="sErr" role="alert"></div>
+      <button class="btn" id="sBtn">Criar e continuar</button>
+    </form>
+
+    <form data-ov="login" id="loginForm">
+      <h1>Entrar no Sunshine</h1>
+      <p id="lMsg">Use o usuário e a senha que você criou no Sunshine.</p>
+      <label class="field"><span class="label">Usuário</span><input id="lUser" autocomplete="username" required></label>
+      <label class="field"><span class="label">Senha</span><input id="lPass" type="password" autocomplete="current-password" required></label>
+      <div class="err" id="lErr" role="alert"></div>
+      <button class="btn" id="lBtn">Entrar</button>
+    </form>
+  </div>
 </div>
 
 <div class="app">
@@ -206,7 +239,7 @@
       <p class="sub">Conta do Sunshine e opções avançadas.</p>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
-        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel do Sunshine</button></div>
+        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
       </div>
     </section>
@@ -236,26 +269,43 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => api("/api/open", { What: b.dataset.open }).catch(e => toast(e.message)));
 
-// login
-let forceLogin = false;
-$("#loginForm").onsubmit = async e => {
-  e.preventDefault();
-  $("#lBtn").disabled = true; $("#lErr").textContent = "";
-  try { await api("/api/login", { User: $("#lUser").value, Pass: $("#lPass").value }); $("#lPass").value = ""; forceLogin = false; $("#loginView").classList.remove("on"); toast("Conectado ao Sunshine"); refresh(); loadGames(); }
-  catch (err) { $("#lErr").textContent = err.message; }
-  finally { $("#lBtn").disabled = false; }
+// first-run / login overlay
+let forceLogin = false, ovShown = "";
+function showOverlay(state, msg) {
+  const ov = $("#loginView");
+  if (!state) { ov.classList.remove("on"); ovShown = ""; return; }
+  ov.classList.add("on");
+  if (ovShown === state) return;
+  ovShown = state;
+  document.querySelectorAll("[data-ov]").forEach(x => x.style.display = x.dataset.ov === state ? "" : "none");
+  $("#ovStep").textContent = { missing: "Passo 1 de 2", stopped: "Passo 1 de 2", starting: "Passo 1 de 2", setup: "Passo 2 de 2", login: "Conta do Sunshine" }[state];
+  if (state === "login") { $("#lMsg").textContent = msg ? msg.charAt(0).toUpperCase() + msg.slice(1) + "." : ""; $("#lPass").focus(); }
+  if (state === "setup") $("#sPass").focus();
+}
+document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  try { await api("/api/sunshine/" + b.dataset.act, {}); toast(b.dataset.act === "install" ? "Instalação iniciada" : "Ligando o Sunshine"); }
+  catch (e) { toast(e.message); }
+  setTimeout(() => b.disabled = false, 8000);
+});
+const formSubmit = (form, btn, errEl, path, body, done) => form.onsubmit = async e => {
+  e.preventDefault(); btn.disabled = true; errEl.textContent = "";
+  try { await api(path, body()); done(); forceLogin = false; showOverlay(""); toast("Pronto! Sunshine conectado"); refresh(); loadGames(); }
+  catch (err) { errEl.textContent = err.message; }
+  finally { btn.disabled = false; }
 };
-$("#relogin").onclick = () => { forceLogin = true; $("#loginView").classList.add("on"); $("#lPass").focus(); };
+formSubmit($("#loginForm"), $("#lBtn"), $("#lErr"), "/api/login", () => ({ User: $("#lUser").value, Pass: $("#lPass").value }), () => $("#lPass").value = "");
+formSubmit($("#setupForm"), $("#sBtn"), $("#sErr"), "/api/setup", () => ({ User: $("#sUser").value, Pass: $("#sPass").value, Confirm: $("#sConf").value }), () => { $("#sPass").value = ""; $("#sConf").value = ""; });
+$("#relogin").onclick = () => { forceLogin = true; ovShown = ""; showOverlay("login"); };
 
 // status polling
 let countdown;
 async function refresh() {
   let s; try { s = await api("/api/status"); } catch { return; }
-  const needLogin = s.sunshine === "login" || forceLogin;
-  if (needLogin && !$("#loginView").classList.contains("on")) { $("#loginView").classList.add("on"); $("#lUser").value = s.user || "admin"; $("#lPass").focus(); }
-  if (!needLogin) $("#loginView").classList.remove("on");
-  setDot("#sunDot", s.sunshine === "ok" ? "ok" : s.sunshine === "offline" ? "bad" : "warn");
-  $("#sunVal").textContent = s.sunshine === "ok" ? "Pronto para jogar" : s.sunshine === "offline" ? "Sunshine fechado" : "Falta entrar";
+  if (!$("#lUser").value) $("#lUser").value = s.user || "admin";
+  showOverlay(forceLogin ? "login" : s.sunshine === "ok" ? "" : s.sunshine, s.sunshineMsg);
+  setDot("#sunDot", s.sunshine === "ok" ? "ok" : "warn");
+  $("#sunVal").textContent = s.sunshine === "ok" ? "Pronto para jogar" : "Configuração pendente";
   $("#sunHint").textContent = s.sunshine === "ok" ? "Streaming disponível" : s.sunshineMsg;
   setDot("#padDot", s.pad ? "ok" : ""); $("#padVal").textContent = s.pad ? "Controle Xbox ativo" : "Aguardando";
   $("#padHint").textContent = s.pad ? "Slot " + s.padSlot + " · o GameSir está chegando ao PC" : "Aparece quando você joga pelo celular";

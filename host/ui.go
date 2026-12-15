@@ -90,6 +90,15 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, u.app.Login(in.User, in.Pass)
 	})
+	api("POST /api/setup", func(r *http.Request) (any, error) {
+		var in struct{ User, Pass, Confirm string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.CreateAccount(in.User, in.Pass, in.Confirm)
+	})
+	api("POST /api/sunshine/install", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, installSunshine() })
+	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, startSunshine() })
 	api("GET /api/games", func(r *http.Request) (any, error) {
 		games, errs := scanAll(u.app.Cfg())
 		inSun := map[string]bool{}
@@ -163,6 +172,8 @@ func (u *UI) Handler() http.Handler {
 		switch in.What {
 		case "sunshine":
 			openURL(u.app.Cfg().SunshineURL)
+		case "sunshine-download":
+			openURL("https://github.com/LizardByte/Sunshine/releases/latest")
 		case "config":
 			openURL(filepath.Dir(u.app.path))
 		default:
