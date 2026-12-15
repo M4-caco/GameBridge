@@ -1,0 +1,158 @@
+package main
+
+import (
+	"encoding/base64"
+	"errors"
+	"os"
+	"path/filepath"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+var (
+	xinput         = windows.NewLazySystemDLL("xinput1_4.dll")
+	xinputGetState = xinput.NewProc("XInputGetState")
+	user32         = windows.NewLazySystemDLL("user32.dll")
+	sendInput      = user32.NewProc("SendInput")
+	getFgWindow    = user32.NewProc("GetForegroundWindow")
+)
+
+type xinputState struct {
+	packet uint32
+	pad    Pad
+}
+
+// readPad returns the first connected XInput pad (the virtual Xbox pad Sunshine creates).
+// shortcut: first connected slot wins; add a slot setting if a physical pad is also plugged into the PC.
+func readPad() (Pad, int, bool) {
+	for i := 0; i < 4; i++ {
+		var s xinputState
+		if r, _, _ := xinputGetState.Call(uintptr(i), uintptr(unsafe.Pointer(&s))); r == 0 {
+			return s.pad, i, true
+		}
+	}
+	return Pad{}, -1, false
+}
+
+func inject(o Output) {
+	recs := buildInputs(o)
+	if len(recs) > 0 {
+		sendInput.Call(uintptr(len(recs)), uintptr(unsafe.Pointer(&recs[0])), 40)
+	}
+}
+
+// foregroundExe returns the executable name of the focused window, e.g. "game.exe".
+func foregroundExe() string {
+	h, _, _ := getFgWindow.Call()
+	if h == 0 {
+		return ""
+	}
+	var pid uint32
+	windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
+	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(p)
+	buf := make([]uint16, windows.MAX_PATH)
+	n := uint32(len(buf))
+	if windows.QueryFullProcessImageName(p, 0, &buf[0], &n) != nil {
+		return ""
+	}
+	return filepath.Base(windows.UTF16ToString(buf[:n]))
+}
+
+// runMapper polls at 250 Hz and injects keyboard/mouse for the profile matching the focused game.
+func runMapper(stop <-chan struct{}, cfg func() Config, status func(string)) {
+	m := NewMapper()
+	cur := ""
+	t := time.NewTicker(4 * time.Millisecond)
+	defer t.Stop()
+	lastFg := time.Time{}
+	var prof Profile
+	var have bool
+	for {
+		select {
+		case <-stop:
+			inject(Output{Up: m.ReleaseAll()})
+			return
+		case <-t.C:
+		}
+		if time.Since(lastFg) > 500*time.Millisecond { // foreground lookup is comparatively slow
+			lastFg = time.Now()
+			exe := foregroundExe()
+			if exe != cur {
+				inject(Output{Up: m.ReleaseAll()})
+				cur = exe
+				prof, have = cfg().ProfileFor(exe)
+				if have {
+					status("Perfil ativo: " + prof.Name + " (" + exe + ")")
+				} else {
+					status("Sem perfil para " + exe)
+				}
+			}
+		}
+		if !have {
+			continue
+		}
+		p, _, ok := readPad()
+		if !ok {
+			inject(Output{Up: m.ReleaseAll()})
+			continue
+		}
+		inject(m.Step(p, prof))
+	}
+}
+
+func steamRoot() string {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Valve\Steam`, registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer k.Close()
+	p, _, _ := k.GetStringValue("SteamPath")
+	return filepath.FromSlash(p)
+}
+
+func epicManifestDir() string {
+	return filepath.Join(os.Getenv("ProgramData"), `Epic\EpicGamesLauncher\Data\Manifests`)
+}
+
+// protect/unprotect wrap DPAPI: the secret is bound to the current Windows user account.
+func protect(s string) (string, error) {
+	in := windows.DataBlob{Size: uint32(len(s))}
+	if len(s) > 0 {
+		in.Data = &[]byte(s)[0]
+	}
+	var out windows.DataBlob
+	if err := windows.CryptProtectData(&in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return "", err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return base64.StdEncoding.EncodeToString(unsafe.Slice(out.Data, out.Size)), nil
+}
+
+func unprotect(b64 string) (string, error) {
+	if b64 == "" {
+		return "", errors.New("senha do Sunshine não configurada: rode `gamebridge-cli set-password`")
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(raw) == 0 {
+		return "", errors.New("senha salva inválida; rode `gamebridge-cli set-password` de novo")
+	}
+	in := windows.DataBlob{Size: uint32(len(raw)), Data: &raw[0]}
+	var out windows.DataBlob
+	if err := windows.CryptUnprotectData(&in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return "", err
+	}
+	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	return string(unsafe.Slice(out.Data, out.Size)), nil
+}
+
+func openURL(u string) {
+	windows.ShellExecute(0, syscall.StringToUTF16Ptr("open"), syscall.StringToUTF16Ptr(u), nil, nil, windows.SW_SHOWNORMAL)
+}

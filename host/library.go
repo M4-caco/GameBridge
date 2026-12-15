@@ -1,0 +1,181 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Game is one launchable entry, already in the shape Sunshine's /api/apps expects.
+type Game struct {
+	Name     string   `json:"name"`
+	Source   string   `json:"-"`
+	Cmd      string   `json:"cmd,omitempty"`
+	Detached []string `json:"detached,omitempty"`
+	WorkDir  string   `json:"working-dir,omitempty"`
+}
+
+// CustomGame is a user-added executable: Vodka, any launcher, any .exe.
+type CustomGame struct {
+	Name    string `json:"name"`
+	Exe     string `json:"exe"`
+	Args    string `json:"args,omitempty"`
+	WorkDir string `json:"workdir,omitempty"`
+}
+
+// parseVDF parses Valve's KeyValues text format (libraryfolders.vdf, appmanifest_*.acf).
+func parseVDF(src string) (map[string]any, error) {
+	var toks []string
+	for i := 0; i < len(src); {
+		c := src[i]
+		switch {
+		case c == '{' || c == '}':
+			toks = append(toks, string(c))
+			i++
+		case c == '"':
+			var b strings.Builder
+			i++
+			for i < len(src) && src[i] != '"' {
+				if src[i] == '\\' && i+1 < len(src) {
+					i++
+				}
+				b.WriteByte(src[i])
+				i++
+			}
+			if i >= len(src) {
+				return nil, fmt.Errorf("vdf: string sem fechamento")
+			}
+			toks = append(toks, "\x00"+b.String()) // \x00 marks a string token vs a brace
+			i++
+		case c == '/' && i+1 < len(src) && src[i+1] == '/':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+		default:
+			i++
+		}
+	}
+	pos := 0
+	var block func() (map[string]any, error)
+	block = func() (map[string]any, error) {
+		m := map[string]any{}
+		for pos < len(toks) {
+			t := toks[pos]
+			if t == "}" {
+				pos++
+				return m, nil
+			}
+			if t == "{" {
+				return nil, fmt.Errorf("vdf: '{' inesperado")
+			}
+			key := strings.ToLower(t[1:])
+			pos++
+			if pos >= len(toks) {
+				return nil, fmt.Errorf("vdf: chave %q sem valor", key)
+			}
+			if toks[pos] == "{" {
+				pos++
+				sub, err := block()
+				if err != nil {
+					return nil, err
+				}
+				m[key] = sub
+			} else if toks[pos] == "}" {
+				return nil, fmt.Errorf("vdf: chave %q sem valor", key)
+			} else {
+				m[key] = toks[pos][1:]
+				pos++
+			}
+		}
+		return m, nil
+	}
+	return block()
+}
+
+// ScanSteam reads <steamRoot>/steamapps/libraryfolders.vdf and every library's app manifests.
+func ScanSteam(steamRoot string) ([]Game, error) {
+	raw, err := os.ReadFile(filepath.Join(steamRoot, "steamapps", "libraryfolders.vdf"))
+	if err != nil {
+		return nil, err
+	}
+	root, err := parseVDF(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	libs, _ := root["libraryfolders"].(map[string]any)
+	paths := []string{steamRoot}
+	for _, v := range libs {
+		if lib, ok := v.(map[string]any); ok {
+			if p, ok := lib["path"].(string); ok && !strings.EqualFold(filepath.Clean(p), filepath.Clean(steamRoot)) {
+				paths = append(paths, p)
+			}
+		}
+	}
+	var games []Game
+	for _, lib := range paths {
+		manifests, _ := filepath.Glob(filepath.Join(lib, "steamapps", "appmanifest_*.acf"))
+		for _, mf := range manifests {
+			b, err := os.ReadFile(mf)
+			if err != nil {
+				continue
+			}
+			acf, err := parseVDF(string(b))
+			if err != nil {
+				continue
+			}
+			st, _ := acf["appstate"].(map[string]any)
+			id, _ := st["appid"].(string)
+			name, _ := st["name"].(string)
+			if id == "" || name == "" || id == "228980" || strings.HasPrefix(name, "Steamworks") || strings.HasPrefix(name, "Proton") {
+				continue // runtimes/redistributables, not games
+			}
+			games = append(games, Game{Name: name, Source: "Steam", Detached: []string{"steam://rungameid/" + id}})
+		}
+	}
+	return games, nil
+}
+
+// ScanEpic reads the Epic Games Launcher *.item manifests.
+func ScanEpic(manifestDir string) ([]Game, error) {
+	files, err := filepath.Glob(filepath.Join(manifestDir, "*.item"))
+	if err != nil {
+		return nil, err
+	}
+	var games []Game
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var m struct {
+			DisplayName, AppName, CatalogNamespace, CatalogItemId string
+			BIsIncompleteInstall                                  bool `json:"bIsIncompleteInstall"`
+		}
+		if json.Unmarshal(b, &m) != nil || m.DisplayName == "" || m.AppName == "" || m.BIsIncompleteInstall {
+			continue
+		}
+		url := fmt.Sprintf("com.epicgames.launcher://apps/%s%%3A%s%%3A%s?action=launch&silent=true", m.CatalogNamespace, m.CatalogItemId, m.AppName)
+		games = append(games, Game{Name: m.DisplayName, Source: "Epic", Detached: []string{url}})
+	}
+	return games, nil
+}
+
+// CustomToGame turns a user entry into a direct launch command.
+func CustomToGame(c CustomGame) Game {
+	cmd := `"` + c.Exe + `"`
+	if c.Args != "" {
+		cmd += " " + c.Args
+	}
+	wd := c.WorkDir
+	if wd == "" {
+		wd = filepath.Dir(c.Exe)
+	}
+	return Game{Name: c.Name, Source: "Custom", Cmd: cmd, WorkDir: wd}
+}
+
+func sortGames(g []Game) {
+	sort.Slice(g, func(i, j int) bool { return strings.ToLower(g[i].Name) < strings.ToLower(g[j].Name) })
+}

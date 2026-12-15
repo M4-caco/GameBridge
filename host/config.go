@@ -1,0 +1,80 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type Config struct {
+	SunshineURL  string `json:"sunshine_url"`
+	SunshineUser string `json:"sunshine_user"`
+	// SunshinePassword holds the Sunshine web UI password encrypted with Windows DPAPI
+	// (only this Windows user can decrypt it). Set it with `gamebridge-cli set-password`.
+	SunshinePassword string       `json:"sunshine_password_dpapi,omitempty"`
+	ScanSteam        bool         `json:"scan_steam"`
+	ScanEpic         bool         `json:"scan_epic"`
+	CustomGames      []CustomGame `json:"custom_games"`
+	MappingEnabled   bool         `json:"mapping_enabled"`
+	Profiles         []Profile    `json:"profiles"`
+}
+
+func defaultConfig() Config {
+	return Config{
+		SunshineURL: "https://localhost:47990", SunshineUser: "admin",
+		ScanSteam: true, ScanEpic: true,
+		CustomGames: []CustomGame{{Name: "Exemplo - Vodka", Exe: `C:\Caminho\Para\Vodka.exe`}},
+		Profiles:    []Profile{DefaultProfile()},
+	}
+}
+
+func configPath() (string, error) {
+	dir, err := os.UserConfigDir() // %AppData% on Windows
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "GameBridge", "config.json"), nil
+}
+
+// LoadConfig reads the config, creating a commented default on first run.
+func LoadConfig(path string) (Config, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		c := defaultConfig()
+		return c, SaveConfig(path, c)
+	}
+	if err != nil {
+		return Config{}, err
+	}
+	c := defaultConfig()
+	c.CustomGames, c.Profiles = nil, nil
+	return c, json.Unmarshal(b, &c)
+}
+
+// SaveConfig writes atomically so a crash never leaves a half-written file.
+func SaveConfig(path string, c Config) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// ProfileFor picks the profile whose process matches the foreground executable name.
+func (c Config) ProfileFor(exe string) (Profile, bool) {
+	for _, p := range c.Profiles {
+		if p.Process != "" && strings.EqualFold(p.Process, exe) {
+			return p, true
+		}
+	}
+	return Profile{}, false
+}
