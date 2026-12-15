@@ -23,9 +23,10 @@ var indexHTML string
 // UI serves the GameBridge window on 127.0.0.1 only. Every request must carry the random
 // per-run token, and the Host header must be our loopback address (blocks DNS rebinding).
 type UI struct {
-	app   *App
-	token string
-	addr  string
+	onQuit func() // set by the tray; lets a newer version close this one politely
+	app    *App
+	token  string
+	addr   string
 }
 
 // uiPort is fixed (with a random fallback) and the token is kept on disk, so a window that is
@@ -116,6 +117,12 @@ func (u *UI) Handler() http.Handler {
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
+	api("POST /api/quit", func(r *http.Request) (any, error) {
+		if u.onQuit != nil {
+			go func() { time.Sleep(200 * time.Millisecond); u.onQuit() }() // answer first, then exit
+		}
+		return map[string]bool{"ok": true}, nil
+	})
 	api("POST /api/login", func(r *http.Request) (any, error) {
 		var in struct{ User, Pass string }
 		if err := body(r, &in); err != nil {
@@ -265,6 +272,26 @@ func (u *UI) Serve(ln net.Listener) error {
 	_ = os.WriteFile(instanceFile(u.app.path), []byte(u.URL()), 0o600)
 	srv := &http.Server{Handler: u.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	return srv.Serve(ln)
+}
+
+// askToQuit asks a running instance (v0.6+) to close and waits until its UI port is free.
+func askToQuit(url string) {
+	tok := url[strings.LastIndex(url, "=")+1:]
+	req, err := http.NewRequest("POST", strings.Replace(url, "/?t="+tok, "/api/quit", 1), strings.NewReader("{}"))
+	if err != nil {
+		return
+	}
+	req.Header.Set("X-GB-Token", tok)
+	if resp, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req); err == nil {
+		resp.Body.Close()
+	}
+	for i := 0; i < 30; i++ {
+		if ln, err := net.Listen("tcp", uiPort); err == nil {
+			ln.Close()
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func instanceFile(cfgPath string) string { return filepath.Join(filepath.Dir(cfgPath), "instance.url") }

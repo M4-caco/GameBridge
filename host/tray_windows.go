@@ -21,7 +21,7 @@ func runTray(path string) error {
 			openAppWindow(url)
 			return nil
 		}
-		closeOtherInstances() // an older version is still in the tray: replace it
+		askToQuit(url) // an older version is still in the tray: ask it to close (v0.6+; older ones must be closed from the tray)
 	}
 	if f, err := os.OpenFile(filepath.Join(filepath.Dir(path), "gamebridge.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 		log.SetOutput(f) // one log per run, next to config.json
@@ -34,6 +34,10 @@ func runTray(path string) error {
 	ui, ln, err := NewUI(app)
 	if err != nil {
 		return err
+	}
+	ui.onQuit = func() {
+		app.applyMapping(false)
+		systray.Quit()
 	}
 	go ui.Serve(ln)
 	app.applyMapping(app.Cfg().MappingEnabled)
