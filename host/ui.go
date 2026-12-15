@@ -65,6 +65,15 @@ func (u *UI) Handler() http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
 		fmt.Fprint(w, strings.Replace(indexHTML, "{{TOKEN}}", u.token, 1))
 	})
+	// Covers are <img> sources, which cannot send headers, so this route takes the token in the query.
+	mux.HandleFunc("GET /cover", func(w http.ResponseWriter, r *http.Request) {
+		if !u.ok(r.URL.Query().Get("t")) {
+			http.Error(w, "acesso negado", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, coverPath(u.app.path, r.URL.Query().Get("k"))) // key is hashed: no path traversal
+	})
 	api := func(pattern string, h func(r *http.Request) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			if !u.ok(r.Header.Get("X-GB-Token")) {
@@ -135,8 +144,9 @@ func (u *UI) Handler() http.Handler {
 			}
 		}
 		type item struct {
-			Name, Source, Exe string
-			OnPhone           bool
+			Name, Source, Exe, Key string
+			OnPhone, Hidden       bool
+			Cover                 int64 // cover file mtime, 0 = none (also busts the <img> cache)
 		}
 		custom := map[string]string{}
 		for _, g := range u.app.Cfg().CustomGames {
@@ -144,7 +154,11 @@ func (u *UI) Handler() http.Handler {
 		}
 		out := []item{}
 		for _, g := range games {
-			out = append(out, item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], OnPhone: inSun[g.Name]})
+			it := item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], Key: g.Key(), OnPhone: inSun[g.Name], Hidden: u.app.Cfg().Games[g.Key()].Hidden}
+			if st, err := os.Stat(coverPath(u.app.path, g.Key())); err == nil {
+				it.Cover = st.ModTime().UnixMilli()
+			}
+			out = append(out, it)
 		}
 		warn := []string{}
 		for _, e := range errs {
@@ -180,6 +194,35 @@ func (u *UI) Handler() http.Handler {
 			u.app.Sync() // show up on the phone right away; failures surface on the next status poll
 		}
 		return map[string]bool{"ok": true}, nil
+	})
+	api("POST /api/games/hide", func(r *http.Request) (any, error) {
+		var in struct {
+			Key    string
+			Hidden bool
+		}
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		if err := u.app.SetHidden(in.Key, in.Hidden); err != nil {
+			return nil, err
+		}
+		go u.app.Sync() // update the phone in the background
+		return map[string]bool{"ok": true}, nil
+	})
+	api("POST /api/games/cover", func(r *http.Request) (any, error) {
+		var in struct{ Key string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		p, ok := pickImage()
+		if !ok {
+			return map[string]bool{"picked": false}, nil
+		}
+		if err := u.app.SetCover(in.Key, p); err != nil {
+			return nil, err
+		}
+		go u.app.Sync()
+		return map[string]bool{"picked": true}, nil
 	})
 	api("POST /api/games/remove", func(r *http.Request) (any, error) {
 		var in struct{ Exe string }

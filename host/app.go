@@ -143,7 +143,7 @@ func (a *App) Sync() (string, error) {
 	if _, err := a.client(); err != nil {
 		return "", err
 	}
-	return syncNow(a.Cfg())
+	return syncNow(a.path, a.Cfg())
 }
 
 func (a *App) SetMapping(on bool) error {
@@ -204,6 +204,37 @@ func (a *App) RemoveGame(exe string) error {
 		}
 		c.CustomGames = out
 	})
+}
+
+// SetHidden hides or shows a game in the library and on the phone.
+func (a *App) SetHidden(key string, hidden bool) error {
+	return a.update(func(c *Config) {
+		if c.Games == nil {
+			c.Games = map[string]GameMeta{}
+		}
+		m := c.Games[key]
+		m.Hidden = hidden
+		if m == (GameMeta{}) {
+			delete(c.Games, key)
+		} else {
+			c.Games[key] = m
+		}
+	})
+}
+
+// SetCover replaces a game's cover with an image file chosen by the user.
+func (a *App) SetCover(key, imagePath string) error {
+	f, err := os.Open(imagePath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	dst := coverPath(a.path, key)
+	if err := saveCover(dst, f); err != nil {
+		return err
+	}
+	os.Remove(dst + ".none")
+	return nil
 }
 
 // StartPair creates a fresh QR + PIN and approves the phone in Sunshine in the background.

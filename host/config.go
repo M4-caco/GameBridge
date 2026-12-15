@@ -19,6 +19,12 @@ type Config struct {
 	CustomGames      []CustomGame `json:"custom_games"`
 	MappingEnabled   bool         `json:"mapping_enabled"`
 	Profiles         []Profile    `json:"profiles"`
+	Games            map[string]GameMeta `json:"games,omitempty"` // by Game.Key()
+}
+
+// GameMeta holds per-game choices made in the library.
+type GameMeta struct {
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 func defaultConfig() Config {

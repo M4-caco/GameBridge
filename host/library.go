@@ -13,6 +13,8 @@ import (
 type Game struct {
 	Name     string   `json:"name"`
 	Source   string   `json:"-"`
+	ID       string   `json:"-"` // Steam appid, Epic AppName or exe path
+	Image    string   `json:"image-path,omitempty"`
 	Cmd      string   `json:"cmd,omitempty"`
 	Detached []string `json:"detached,omitempty"`
 	WorkDir  string   `json:"working-dir,omitempty"`
@@ -132,7 +134,7 @@ func ScanSteam(steamRoot string) ([]Game, error) {
 			if id == "" || name == "" || id == "228980" || strings.HasPrefix(name, "Steamworks") || strings.HasPrefix(name, "Proton") {
 				continue // runtimes/redistributables, not games
 			}
-			games = append(games, Game{Name: name, Source: "Steam", Detached: []string{"steam://rungameid/" + id}})
+			games = append(games, Game{Name: name, Source: "Steam", ID: id, Detached: []string{"steam://rungameid/" + id}})
 		}
 	}
 	return games, nil
@@ -158,7 +160,7 @@ func ScanEpic(manifestDir string) ([]Game, error) {
 			continue
 		}
 		url := fmt.Sprintf("com.epicgames.launcher://apps/%s%%3A%s%%3A%s?action=launch&silent=true", m.CatalogNamespace, m.CatalogItemId, m.AppName)
-		games = append(games, Game{Name: m.DisplayName, Source: "Epic", Detached: []string{url}})
+		games = append(games, Game{Name: m.DisplayName, Source: "Epic", ID: m.AppName, Detached: []string{url}})
 	}
 	return games, nil
 }
@@ -173,8 +175,11 @@ func CustomToGame(c CustomGame) Game {
 	if wd == "" {
 		wd = filepath.Dir(c.Exe)
 	}
-	return Game{Name: c.Name, Source: "Custom", Cmd: cmd, WorkDir: wd}
+	return Game{Name: c.Name, Source: "Custom", ID: c.Exe, Cmd: cmd, WorkDir: wd}
 }
+
+// Key identifies a game across scans (names can repeat between stores).
+func (g Game) Key() string { return g.Source + ":" + g.ID }
 
 func sortGames(g []Game) {
 	sort.Slice(g, func(i, j int) bool { return strings.ToLower(g[i].Name) < strings.ToLower(g[j].Name) })

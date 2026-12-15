@@ -175,9 +175,9 @@ func TestSunshineSyncAgainstFakeServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	added, err := s.Sync([]Game{{Name: "Steam Game"}, {Name: "Vodka", Cmd: `"C:\v.exe"`, WorkDir: `C:\`}})
-	if err != nil || len(added) != 1 || added[0] != "Vodka" {
-		t.Fatalf("added=%v err=%v", added, err)
+	r, err := s.Sync([]Game{{Name: "Steam Game"}, {Name: "Vodka", Cmd: `"C:\v.exe"`, WorkDir: `C:\`}}, nil)
+	if err != nil || len(r.Added) != 1 || r.Added[0] != "Vodka" {
+		t.Fatalf("res=%+v err=%v", r, err)
 	}
 	if posted[0]["index"].(float64) != -1 || posted[0]["cmd"] != `"C:\v.exe"` {
 		t.Fatalf("bad body %+v", posted[0])

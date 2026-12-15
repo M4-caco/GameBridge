@@ -44,7 +44,8 @@ func scanAll(c Config) ([]Game, []error) {
 	return games, errs
 }
 
-func syncNow(c Config) (string, error) {
+// syncNow scans, fetches missing Steam covers and pushes the visible library to Sunshine.
+func syncNow(cfgPath string, c Config) (string, error) {
 	pass, err := unprotect(c.SunshinePassword)
 	if err != nil {
 		return "", err
@@ -54,13 +55,29 @@ func syncNow(c Config) (string, error) {
 		return "", err
 	}
 	games, errs := scanAll(c)
-	added, err := s.Sync(games)
-	msg := fmt.Sprintf("%d jogos encontrados, %d adicionados ao Sunshine", len(games), len(added))
+	ensureCovers(cfgPath, games)
+	var show []Game
+	var hide []string
+	for _, g := range games {
+		if c.Games[g.Key()].Hidden {
+			hide = append(hide, g.Name)
+			continue
+		}
+		if p := coverPath(cfgPath, g.Key()); fileExists(p) {
+			g.Image = p
+		}
+		show = append(show, g)
+	}
+	r, err := s.Sync(show, hide)
+	msg := fmt.Sprintf("%d jogos visíveis · %d adicionados · %d capas atualizadas · %d ocultos removidos do celular",
+		len(show), len(r.Added), len(r.Updated), len(r.Removed))
 	for _, e := range errs {
 		msg += "\n  aviso: " + e.Error()
 	}
 	return msg, err
 }
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func main() {
 	path, err := configPath()
@@ -87,7 +104,7 @@ func main() {
 			fmt.Println("aviso:", e)
 		}
 	case "sync":
-		msg, err := syncNow(cfg)
+		msg, err := syncNow(path, cfg)
 		fmt.Println(msg)
 		if err != nil {
 			fail(err)

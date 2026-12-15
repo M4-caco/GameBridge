@@ -1,0 +1,127 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// fakeSunshine keeps an app list and re-sorts it by name on every save, like Sunshine does.
+func fakeSunshine(t *testing.T, initial ...map[string]any) (*Sunshine, func() []map[string]any) {
+	var mu sync.Mutex
+	apps := initial
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/api/apps":
+			json.NewEncoder(w).Encode(map[string]any{"apps": apps})
+		case r.Method == "POST" && r.URL.Path == "/api/apps":
+			var in map[string]any
+			json.NewDecoder(r.Body).Decode(&in)
+			i := int(in["index"].(float64))
+			delete(in, "index")
+			if i == -1 {
+				apps = append(apps, in)
+			} else {
+				apps[i] = in
+			}
+			sort.Slice(apps, func(a, b int) bool { return apps[a]["name"].(string) < apps[b]["name"].(string) })
+			w.Write([]byte(`{"status":true}`))
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/api/apps/"):
+			i, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/apps/"))
+			apps = append(apps[:i], apps[i+1:]...)
+			w.Write([]byte(`{"status":true}`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	s, err := NewSunshine(strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), "a", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, func() []map[string]any { mu.Lock(); defer mu.Unlock(); return append([]map[string]any(nil), apps...) }
+}
+
+func TestSyncHidesAndSetsCovers(t *testing.T) {
+	s, apps := fakeSunshine(t,
+		map[string]any{"name": "Desktop"},
+		map[string]any{"name": "DSX", "cmd": "dsx"},
+		map[string]any{"name": "NBA 2K27", "detached": []any{"steam://rungameid/1"}, "prep-cmd": []any{"user setting"}},
+		map[string]any{"name": "Wallpaper Engine"},
+	)
+	r, err := s.Sync([]Game{
+		{Name: "NBA 2K27", Image: `C:\covers\nba.png`},
+		{Name: "Hogwarts Legacy", Image: `C:\covers\hl.png`, Detached: []string{"epic://x"}},
+	}, []string{"DSX", "Wallpaper Engine", "Not In Sunshine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Removed) != 2 || len(r.Added) != 1 || len(r.Updated) != 1 {
+		t.Fatalf("result %+v", r)
+	}
+	got := map[string]map[string]any{}
+	for _, a := range apps() {
+		got[a["name"].(string)] = a
+	}
+	if _, ok := got["DSX"]; ok || got["Wallpaper Engine"] != nil {
+		t.Fatal("hidden apps still in Sunshine")
+	}
+	if got["Desktop"] == nil {
+		t.Fatal("unrelated app was touched")
+	}
+	if got["NBA 2K27"]["image-path"] != `C:\covers\nba.png` || got["NBA 2K27"]["prep-cmd"] == nil {
+		t.Fatalf("cover update lost user settings or cover: %v", got["NBA 2K27"])
+	}
+	if got["Hogwarts Legacy"]["image-path"] != `C:\covers\hl.png` {
+		t.Fatalf("new game without cover: %v", got["Hogwarts Legacy"])
+	}
+	// second run changes nothing
+	if r, _ := s.Sync([]Game{{Name: "NBA 2K27", Image: `C:\covers\nba.png`}}, []string{"DSX"}); len(r.Added)+len(r.Updated)+len(r.Removed) != 0 {
+		t.Fatalf("not idempotent: %+v", r)
+	}
+}
+
+func TestCoverSaveAndHide(t *testing.T) {
+	_, app := newTestUI(t)
+	img := image.NewRGBA(image.Rect(0, 0, 60, 90))
+	img.Set(1, 1, color.RGBA{255, 106, 0, 255})
+	var b bytes.Buffer
+	jpeg.Encode(&b, img, nil)
+	src := filepath.Join(t.TempDir(), "capa.jpg")
+	os.WriteFile(src, b.Bytes(), 0o644)
+	if err := app.SetCover("Epic:Hogwarts", src); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.ReadFile(coverPath(app.path, "Epic:Hogwarts"))
+	if !bytes.HasPrefix(out, []byte("\x89PNG")) {
+		t.Fatal("cover not stored as PNG")
+	}
+	os.WriteFile(src, []byte("not an image"), 0o644)
+	if err := app.SetCover("Epic:Hogwarts", src); err == nil {
+		t.Fatal("garbage accepted as cover")
+	}
+	app.SetHidden("Steam:123", true)
+	if !app.Cfg().Games["Steam:123"].Hidden {
+		t.Fatal("hide not saved")
+	}
+	app.SetHidden("Steam:123", false)
+	if _, ok := app.Cfg().Games["Steam:123"]; ok {
+		t.Fatal("unhidden game should leave no entry")
+	}
+	if coverPath(app.path, "../../etc") == coverPath(app.path, "x") || strings.Contains(coverPath(app.path, "../../etc"), "..") {
+		t.Fatal("cover path must be a hash")
+	}
+}

@@ -235,6 +235,7 @@ dependencies {
     // In-app QR scanner. Its AndroidX deps are required (the scanner crashed without them);
     // only zxing core is pinned to 3.3.0, which still runs on minSdk 21.
     implementation('com.journeyapps:zxing-android-embedded:4.3.0') { exclude group: 'com.google.zxing' }
+    implementation 'androidx.core:core:1.13.1' // CaptureManager uses ContextCompat; not pulled in by the scanner's POM
     implementation 'com.google.zxing:core:3.3.0'
     implementation 'com.github.cgutman:ShieldControllerExtensions:1.0.1'
 

@@ -91,31 +91,73 @@ func (s *Sunshine) Ping() error {
 	return s.do("GET", "/api/apps", nil, &r)
 }
 
-// Sync adds games missing from Sunshine (matched by name). It never edits or deletes existing apps.
-func (s *Sunshine) Sync(games []Game) (added []string, err error) {
+// SyncResult says what Sync changed in Sunshine (and so on the phone).
+type SyncResult struct{ Added, Updated, Removed []string }
+
+func (s *Sunshine) apps() ([]map[string]any, error) {
 	var r struct {
-		Apps []struct{ Name string } `json:"apps"`
+		Apps []map[string]any `json:"apps"`
 	}
-	if err := s.do("GET", "/api/apps", nil, &r); err != nil {
-		return nil, err
+	return r.Apps, s.do("GET", "/api/apps", nil, &r)
+}
+
+// Sync makes Sunshine match the library: adds missing games, sets their cover image, and removes
+// games the user hid. It only touches apps whose names belong to scanned games (never "Desktop" etc.).
+// Sunshine re-sorts apps on every save, so the list is re-read after each change.
+func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error) {
+	find := func(apps []map[string]any, name string) int {
+		for i, a := range apps {
+			if a["name"] == name {
+				return i
+			}
+		}
+		return -1
 	}
-	have := map[string]bool{}
-	for _, a := range r.Apps {
-		have[a.Name] = true
+	apps, err := s.apps()
+	if err != nil {
+		return res, err
+	}
+	for _, name := range hide {
+		if i := find(apps, name); i >= 0 {
+			if err := s.do("DELETE", fmt.Sprintf("/api/apps/%d", i), nil, nil); err != nil {
+				return res, fmt.Errorf("%s: %w", name, err)
+			}
+			res.Removed = append(res.Removed, name)
+			if apps, err = s.apps(); err != nil {
+				return res, err
+			}
+		}
 	}
 	for _, g := range games {
-		if have[g.Name] {
+		i := find(apps, g.Name)
+		var body map[string]any
+		switch {
+		case i < 0:
+			body = map[string]any{"name": g.Name, "index": -1, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true}
+			if g.Detached == nil {
+				body["detached"] = []string{}
+			}
+			if g.Image != "" {
+				body["image-path"] = g.Image
+			}
+		case g.Image != "" && apps[i]["image-path"] != g.Image:
+			body = apps[i] // keep everything the user may have set in Sunshine, only change the cover
+			body["image-path"] = g.Image
+			body["index"] = i
+		default:
 			continue
 		}
-		body := map[string]any{"name": g.Name, "index": -1, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true}
-		if g.Detached == nil {
-			body["detached"] = []string{}
-		}
 		if err := s.do("POST", "/api/apps", body, nil); err != nil {
-			return added, fmt.Errorf("%s: %w", g.Name, err)
+			return res, fmt.Errorf("%s: %w", g.Name, err)
 		}
-		have[g.Name] = true
-		added = append(added, g.Name)
+		if i < 0 {
+			res.Added = append(res.Added, g.Name)
+		} else {
+			res.Updated = append(res.Updated, g.Name)
+		}
+		if apps, err = s.apps(); err != nil {
+			return res, err
+		}
 	}
-	return added, nil
+	return res, nil
 }

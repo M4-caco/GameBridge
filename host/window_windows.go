@@ -57,8 +57,16 @@ type openFileName struct {
 
 var getOpenFileName = windows.NewLazySystemDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
 
-// pickExe shows the native "open file" dialog filtered to .exe files.
 func pickExe() (string, bool) {
+	return pickFile("Jogos e launchers (*.exe)\x00*.exe\x00", "Escolha o executável do jogo ou launcher")
+}
+
+func pickImage() (string, bool) {
+	return pickFile("Imagens (*.png;*.jpg;*.jpeg)\x00*.png;*.jpg;*.jpeg\x00", "Escolha a capa do jogo (de preferência em pé, 600x900)")
+}
+
+// pickFile shows the native "open file" dialog. filter uses the Win32 "label\0pattern\0" form.
+func pickFile(filterSpec, titleText string) (string, bool) {
 	runtime.LockOSThread() // the dialog runs its own message loop on this thread
 	defer runtime.UnlockOSThread()
 	// The Explorer-style dialog needs COM in single-threaded mode on its thread.
@@ -66,8 +74,8 @@ func pickExe() (string, bool) {
 		defer windows.CoUninitialize()
 	}
 	buf := make([]uint16, 1024)
-	filter := windows.StringToUTF16("Jogos e launchers (*.exe)\x00*.exe\x00")
-	title, _ := windows.UTF16PtrFromString("Escolha o executável do jogo ou launcher")
+	filter := windows.StringToUTF16(filterSpec)
+	title, _ := windows.UTF16PtrFromString(titleText)
 	owner, _, _ := getFgWindow.Call()
 	ofn := openFileName{owner: owner, filter: &filter[0], file: &buf[0], maxFile: uint32(len(buf)), title: title,
 		flags: 0x00001000 | 0x00000800 | 0x00080000 | 0x00000008} // FILEMUSTEXIST|PATHMUSTEXIST|EXPLORER|NOCHANGEDIR
