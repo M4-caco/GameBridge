@@ -767,6 +767,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 gbShowSelected(false);
             }
         });
+        if (appGridAdapter.getCount() > 0 && listView.getCheckedItemPosition() == AbsListView.INVALID_POSITION) {
+            listView.setItemChecked(0, true); // games already loaded before the list existed
+            gbShowSelected(false);
+        }
         UiHelper.applyStatusBarPadding(listView);
         registerForContextMenu(listView);
         listView.requestFocus();
@@ -831,11 +835,13 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             });
             return;
         }
-        int W = root.getWidth(), H = root.getHeight();
+        // Inside the system bars (the root fits system windows, so its padding is the bars)
+        int W = root.getWidth() - root.getPaddingLeft() - root.getPaddingRight();
+        int H = root.getHeight() - root.getPaddingTop() - root.getPaddingBottom();
         boolean land = W > H;
         int top = land ? gbDp(56) : gbDp(250);           // portrait: the text block sits above the cover
         int bottom = gbDp(96);
-        int h = (int) ((H - top - bottom) * (land ? 0.84f : 0.80f));
+        int h = (int) ((H - top - bottom) * (land ? 0.84f : 0.62f));
         int w = h * 3 / 4;
         int heroTop = top + (H - top - bottom - h) / 2;
 
