@@ -769,27 +769,51 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
-    // Size the featured cover for the current orientation and keep the title clear of it.
+    // Size and place the featured cover in the space above the strip, from the real size of the screen.
     private void gbSizeHero() {
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean land = dm.widthPixels > dm.heightPixels;
-        // The cover sits in the space above the strip, never touching it
-        int free = dm.heightPixels - gbDp(GB_STRIP_DP + 24);
-        int h = (int) (free * (land ? 0.68f : 0.48f));
+        final View root = findViewById(R.id.gb_root);
+        if (root.getHeight() == 0) {
+            root.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (root.getHeight() > 0) {
+                        gbSizeHero();
+                    }
+                }
+            });
+            return;
+        }
+        int W = root.getWidth(), H = root.getHeight();
+        boolean land = W > H;
+        int free = H - gbDp(GB_STRIP_DP + 16);            // height above the strip
+        int top = land ? 0 : gbDp(150);                   // portrait: leave room for the title block
+        int h = (int) ((free - top) * (land ? 0.78f : 0.80f));
         int w = h * 3 / 4;
-        View hero = findViewById(R.id.gb_hero);
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) hero.getLayoutParams();
+        int heroTop = top + (free - top - h) / 2;
+
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_hero).getLayoutParams();
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
         lp.width = w;
         lp.height = h;
-        lp.bottomMargin = gbDp(GB_STRIP_DP + 24); // gravity=center: this lifts the center by half of it
-        hero.setLayoutParams(lp);
+        lp.topMargin = heroTop;
+        lp.bottomMargin = 0;
+        findViewById(R.id.gb_hero).setLayoutParams(lp);
+
         android.widget.FrameLayout.LayoutParams glp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_glow).getLayoutParams();
-        glp.bottomMargin = gbDp(GB_STRIP_DP + 24) - h - gbDp(30); // just under the cover
+        glp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        glp.width = (int) (w * 2.2f);
+        glp.height = gbDp(60);
+        glp.topMargin = heroTop + h - gbDp(30);           // the cover stands on it
+        glp.bottomMargin = 0;
         findViewById(R.id.gb_glow).setLayoutParams(glp);
-        ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (dm.widthPixels - w) / 2 - gbDp(36) : dm.widthPixels - gbDp(56));
+
         android.widget.FrameLayout.LayoutParams wlp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_watermark).getLayoutParams();
-        wlp.bottomMargin = gbDp(GB_STRIP_DP + 24);
+        wlp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        wlp.topMargin = heroTop + h / 2 - gbDp(64);
+        wlp.bottomMargin = 0;
         findViewById(R.id.gb_watermark).setLayoutParams(wlp);
+
+        ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (W - w) / 2 - gbDp(36) : W - gbDp(56));
     }
 
     private void gbShowSelected(boolean animate) {
