@@ -248,11 +248,19 @@ func (a *App) AddEmulator(exe, rom string) error {
 		return errors.New("escolha o .exe do emulador")
 	}
 	if !romExts[strings.ToLower(filepath.Ext(rom))] {
-		return errors.New("escolha um jogo .nsp, .xci ou .nro da pasta de jogos")
+		return errors.New("escolha um jogo .nup, .nsp, .xci ou .nro da pasta de jogos")
 	}
 	e := Emulator{Name: strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), Exe: exe, Folder: filepath.Dir(rom), Args: `-f -g "{rom}"`}
-	if strings.Contains(strings.ToLower(e.Name), "ryujinx") {
+	switch low := strings.ToLower(e.Name); {
+	case strings.Contains(low, "ryujinx"):
 		e.Args = `--fullscreen "{rom}"` // Ryujinx takes the file without -g
+	case strings.Contains(low, "fritchii") || strings.Contains(low, "lichii"):
+		e.Args = `--fullscreen --game "{rom}"` // options listed in fritchii.exe
+		if low == "lichii" {                   // the launcher stub; the emulator itself takes the arguments
+			if f := filepath.Join(filepath.Dir(exe), "fritchii.exe"); fileExists(f) {
+				e.Exe, e.Name = f, "fritchii"
+			}
+		}
 	}
 	return a.update(func(c *Config) { c.Emulators = append(c.Emulators, e) })
 }

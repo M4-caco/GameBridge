@@ -739,6 +739,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         gbGray = new android.graphics.ColorMatrixColorFilter(m);
     }
 
+    private static final int GB_STRIP_DP = 150;
+
     private int gbDp(float dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
@@ -759,8 +761,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         g.setNumColumns(n);
         android.view.ViewGroup.LayoutParams lp = g.getLayoutParams();
         int w = n * gbDp(96) + (n - 1) * gbDp(4) + gbDp(32);
-        if (lp != null && lp.width != w) {
+        int h = gbDp(GB_STRIP_DP); // one row, with room for the zoomed selection
+        if (lp != null && (lp.width != w || lp.height != h)) {
             lp.width = w;
+            lp.height = h;
             g.setLayoutParams(lp);
         }
     }
@@ -769,18 +773,23 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private void gbSizeHero() {
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean land = dm.widthPixels > dm.heightPixels;
-        int h = (int) (dm.heightPixels * (land ? 0.50f : 0.34f));
+        // The cover sits in the space above the strip, never touching it
+        int free = dm.heightPixels - gbDp(GB_STRIP_DP + 24);
+        int h = (int) (free * (land ? 0.68f : 0.48f));
         int w = h * 3 / 4;
         View hero = findViewById(R.id.gb_hero);
         android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) hero.getLayoutParams();
         lp.width = w;
         lp.height = h;
-        lp.bottomMargin = land ? gbDp(40) : 0;
+        lp.bottomMargin = gbDp(GB_STRIP_DP + 24); // gravity=center: this lifts the center by half of it
         hero.setLayoutParams(lp);
         android.widget.FrameLayout.LayoutParams glp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_glow).getLayoutParams();
-        glp.topMargin = h / 2 + (land ? -gbDp(20) : gbDp(20));
+        glp.bottomMargin = gbDp(GB_STRIP_DP + 24) - h - gbDp(30); // just under the cover
         findViewById(R.id.gb_glow).setLayoutParams(glp);
         ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (dm.widthPixels - w) / 2 - gbDp(36) : dm.widthPixels - gbDp(56));
+        android.widget.FrameLayout.LayoutParams wlp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_watermark).getLayoutParams();
+        wlp.bottomMargin = gbDp(GB_STRIP_DP + 24);
+        findViewById(R.id.gb_watermark).setLayoutParams(wlp);
     }
 
     private void gbShowSelected(boolean animate) {

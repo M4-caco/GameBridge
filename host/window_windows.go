@@ -55,7 +55,7 @@ func pickEmulator() (string, bool) {
 }
 
 func pickROM() (string, bool) {
-	return pickFile("Jogos de Switch (*.nsp;*.xci;*.nro)\x00*.nsp;*.xci;*.nro\x00", "2/2 · Escolha qualquer jogo da pasta de jogos do emulador")
+	return pickFile("Jogos de Switch (*.nup;*.nsp;*.xci;*.nro)\x00*.nup;*.nsp;*.xci;*.nro\x00", "2/2 · Escolha qualquer jogo da pasta de jogos do emulador")
 }
 
 func pickImage() (string, bool) {

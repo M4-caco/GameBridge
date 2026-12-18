@@ -200,6 +200,8 @@ func TestEmulatorAndRename(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "Jogos", "Zelda_v1.nsp"), []byte("x"), 0o644)
 	os.WriteFile(filepath.Join(dir, "Jogos", "sub", "Mario.xci"), []byte("x"), 0o644)
 	os.WriteFile(filepath.Join(dir, "Jogos", "readme.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "Jogos", "The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup"), []byte("x"), 0o644)
+	os.MkdirAll(filepath.Join(dir, "Jogos", "Pokopia_v2.0.1a", "base", "exefs"), 0o755)
 	emu := filepath.Join(dir, "Fritchii.exe")
 	os.WriteFile(emu, []byte("MZ"), 0o644)
 
@@ -210,18 +212,30 @@ func TestEmulatorAndRename(t *testing.T) {
 	if err := app.AddEmulator(emu, filepath.Join(dir, "Jogos", "Zelda_v1.nsp")); err != nil {
 		t.Fatal(err)
 	}
+	if a := app.Cfg().Emulators[0].Args; a != `--fullscreen --game "{rom}"` {
+		t.Fatalf("fritchii args = %q", a)
+	}
 	if err := app.UpdateEmulator(0, "-g sem placeholder"); err == nil {
 		t.Fatal("command without {rom} accepted")
 	}
 	games := ScanEmulator(app.Cfg().Emulators[0])
-	if len(games) != 2 {
+	names := map[string]bool{}
+	for _, g := range games {
+		names[g.Name] = true
+	}
+	if !names["The Legend of Zelda Ocarina of Time"] || !names["Pokopia"] {
+		t.Fatalf("nup/extracted folder not found: %v", names)
+	}
+	if len(games) != 4 {
 		t.Fatalf("got %+v", games)
 	}
-	z := games[1]
-	if games[0].Name == "Zelda" {
-		z = games[0]
+	var z Game
+	for _, g := range games {
+		if g.Name == "Zelda" {
+			z = g
+		}
 	}
-	if z.Name != "Zelda" || z.Cmd != `"`+emu+`" -f -g "`+filepath.Join(dir, "Jogos", "Zelda_v1.nsp")+`"` {
+	if z.Name != "Zelda" || z.Cmd != `"`+emu+`" --fullscreen --game "`+filepath.Join(dir, "Jogos", "Zelda_v1.nsp")+`"` {
 		t.Fatalf("zelda: %+v", z)
 	}
 	app.SetTitle(z.Key(), "The Legend of Zelda: Ocarina of Time")

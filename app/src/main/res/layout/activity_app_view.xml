@@ -14,13 +14,14 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginBottom="60dp"
         android:alpha="0.07"
+        android:ellipsize="none"
+        android:singleLine="true"
         android:fontFamily="@font/audiowide"
         android:maxLines="1"
         android:textAllCaps="true"
         android:textColor="#FFFFFF"
-        android:textSize="140sp"
+        android:textSize="96sp"
         android:importantForAccessibility="no" />
 
     <View
@@ -105,7 +106,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="16dp"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:fillViewport="false"

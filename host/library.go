@@ -245,7 +245,7 @@ func biggestExe(dir string) string {
 }
 
 // romExts are Switch game files; emulators accept these directly.
-var romExts = map[string]bool{".nsp": true, ".xci": true, ".nro": true, ".nca": true}
+var romExts = map[string]bool{".nsp": true, ".xci": true, ".nro": true, ".nca": true, ".nup": true}
 
 // ScanEmulator lists ROMs in the emulator's folder and one level of subfolders.
 func ScanEmulator(e Emulator) []Game {
@@ -253,7 +253,8 @@ func ScanEmulator(e Emulator) []Game {
 	for _, pat := range []string{"*", filepath.Join("*", "*")} {
 		files, _ := filepath.Glob(filepath.Join(e.Folder, pat))
 		for _, f := range files {
-			if !romExts[strings.ToLower(filepath.Ext(f))] {
+			// a game file, or an extracted game folder (base/exefs inside, e.g. Pokopia_v2.0.1a)
+			if !romExts[strings.ToLower(filepath.Ext(f))] && !isGameTree(f) {
 				continue
 			}
 			args := strings.ReplaceAll(e.Args, "{rom}", f)
@@ -262,6 +263,11 @@ func ScanEmulator(e Emulator) []Game {
 		}
 	}
 	return games
+}
+
+func isGameTree(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, "base", "exefs"))
+	return err == nil && st.IsDir()
 }
 
 var (
