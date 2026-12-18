@@ -50,6 +50,4 @@
         android:preferKeepClear="true"
         android:visibility="gone" />
 
-    <include layout="@layout/gb_loading" />
-
 </merge>

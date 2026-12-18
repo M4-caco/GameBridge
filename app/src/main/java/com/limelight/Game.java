@@ -1060,6 +1060,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (gbLoading != null) {
+            gbLoading.dismiss();
+        }
 
         if (controllerHandler != null) {
             controllerHandler.destroy();

@@ -2,37 +2,47 @@ package com.limelight;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.Dialog;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 import android.widget.TextView;
 
-/** PRO2SIR loading screen: the phone slides into the controller, gets clamped, slides out, in a loop. */
+/**
+ * PRO2SIR loading screen: the phone slides into the controller, gets clamped, slides out, in a loop.
+ * Shown as a full-screen dialog because the video SurfaceView draws above normal views in the game window.
+ */
 final class GbLoading {
+    private final Dialog dialog;
     private final View root, phone, gripL, gripR;
     private final TextView status;
     private final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
     private final float dp;
 
     GbLoading(Activity a, String game) {
-        root = a.findViewById(R.id.gb_loading);
-        phone = a.findViewById(R.id.gb_load_phone);
-        gripL = a.findViewById(R.id.gb_load_grip_l);
-        gripR = a.findViewById(R.id.gb_load_grip_r);
-        status = a.findViewById(R.id.gb_load_status);
+        dialog = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        dialog.setContentView(R.layout.gb_loading);
+        dialog.setCancelable(true);
+        dialog.setOnCancelListener(d -> a.finish()); // Back while connecting leaves, like Moonlight's spinner
+        root = dialog.findViewById(R.id.gb_loading);
+        phone = dialog.findViewById(R.id.gb_load_phone);
+        gripL = dialog.findViewById(R.id.gb_load_grip_l);
+        gripR = dialog.findViewById(R.id.gb_load_grip_r);
+        status = dialog.findViewById(R.id.gb_load_status);
         dp = a.getResources().getDisplayMetrics().density;
 
         SpannableString brand = new SpannableString("PRO2SIR");
         brand.setSpan(new ForegroundColorSpan(0xFFFF6A00), 3, 4, 0);
-        ((TextView) a.findViewById(R.id.gb_load_brand)).setText(brand);
-        ((TextView) a.findViewById(R.id.gb_load_game)).setText(game != null ? game : "");
+        ((TextView) dialog.findViewById(R.id.gb_load_brand)).setText(brand);
+        ((TextView) dialog.findViewById(R.id.gb_load_game)).setText(game != null ? game : "");
 
         anim.setDuration(2600);
         anim.setRepeatCount(ValueAnimator.INFINITE);
         anim.setInterpolator(new LinearInterpolator());
         anim.addUpdateListener(v -> frame((float) v.getAnimatedValue()));
         anim.start();
+        dialog.show();
     }
 
     // Timeline (0..1): slide in, clamp, hold, release, slide out.
@@ -56,10 +66,12 @@ final class GbLoading {
     }
 
     void hide() {
-        if (root.getVisibility() != View.VISIBLE) return;
-        root.animate().alpha(0f).setStartDelay(500).setDuration(350).withEndAction(() -> {
-            anim.cancel();
-            root.setVisibility(View.GONE);
-        });
+        if (!dialog.isShowing()) return;
+        root.animate().alpha(0f).setStartDelay(500).setDuration(350).withEndAction(this::dismiss);
+    }
+
+    void dismiss() {
+        anim.cancel();
+        if (dialog.isShowing()) dialog.dismiss();
     }
 }

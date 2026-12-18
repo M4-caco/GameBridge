@@ -44,7 +44,7 @@ final class GbArt {
                 return;
             }
         }
-        final File dir = new File(ctx.getCacheDir(), "gbart");
+        final File dir = new File(ctx.getCacheDir(), "gbart2") /* v2: retry art missed before hashed paths */;
         final Handler main = new Handler(Looper.getMainLooper());
         POOL.execute(new Runnable() {
             @Override
@@ -147,11 +147,24 @@ final class GbArt {
             heroFile = assets.optString("library_hero", null);
         } catch (Exception ignored) {
         }
+        // Newer games keep library art under a hash folder ("<hash>/logo.png"), which the store API
+        // doesn't list for the logo; the public PICS mirror at steamcmd.net has the exact paths.
+        String picsHero = null, picsLogo = null;
+        try {
+            JSONObject full = new JSONObject(get("https://api.steamcmd.net/v1/info/" + id)).getJSONObject("data")
+                    .getJSONObject(id).getJSONObject("common").getJSONObject("library_assets_full");
+            picsHero = full.getJSONObject("library_hero").getJSONObject("image").optString("english", null);
+            picsLogo = full.getJSONObject("library_logo").getJSONObject("image").optString("english", null);
+        } catch (Exception ignored) {
+        }
+        String base = ASSETS + "steam/apps/" + id + "/";
         String[] heroUrls = {
+                picsHero != null ? base + picsHero : null,
                 fmt != null && heroFile != null ? ASSETS + fmt.replace("${FILENAME}", heroFile) : null,
                 ASSETS + "steam/apps/" + id + "/library_hero.jpg",
         };
         String[] logoUrls = {
+                picsLogo != null ? base + picsLogo : null,
                 fmt != null ? ASSETS + fmt.replace("${FILENAME}", "logo.png") : null,
                 ASSETS + "steam/apps/" + id + "/logo.png",
         };
