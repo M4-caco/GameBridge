@@ -4,14 +4,18 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	_ "image/jpeg"
 	"image/png"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -84,35 +88,129 @@ func steamLocalCover(steamRoot, appid string) string {
 	return ""
 }
 
+// Steam store endpoints (public, no key). Variables so tests can point them at a fake server.
+var (
+	coverClient      = &http.Client{Timeout: 8 * time.Second}
+	steamSearchURL   = "https://store.steampowered.com/api/storesearch/?l=english&cc=US&term="
+	steamItemsURL    = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json="
+	steamAssetPrefix = "https://shared.akamai.steamstatic.com/store_item_assets/"
+)
+
+var notAlnum = regexp.MustCompile(`[^a-z0-9]+`)
+
+func normName(s string) string { return notAlnum.ReplaceAllString(strings.ToLower(s), "") }
+
+// steamAppIDByName finds a game in the Steam store by name, so games from other stores (EA, emulators,
+// any .exe) can borrow its official cover. Only a name match is accepted, never just the first result.
+func steamAppIDByName(name string) (string, error) {
+	resp, err := coverClient.Get(steamSearchURL + url.QueryEscape(name))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var r struct {
+		Items []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+			Type string `json:"type"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
+		return "", err
+	}
+	want := normName(name)
+	for _, it := range r.Items { // exact name first (skips DLCs and editions listed before the game)
+		if normName(it.Name) == want {
+			return fmt.Sprint(it.ID), nil
+		}
+	}
+	for _, it := range r.Items { // then names that differ only by a suffix, e.g. "… Standard Edition"
+		if n := normName(it.Name); n != "" && (strings.HasPrefix(n, want) || strings.HasPrefix(want, n)) {
+			return fmt.Sprint(it.ID), nil
+		}
+	}
+	return "", fmt.Errorf("não encontrado na loja da Steam")
+}
+
+// steamPortraitURL asks the store for the app's current portrait cover. New games keep it under a hashed
+// path that the plain CDN URL doesn't reach.
+func steamPortraitURL(appid string) (string, error) {
+	q := fmt.Sprintf(`{"ids":[{"appid":%s}],"context":{"language":"english","country_code":"US"},"data_request":{"include_assets":true}}`, appid)
+	resp, err := coverClient.Get(steamItemsURL + url.QueryEscape(q))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var r struct {
+		Response struct {
+			StoreItems []struct {
+				Assets struct {
+					Format  string `json:"asset_url_format"`
+					Capsule string `json:"library_capsule"`
+				} `json:"assets"`
+			} `json:"store_items"`
+		} `json:"response"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
+		return "", err
+	}
+	if len(r.Response.StoreItems) == 0 || r.Response.StoreItems[0].Assets.Capsule == "" {
+		return "", fmt.Errorf("sem capa vertical")
+	}
+	a := r.Response.StoreItems[0].Assets
+	return steamAssetPrefix + strings.Replace(a.Format, "${FILENAME}", a.Capsule, 1), nil
+}
+
+// steamCover tries the store's current asset, then the classic CDN paths.
+func steamCover(appid, dst string) error {
+	err := fmt.Errorf("sem capa")
+	if u, e := steamPortraitURL(appid); e == nil {
+		if err = download(coverClient, u, dst); err == nil {
+			return nil
+		}
+	}
+	for _, u := range steamCoverURLs {
+		if err = download(coverClient, fmt.Sprintf(u, appid), dst); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
 // ensureCovers fills missing covers: Steam from its local cache, then its CDN; Epic from the URL in
 // its catalog cache. Failures are remembered so each sync doesn't retry; the card shows a placeholder.
 func ensureCovers(cfgPath, steamRoot string, games []Game) {
-	client := &http.Client{Timeout: 8 * time.Second}
 	for _, g := range games {
 		dst := coverPath(cfgPath, g.Key())
-		if fileExists(dst) || fileExists(dst+".nocover") {
+		if fileExists(dst) || fileExists(dst+noCoverMark) {
 			continue
 		}
 		var err error = fmt.Errorf("sem capa")
-		switch {
-		case g.Source == "Steam":
+		if g.Source == "Steam" {
 			if p := steamLocalCover(steamRoot, g.ID); p != "" {
 				if f, e := os.Open(p); e == nil {
 					err = saveCover(dst, f)
 					f.Close()
 				}
 			}
-			for _, u := range steamCoverURLs {
-				if err == nil {
-					break
-				}
-				err = download(client, fmt.Sprintf(u, g.ID), dst)
+			if err != nil {
+				err = steamCover(g.ID, dst)
 			}
-		case g.Art != "":
-			err = download(client, g.Art, dst)
+		}
+		if err != nil && g.Art != "" {
+			err = download(coverClient, g.Art, dst)
+		}
+		if err != nil && g.Source != "Steam" { // EA, emulators, .exe: borrow the Steam store cover by name
+			if id, e := steamAppIDByName(g.Name); e == nil {
+				err = steamCover(id, dst)
+			}
 		}
 		if err != nil {
-			os.WriteFile(dst+".nocover", nil, 0o600)
+			os.WriteFile(dst+noCoverMark, nil, 0o600)
 		}
 	}
 }
+
+// noCoverMark remembers "no cover found". Its name changes when new cover sources are added, so games
+// that had none get another try (v2: Steam store lookup by name).
+const noCoverMark = ".nocover-v2"

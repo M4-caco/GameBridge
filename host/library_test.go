@@ -156,7 +156,7 @@ func TestAutomaticCoverSources(t *testing.T) {
 	if !fileExists(coverPath(cfg, "Steam:3472040")) {
 		t.Fatal("cover not saved from local cache")
 	}
-	if !fileExists(coverPath(cfg, `Custom:C:\x.exe`) + ".nocover") {
+	if !fileExists(coverPath(cfg, `Custom:C:\x.exe`) + noCoverMark) {
 		t.Fatal("game without a source should be marked, not retried forever")
 	}
 }
@@ -232,5 +232,46 @@ func TestEmulatorAndRename(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("rename not applied by scan")
+	}
+}
+
+func TestCoverFromSteamStoreByName(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 60, 90))
+	var jp bytes.Buffer
+	jpeg.Encode(&jp, img, nil)
+	var srvURL string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/search":
+			// first result is a DLC with a different name: must not be picked
+			w.Write([]byte(`{"total":2,"items":[{"type":"app","name":"EA SPORTS FC™ 26 - Points","id":1},{"type":"app","name":"EA SPORTS FC™ 26","id":3405690}]}`))
+		case r.URL.Path == "/items":
+			if !strings.Contains(r.URL.RawQuery, "3405690") {
+				w.WriteHeader(404)
+				return
+			}
+			w.Write([]byte(`{"response":{"store_items":[{"assets":{"asset_url_format":"steam/apps/3405690/abc123/${FILENAME}","library_capsule":"library_600x900.jpg"}}]}}`))
+		case r.URL.Path == "/assets/steam/apps/3405690/abc123/library_600x900.jpg":
+			w.Write(jp.Bytes())
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+	old := []string{steamSearchURL, steamItemsURL, steamAssetPrefix}
+	oldClient := coverClient
+	steamSearchURL, steamItemsURL, steamAssetPrefix, coverClient = srvURL+"/search?term=", srvURL+"/items?input_json=", srvURL+"/assets/", srv.Client()
+	defer func() {
+		steamSearchURL, steamItemsURL, steamAssetPrefix, coverClient = old[0], old[1], old[2], oldClient
+	}()
+
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	ensureCovers(cfg, "", []Game{{Source: "EA", ID: `C:\fc\FC26.exe`, Name: "EA SPORTS FC™ 26"}})
+	if !fileExists(coverPath(cfg, `EA:C:\fc\FC26.exe`)) {
+		t.Fatal("EA game did not get a cover from the Steam store")
+	}
+	if id, err := steamAppIDByName("Some Unknown Game"); err == nil {
+		t.Fatalf("unrelated result accepted: %s", id)
 	}
 }
