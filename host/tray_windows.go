@@ -49,6 +49,7 @@ func runTray(path string, minimized bool) error {
 			time.Sleep(10 * time.Minute)
 		}
 	}()
+	go autoUpdate(ui.onQuit)
 	if !minimized {
 		openAppWindow(ui.URL())
 	}

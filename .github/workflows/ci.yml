@@ -39,7 +39,15 @@ jobs:
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
 
+      - name: Chave fixa de assinatura (novas versões instalam por cima)
+        env:
+          KS: ${{ secrets.GB_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "chave fixa em uso"; else echo "::warning::sem GB_DEBUG_KEYSTORE: o APK sai com chave aleatória"; fi
+
       - name: Build GameBridge APK
+        env:
+          GB_BUILD: ${{ github.run_number }}
         run: ./gradlew assembleNonRootDebug
 
       - name: Upload APK
@@ -77,8 +85,9 @@ jobs:
 
       - name: Build
         run: |
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui" -o ../dist/PRO2SIR.exe .
-          GOOS=windows GOARCH=amd64 go build -trimpath -o ../dist/PRO2SIR-cli.exe .
+          V="-X main.version=1.0.${{ github.run_number }}"
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui $V" -o ../dist/PRO2SIR.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$V" -o ../dist/PRO2SIR-cli.exe .
 
       - name: Upload EXE
         uses: actions/upload-artifact@v7
@@ -110,7 +119,7 @@ jobs:
       - name: Gerar instalador
         shell: pwsh
         run: |
-          $env:PRO2SIR_VERSION = (Select-String -Path host/main.go -Pattern 'const version = "([^"]+)"').Matches[0].Groups[1].Value
+          $env:PRO2SIR_VERSION = "1.0.${{ github.run_number }}"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\PRO2SIR.iss
 
       - uses: actions/upload-artifact@v7
@@ -138,8 +147,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           mv out/*.apk out/PRO2SIR.apk
+          echo "${{ github.run_number }}" > out/version.txt  # read by the PC and phone auto-updaters
           gh release delete latest -y --cleanup-tag || true
-          gh release create latest out/PRO2SIR.apk out/PRO2SIR-Setup.exe out/PRO2SIR.exe out/PRO2SIR-cli.exe \
+          gh release create latest out/PRO2SIR.apk out/PRO2SIR-Setup.exe out/PRO2SIR.exe out/PRO2SIR-cli.exe out/version.txt \
             --target "$GITHUB_SHA" --prerelease --title "PRO2SIR (build de teste)" \
             --notes "Build automático de $GITHUB_SHA. Não testado em hardware real. Instalação: docs/INSTALACAO.md"
 

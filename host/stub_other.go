@@ -34,3 +34,4 @@ func setAutostart(bool) error                                            { retur
 func isAutostart() bool                                                  { return false }
 func pickFolder(string) (string, bool)                                   { return "", false }
 func allowSunshineInFirewall() error                                     { return errWinOnly }
+func startDetached(string, ...string) error                              { return errWinOnly }

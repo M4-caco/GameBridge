@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "1.0.0"
+var version = "1.0.0" // CI sets 1.0.<build> with -ldflags -X main.version
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {

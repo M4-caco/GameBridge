@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -224,4 +225,11 @@ func virtualAudioDevices() (steamSpeakers, cable bool) {
 		cable = cable || desc == "CABLE Input"
 	}
 	return
+}
+
+// startDetached starts a program that keeps running after PRO2SIR exits (used for the updater).
+func startDetached(exe string, args ...string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008 | 0x00000200} // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+	return cmd.Start()
 }

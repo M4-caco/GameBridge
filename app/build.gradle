@@ -105,7 +105,8 @@ android {
         targetSdk 36
 
         versionName "12.2"
-        versionCode = 315
+        // PRO2SIR: CI build number, so the in-app updater can compare (local builds stay 315)
+        versionCode = System.getenv("GB_BUILD") ? 1000 + System.getenv("GB_BUILD").toInteger() : 315
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'

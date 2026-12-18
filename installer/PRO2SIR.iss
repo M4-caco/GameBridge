@@ -54,6 +54,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\PRO2SIR.exe"; Description: "Abrir o PRO2SIR agora"; Flags: nowait postinstall skipifsilent
+; automatic update (silent): reopen PRO2SIR in the tray afterwards
+Filename: "{app}\PRO2SIR.exe"; Parameters: "--minimized"; Flags: nowait; Check: WizardSilent
 
 [Code]
 // The "start with Windows" value may also come from the app's own setting, so always remove it on uninstall.
