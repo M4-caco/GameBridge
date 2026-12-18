@@ -39,11 +39,20 @@
         android:textSize="120sp"
         android:importantForAccessibility="no" />
 
-    <View
+    <com.limelight.GbBaseView
         android:id="@+id/gb_glow"
         android:layout_width="320dp"
         android:layout_height="60dp"
         android:layout_gravity="center"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:id="@+id/gb_reflect"
+        android:layout_width="180dp"
+        android:layout_height="60dp"
+        android:layout_gravity="center"
+        android:alpha="0.28"
+        android:scaleType="fitXY"
         android:importantForAccessibility="no" />
 
     <ImageView

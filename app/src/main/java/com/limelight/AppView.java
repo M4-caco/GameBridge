@@ -854,10 +854,17 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         android.widget.FrameLayout.LayoutParams glp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_glow).getLayoutParams();
         glp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
-        glp.width = (int) (w * 2.4f);
-        glp.height = gbDp(56);
-        glp.topMargin = heroTop + h - gbDp(28);
+        glp.width = (int) (w * 1.9f);
+        glp.height = (int) (w * 0.42f);
+        glp.topMargin = heroTop + h - glp.height / 2;     // the cover stands in the middle of the ring
         findViewById(R.id.gb_glow).setLayoutParams(glp);
+
+        android.widget.FrameLayout.LayoutParams rlp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_reflect).getLayoutParams();
+        rlp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        rlp.width = w;
+        rlp.height = h / 3;
+        rlp.topMargin = heroTop + h + gbDp(4);
+        findViewById(R.id.gb_reflect).setLayoutParams(rlp);
 
         android.widget.FrameLayout.LayoutParams wlp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_watermark).getLayoutParams();
         wlp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
@@ -1028,19 +1035,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             }
         });
         gbBgAnim.start();
-        int glowColor = android.graphics.Color.HSVToColor(glowHsv);
-        android.graphics.drawable.GradientDrawable halo = new android.graphics.drawable.GradientDrawable();
-        halo.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        halo.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        halo.setGradientRadius(gbDp(150));
-        halo.setColors(new int[]{(glowColor & 0x00FFFFFF) | 0x80000000, 0x00000000});
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(0x00000000);
-        ring.setStroke(gbDp(1.5f), 0xB3FFFFFF);
-        android.graphics.drawable.LayerDrawable glow = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{halo, ring});
-        glow.setLayerInset(1, gbDp(30), gbDp(14), gbDp(30), gbDp(14));
-        findViewById(R.id.gb_glow).setBackground(glow);
+        ((GbBaseView) findViewById(R.id.gb_glow)).setColor(android.graphics.Color.HSVToColor(glowHsv));
+        ((ImageView) findViewById(R.id.gb_reflect)).setImageBitmap(gbReflection(soft));
     }
 
     // Demo covers: plain colored cards with the name, written where the box-art cache looks for them.
@@ -1065,6 +1061,24 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
         } catch (java.io.IOException ignored) {
         }
+    }
+
+    // Mirror of the cover's lower part fading into the floor
+    private android.graphics.Bitmap gbReflection(android.graphics.Bitmap src) {
+        int w = Math.min(src.getWidth(), 300), h = w * src.getHeight() / src.getWidth();
+        android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(src, w, h, true);
+        int rh = h / 3;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(w, rh, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.preScale(1, -1);
+        m.postTranslate(0, h);
+        c.drawBitmap(small, m, null);
+        android.graphics.Paint fade = new android.graphics.Paint();
+        fade.setShader(new android.graphics.LinearGradient(0, 0, 0, rh, 0xFFFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+        fade.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        c.drawRect(0, 0, w, rh, fade);
+        return out;
     }
 
     private void gbStartFloating() {
