@@ -192,3 +192,36 @@ func installedApps() []InstalledApp {
 	}
 	return out
 }
+
+// virtualAudioDevices looks for active playback devices Sunshine can use to mute the PC:
+// Steam Streaming Speakers (adapter name) and VB-Cable ("CABLE Input" description).
+func virtualAudioDevices() (steamSpeakers, cable bool) {
+	const render = `SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render`
+	root, err := registry.OpenKey(registry.LOCAL_MACHINE, render, registry.ENUMERATE_SUB_KEYS)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	ids, _ := root.ReadSubKeyNames(-1)
+	for _, id := range ids {
+		dev, err := registry.OpenKey(registry.LOCAL_MACHINE, render+`\`+id, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		state, _, _ := dev.GetIntegerValue("DeviceState")
+		dev.Close()
+		if state != 1 { // DEVICE_STATE_ACTIVE
+			continue
+		}
+		p, err := registry.OpenKey(registry.LOCAL_MACHINE, render+`\`+id+`\Properties`, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		desc, _, _ := p.GetStringValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2")
+		adapter, _, _ := p.GetStringValue("{b3f8fa53-0004-438e-9003-51a46e139bfc},6")
+		p.Close()
+		steamSpeakers = steamSpeakers || adapter == "Steam Streaming Speakers"
+		cable = cable || desc == "CABLE Input"
+	}
+	return
+}

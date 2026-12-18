@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PC card on the start screen: lighter when focused/pressed, no orange border. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:exitFadeDuration="150">
+    <item android:state_pressed="true"><shape><solid android:color="#3D3D3D" /><corners android:radius="18dp" /></shape></item>
+    <item android:state_focused="true"><shape><solid android:color="#383838" /><corners android:radius="18dp" /><stroke android:width="2dp" android:color="#59FFFFFF" /></shape></item>
+    <item android:state_selected="true"><shape><solid android:color="#383838" /><corners android:radius="18dp" /><stroke android:width="2dp" android:color="#59FFFFFF" /></shape></item>
+    <item><shape><solid android:color="#262626" /><corners android:radius="18dp" /></shape></item>
+</selector>

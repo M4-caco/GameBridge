@@ -220,6 +220,10 @@
         <div><div class="t">O Windows está bloqueando o vídeo</div><div class="d">O celular conectou, mas a imagem e o som não chegaram ao PC. O Firewall do Windows está barrando o Sunshine.</div></div>
         <button class="btn" id="fwFix">Corrigir agora</button>
       </div>
+      <div class="card warn" id="audioWarn" style="display:none">
+        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para o som sair só no celular, o Windows precisa de um alto-falante virtual. Instale o VB-Cable (gratuito), reinicie o PC e abra o PRO2SIR: ele configura o resto sozinho.</div></div>
+        <button class="btn" data-open="vbcable">Baixar VB-Cable</button>
+      </div>
       <div class="tiles">
         <div class="card tile"><div class="label">PC</div><div class="val"><span class="dot" id="sunDot"></span><span id="sunVal">Verificando…</span></div><div class="hint" id="sunHint"></div></div>
         <div class="card tile"><div class="label">Celular</div><div class="val"><span class="dot" id="phoneDot"></span><span id="phoneVal">Não conectado agora</span></div><div class="hint" id="phoneHint">Pareie uma vez pelo QR code</div></div>
@@ -355,6 +359,7 @@ async function refresh() {
   renderProfiles(s.profiles || [], s.foreground);
   renderPair(s.pair);
   $("#fwWarn").style.display = s.streamBlocked ? "flex" : "none";
+  $("#audioWarn").style.display = s.audioMissing ? "flex" : "none";
   renderEmus(s.emulators);
 }
 function renderPair(p) {

@@ -1,91 +1,93 @@
-<!-- Portrait orientation only. Top bar: brand on the left, actions on the right. -->
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRO2SIR start screen (landscape only): same top bar and hint style as the games screen. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingLeft="12dp"
-    android:paddingRight="8dp"
-    android:paddingTop="8dp"
-    tools:context=".PcView" >
+    android:background="@drawable/gb_home_bg"
+    tools:context=".PcView">
 
-    <include layout="@layout/gb_brand"
+    <LinearLayout
+        android:id="@+id/gb_home_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginLeft="28dp"
+        android:layout_marginRight="28dp"
+        android:layout_marginTop="18dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <include layout="@layout/gb_brand" />
+
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/scanQr"
+            style="@style/GbTopIcon"
+            android:contentDescription="Ler QR code do PC"
+            android:src="@drawable/ic_qr" />
+        <ImageButton
+            android:id="@+id/manuallyAddPc"
+            style="@style/GbTopIcon"
+            android:contentDescription="Adicionar PC pelo endereço"
+            android:src="@drawable/ic_add" />
+        <ImageButton
+            android:id="@+id/helpButton"
+            style="@style/GbTopIcon"
+            android:contentDescription="Ajuda"
+            android:src="@drawable/ic_help" />
+        <ImageButton
+            android:id="@+id/settingsButton"
+            style="@style/GbTopIcon"
+            android:contentDescription="Configurações"
+            android:src="@drawable/ic_settings" />
+
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="18dp"
+            android:format12Hour="h:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="@color/gb_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/gb_home_title"
         android:layout_width="wrap_content"
-        android:layout_height="56dp"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentLeft="true" />
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="96dp"
+        android:text="Escolha o seu PC"
+        android:textColor="@color/gb_text_dim"
+        android:textSize="15sp" />
 
-    <ImageButton
-        android:id="@+id/settingsButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:padding="11dp"
-        android:scaleType="fitCenter"
-        android:contentDescription="Configurações"
-        android:src="@drawable/ic_settings"
-        android:tint="@color/gb_orange"
-        android:layout_alignParentTop="true"
-        android:layout_marginTop="4dp"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentRight="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/helpButton"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:padding="11dp"
-        android:scaleType="fitCenter"
-        android:contentDescription="Ajuda"
-        android:src="@drawable/ic_help"
-        android:tint="@color/gb_orange"
-        android:layout_alignTop="@id/settingsButton"
-        android:layout_toStartOf="@id/settingsButton"
-        android:layout_toLeftOf="@id/settingsButton"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/manuallyAddPc"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:padding="11dp"
-        android:scaleType="fitCenter"
-        android:contentDescription="Adicionar PC pelo endereço"
-        android:src="@drawable/ic_add"
-        android:tint="@color/gb_orange"
-        android:layout_alignTop="@id/settingsButton"
-        android:layout_toStartOf="@id/helpButton"
-        android:layout_toLeftOf="@id/helpButton"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/scanQr"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:padding="11dp"
-        android:scaleType="fitCenter"
-        android:contentDescription="Ler QR code do PC"
-        android:src="@drawable/ic_qr"
-        android:tint="@color/gb_orange"
-        android:layout_alignTop="@id/settingsButton"
-        android:layout_toStartOf="@id/manuallyAddPc"
-        android:layout_toLeftOf="@id/manuallyAddPc"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <RelativeLayout
+    <FrameLayout
         android:id="@+id/pcFragmentContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/brand"
-        android:layout_marginTop="8dp">
-    </RelativeLayout>
+        android:layout_height="260dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="20dp" />
 
-    <!-- Declared after the list so it sits on top and receives touches (the list fills the same area). -->
+    <!-- Declared after the list so it sits on top and receives touches. -->
     <include layout="@layout/gb_empty_state"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@id/brand"
-        android:layout_alignParentBottom="true"
-        android:layout_centerHorizontal="true" />
+        android:layout_gravity="center" />
 
-</RelativeLayout>
+    <LinearLayout
+        android:id="@+id/gb_home_hints"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="18dp"
+        android:layout_marginRight="28dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView style="@style/GbHintBadge" android:text="A" />
+        <TextView style="@style/GbHintLabel" android:text="Entrar" />
+        <TextView style="@style/GbHintLabel" android:layout_marginLeft="22dp" android:textColor="@color/gb_text_dim" android:text="Toque e segure para opções" />
+    </LinearLayout>
+</FrameLayout>

@@ -82,6 +82,11 @@ func syncNow(cfgPath string, c Config) (string, error) {
 		show = append(show, g)
 	}
 	r, err := s.Sync(show, hide)
+	if ok, terr := s.TuneStream(); terr == nil {
+		audioMissing.Store(!ok)
+	} else {
+		errs = append(errs, fmt.Errorf("ajuste de HDR/áudio do Sunshine: %w", terr))
+	}
 	msg := fmt.Sprintf("%d jogos visíveis · %d adicionados · %d capas atualizadas · %d ocultos removidos do celular",
 		len(show), len(r.Added), len(r.Updated), len(r.Removed))
 	for _, e := range errs {

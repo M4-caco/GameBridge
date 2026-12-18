@@ -114,7 +114,7 @@ func (u *UI) Handler() http.Handler {
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
-			"streamBlocked": sunshineStreamBlocked(),
+			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -299,6 +299,8 @@ func (u *UI) Handler() http.Handler {
 			openURL(u.app.Cfg().SunshineURL)
 		case "sunshine-download":
 			openURL("https://github.com/LizardByte/Sunshine/releases/latest")
+		case "vbcable":
+			openURL("https://vb-audio.com/Cable/")
 		case "config":
 			openURL(filepath.Dir(u.app.path))
 		default:

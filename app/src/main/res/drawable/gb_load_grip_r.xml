@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loading animation: right grip of the phone-clamp controller. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="72dp" android:viewportWidth="20" android:viewportHeight="36">
+    <path android:fillColor="#FF6A00" android:pathData="M0,0 h12 a8,8 0 0 1 8,8 v20 a8,8 0 0 1 -8,8 h-12 z" />
+    <path android:fillColor="#1A1A1A" android:pathData="M11,6.6 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M7.4,10 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M14.6,10 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M11,13.4 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path android:fillColor="#1A1A1A" android:pathData="M11,25 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0" />
+</vector>

@@ -32,5 +32,11 @@ adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
 adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
 adb exec-out screencap -p > shots/jogos-2.png
 state "tela de jogos"
+# Start screen in landscape, then the simple settings
+adb shell am start -S -n $PKG/com.limelight.PcView; sleep 6
+adb exec-out screencap -p > shots/inicio-novo.png
+tap_id settingsButton; sleep 4
+adb exec-out screencap -p > shots/config.png
+state "configurações"
 adb logcat -d -b crash > shots/crash.txt
 exit 0

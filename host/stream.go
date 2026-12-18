@@ -1,0 +1,65 @@
+package main
+
+import (
+	"fmt"
+	"sync/atomic"
+)
+
+// audioMissing is true when the last check found no virtual audio device (sound still plays on the PC).
+var audioMissing atomic.Bool
+
+// streamSettings returns the Sunshine config values PRO2SIR wants:
+//   - HDR follows the phone (off while streaming to an SDR phone, back on after) so the image isn't washed out;
+//   - host audio muted by routing it to a virtual device (Steam Streaming Speakers or VB-Cable).
+//
+// audioOK is false when no virtual device exists, so the sound keeps playing on the PC.
+func streamSettings(steamSpeakers, cable bool) (want map[string]string, audioOK bool) {
+	want = map[string]string{"dd_configuration_option": "verify_only", "dd_hdr_option": "auto"}
+	switch {
+	case steamSpeakers: // Sunshine's default virtual sink
+	case cable:
+		want["virtual_sink"] = "CABLE Input"
+	default:
+		return want, false
+	}
+	return want, true
+}
+
+// mergeConfig applies want onto cur and reports whether anything changed.
+// Sunshine's POST /api/config rewrites the whole file, so cur must be the full current config.
+func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bool) {
+	out := map[string]any{}
+	for k, v := range cur {
+		switch k {
+		case "status", "platform", "version": // response metadata, not config
+			continue
+		}
+		out[k] = v
+	}
+	changed := false
+	for k, v := range want {
+		if fmt.Sprint(out[k]) != v {
+			out[k], changed = v, true
+		}
+	}
+	return out, changed
+}
+
+// TuneStream makes sure Sunshine uses the settings above; restarts Sunshine only when something changed.
+func (s *Sunshine) TuneStream() (audioOK bool, err error) {
+	steam, cable := virtualAudioDevices()
+	want, audioOK := streamSettings(steam, cable)
+	var cur map[string]any
+	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
+		return audioOK, err
+	}
+	next, changed := mergeConfig(cur, want)
+	if !changed {
+		return audioOK, nil
+	}
+	if err := s.do("POST", "/api/config", next, nil); err != nil {
+		return audioOK, err
+	}
+	_ = s.do("POST", "/api/restart", nil, nil) // connection drops while Sunshine restarts; that's expected
+	return audioOK, nil
+}

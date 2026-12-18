@@ -72,6 +72,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private final static int HIDE_APP_ID = 7;
     private final static int GB_BG_ID = 70;
     private final static int GB_BG_CLEAR_ID = 71;
+    private final static int GB_SETTINGS_ID = 72;
     private final static int GB_PICK_BG = 7070;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
@@ -303,7 +304,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         UiHelper.notifyNewRootView(this);
 
-        showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
+        showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false) ||
+                android.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(GbSettingsActivity.SHOW_HIDDEN, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
 
         SharedPreferences hiddenAppsPrefs = getSharedPreferences(HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE);
@@ -439,6 +441,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         UiHelper.showDecoderCrashDialog(this);
 
         inForeground = true;
+        if (findViewById(R.id.gb_sys) != null) gbUpdateSys();
         startComputerUpdates();
     }
 
@@ -483,6 +486,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
 
         menu.add(Menu.NONE, VIEW_DETAILS_ID, 4, getResources().getString(R.string.applist_menu_details));
+        menu.add(Menu.NONE, GB_SETTINGS_ID, 9, "Configurações");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Only add an option to create shortcut if box art is loaded
@@ -551,6 +555,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             case GB_BG_ID:
                 gbBgFor = app.app.getAppName();
                 startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_BG);
+                return true;
+
+            case GB_SETTINGS_ID:
+                startActivity(new Intent(this, GbSettingsActivity.class));
                 return true;
 
             case GB_BG_CLEAR_ID:

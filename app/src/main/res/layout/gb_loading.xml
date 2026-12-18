@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown from tapping a game until the stream starts: phone slides in and out of the controller. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gb_loading"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#121212"
+    android:clickable="true">
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+        <FrameLayout
+            android:layout_width="200dp"
+            android:layout_height="150dp"
+            android:clipChildren="false">
+            <ImageView
+                android:id="@+id/gb_load_phone"
+                android:layout_width="56dp"
+                android:layout_height="64dp"
+                android:layout_gravity="center"
+                android:src="@drawable/gb_load_phone"
+                android:importantForAccessibility="no" />
+            <ImageView
+                android:id="@+id/gb_load_grip_l"
+                android:layout_width="40dp"
+                android:layout_height="72dp"
+                android:layout_gravity="center"
+                android:translationX="-48dp"
+                android:src="@drawable/gb_load_grip_l"
+                android:importantForAccessibility="no" />
+            <ImageView
+                android:id="@+id/gb_load_grip_r"
+                android:layout_width="40dp"
+                android:layout_height="72dp"
+                android:layout_gravity="center"
+                android:translationX="48dp"
+                android:src="@drawable/gb_load_grip_r"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+        <TextView
+            android:id="@+id/gb_load_brand"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/audiowide"
+            android:letterSpacing="0.08"
+            android:textColor="@color/gb_text"
+            android:textSize="22sp"
+            android:text="PRO2SIR" />
+        <TextView
+            android:id="@+id/gb_load_game"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:maxWidth="520dp"
+            android:gravity="center"
+            android:textColor="@color/gb_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/gb_load_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/gb_text_dim"
+            android:textSize="14sp"
+            android:text="Conectando ao PC…" />
+    </LinearLayout>
+</FrameLayout>

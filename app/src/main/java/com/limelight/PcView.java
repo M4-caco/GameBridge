@@ -122,6 +122,13 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
 
+    // The empty state replaces the "choose your PC" title while no PC is known.
+    private void gbEmpty(boolean empty) {
+        noPcFoundLayout.setVisibility(empty ? View.VISIBLE : View.INVISIBLE);
+        View title = findViewById(R.id.gb_home_title);
+        if (title != null) title.setVisibility(empty ? View.INVISIBLE : View.VISIBLE);
+    }
+
     private void initializeViews() {
         setContentView(R.layout.activity_pc_view);
 
@@ -146,7 +153,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(PcView.this, StreamSettings.class));
+                startActivity(new Intent(PcView.this, GbSettingsActivity.class));
             }
         });
         addComputerButton.setOnClickListener(new OnClickListener() {
@@ -193,10 +200,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         noPcFoundLayout = findViewById(R.id.no_pc_found_layout);
         if (pcGridAdapter.getCount() == 0) {
-            noPcFoundLayout.setVisibility(View.VISIBLE);
+            gbEmpty(true);
         }
         else {
-            noPcFoundLayout.setVisibility(View.INVISIBLE);
+            gbEmpty(false);
         }
         pcGridAdapter.notifyDataSetChanged();
     }
@@ -746,7 +753,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
                 if (pcGridAdapter.getCount() == 0) {
                     // Show the "Discovery in progress" view
-                    noPcFoundLayout.setVisibility(View.VISIBLE);
+                    gbEmpty(true);
                 }
 
                 break;
@@ -776,7 +783,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             pcGridAdapter.addComputer(new ComputerObject(details));
 
             // Remove the "Discovery in progress" view
-            noPcFoundLayout.setVisibility(View.INVISIBLE);
+            gbEmpty(false);
         }
 
         // Notify the view that the data has changed

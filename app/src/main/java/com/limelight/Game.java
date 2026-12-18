@@ -119,6 +119,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private NvConnection conn;
     private SpinnerDialog spinner;
+    private GbLoading gbLoading;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     private boolean connected = false;
@@ -212,9 +213,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Inflate the content
         setContentView(R.layout.activity_game);
 
-        // Start the spinner
-        spinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.conn_establishing_title),
-                getResources().getString(R.string.conn_establishing_msg), true);
+        // PRO2SIR: full-screen loading animation instead of Moonlight's spinner dialog
+        gbLoading = new GbLoading(this, getIntent().getStringExtra(EXTRA_APP_NAME));
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
@@ -2250,6 +2250,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 if (spinner != null) {
                     spinner.setMessage(getResources().getString(R.string.conn_starting) + " " + stage);
                 }
+                if (gbLoading != null) {
+                    gbLoading.setStatus(stage.toLowerCase().contains("video") || stage.toLowerCase().contains("audio")
+                            ? "Abrindo o jogo…" : "Conectando ao PC…");
+                }
             }
         });
     }
@@ -2442,6 +2446,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 if (spinner != null) {
                     spinner.dismiss();
                     spinner = null;
+                }
+                if (gbLoading != null) {
+                    gbLoading.hide();
                 }
 
                 connected = true;
