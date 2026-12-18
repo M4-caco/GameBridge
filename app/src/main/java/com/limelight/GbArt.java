@@ -59,9 +59,9 @@ final class GbArt {
                             new FileOutputStream(none).close(); // not in the store: don't ask again
                         }
                     }
-                    File own = custom(ctx, name);
+                    File own = custom(ctx, name, false), ownLogo = custom(ctx, name, true);
                     hero = own.exists() ? decode(own, 1600) : decode(heroF, 1280);
-                    logo = decode(logoF, 640);
+                    logo = ownLogo.exists() ? decode(ownLogo, 640) : decode(logoF, 640);
                 } catch (Exception ignored) {
                 }
                 final Bitmap h = hero, l = logo;
@@ -78,13 +78,13 @@ final class GbArt {
         });
     }
 
-    // A background chosen by the user wins over the store art.
-    static boolean hasCustom(Context ctx, String name) {
-        return custom(ctx, name).exists();
+    // A background or logo chosen by the user wins over the store art.
+    static boolean hasCustom(Context ctx, String name, boolean logo) {
+        return custom(ctx, name, logo).exists();
     }
 
-    static void setCustom(Context ctx, String name, InputStream in) throws Exception {
-        File f = custom(ctx, name);
+    static void setCustom(Context ctx, String name, InputStream in, boolean logo) throws Exception {
+        File f = custom(ctx, name, logo);
         f.getParentFile().mkdirs();
         try (InputStream i = in; FileOutputStream out = new FileOutputStream(f)) {
             byte[] buf = new byte[16384];
@@ -105,15 +105,15 @@ final class GbArt {
         }
     }
 
-    static void clearCustom(Context ctx, String name) {
-        custom(ctx, name).delete();
+    static void clearCustom(Context ctx, String name, boolean logo) {
+        custom(ctx, name, logo).delete();
         synchronized (MEMORY) {
             MEMORY.remove(norm(name));
         }
     }
 
-    private static File custom(Context ctx, String name) {
-        return new File(new File(ctx.getFilesDir(), "gbart"), norm(name) + "_custom");
+    private static File custom(Context ctx, String name, boolean logo) {
+        return new File(new File(ctx.getFilesDir(), "gbart"), norm(name) + (logo ? "_logo_custom" : "_custom"));
     }
 
     private static void fetch(String name, File heroOut, File logoOut) throws Exception {

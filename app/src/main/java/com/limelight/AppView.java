@@ -74,7 +74,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private final static int GB_BG_CLEAR_ID = 71;
     private final static int GB_SETTINGS_ID = 72;
     private final static int GB_PICK_PC_ID = 73;
+    private final static int GB_LOGO_ID = 74;
+    private final static int GB_LOGO_CLEAR_ID = 75;
     private final static int GB_PICK_BG = 7070;
+    private final static int GB_PICK_LOGO = 7071;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
@@ -481,8 +484,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         // PRO2SIR: the user's own background for this game
         menu.add(Menu.NONE, GB_BG_ID, 4, "Trocar fundo…");
-        if (GbArt.hasCustom(this, selectedApp.app.getAppName())) {
+        if (GbArt.hasCustom(this, selectedApp.app.getAppName(), false)) {
             menu.add(Menu.NONE, GB_BG_CLEAR_ID, 5, "Usar fundo automático");
+        }
+        menu.add(Menu.NONE, GB_LOGO_ID, 6, "Trocar logo… (PNG)");
+        if (GbArt.hasCustom(this, selectedApp.app.getAppName(), true)) {
+            menu.add(Menu.NONE, GB_LOGO_CLEAR_ID, 7, "Usar logo automática");
         }
         }
 
@@ -565,6 +572,17 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_BG);
                 return true;
 
+            case GB_LOGO_ID:
+                gbBgFor = app.app.getAppName();
+                startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_LOGO);
+                return true;
+
+            case GB_LOGO_CLEAR_ID:
+                GbArt.clearCustom(this, app.app.getAppName(), true);
+                gbArtFor = "";
+                gbShowSelected(true);
+                return true;
+
             case GB_PICK_PC_ID:
                 gbBackToPcs();
                 return true;
@@ -574,7 +592,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case GB_BG_CLEAR_ID:
-                GbArt.clearCustom(this, app.app.getAppName());
+                GbArt.clearCustom(this, app.app.getAppName(), false);
                 gbArtFor = "";
                 gbShowSelected(true);
                 return true;
@@ -823,9 +841,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == GB_PICK_BG && resultCode == RESULT_OK && data != null && data.getData() != null && gbBgFor != null) {
+        boolean logo = requestCode == GB_PICK_LOGO;
+        if ((requestCode == GB_PICK_BG || logo) && resultCode == RESULT_OK && data != null && data.getData() != null && gbBgFor != null) {
             try {
-                GbArt.setCustom(this, gbBgFor, getContentResolver().openInputStream(data.getData()));
+                GbArt.setCustom(this, gbBgFor, getContentResolver().openInputStream(data.getData()), logo);
                 gbArtFor = "";
                 gbShowSelected(true);
             } catch (Exception e) {
