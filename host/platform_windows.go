@@ -138,11 +138,11 @@ func protect(s string) (string, error) {
 
 func unprotect(b64 string) (string, error) {
 	if b64 == "" {
-		return "", errors.New("senha do Sunshine não configurada: rode `gamebridge-cli set-password`")
+		return "", errors.New("senha do Sunshine não configurada: rode `PRO2SIR-cli set-password`")
 	}
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil || len(raw) == 0 {
-		return "", errors.New("senha salva inválida; rode `gamebridge-cli set-password` de novo")
+		return "", errors.New("senha salva inválida; rode `PRO2SIR-cli set-password` de novo")
 	}
 	in := windows.DataBlob{Size: uint32(len(raw)), Data: &raw[0]}
 	var out windows.DataBlob

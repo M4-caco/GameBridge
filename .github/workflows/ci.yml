@@ -45,7 +45,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: GameBridge-apk
+          name: PRO2SIR-apk
           path: app/build/outputs/apk/nonRoot/debug/*.apk
           if-no-files-found: error
 
@@ -77,13 +77,13 @@ jobs:
 
       - name: Build
         run: |
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui" -o ../dist/gamebridge.exe .
-          GOOS=windows GOARCH=amd64 go build -trimpath -o ../dist/gamebridge-cli.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui" -o ../dist/PRO2SIR.exe .
+          GOOS=windows GOARCH=amd64 go build -trimpath -o ../dist/PRO2SIR-cli.exe .
 
       - name: Upload EXE
         uses: actions/upload-artifact@v7
         with:
-          name: GameBridge-windows
+          name: PRO2SIR-windows
           path: dist/*.exe
           if-no-files-found: error
 
@@ -105,10 +105,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv out/*.apk out/GameBridge.apk
+          mv out/*.apk out/PRO2SIR.apk
           gh release delete latest -y --cleanup-tag || true
-          gh release create latest out/GameBridge.apk out/gamebridge.exe out/gamebridge-cli.exe \
-            --target "$GITHUB_SHA" --prerelease --title "GameBridge (build de teste)" \
+          gh release create latest out/PRO2SIR.apk out/PRO2SIR.exe out/PRO2SIR-cli.exe \
+            --target "$GITHUB_SHA" --prerelease --title "PRO2SIR (build de teste)" \
             --notes "Build automático de $GITHUB_SHA. Não testado em hardware real. Instalação: docs/INSTALACAO.md"
 
   screenshots:
@@ -125,7 +125,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: GameBridge-apk
+          name: PRO2SIR-apk
           path: apk
 
       - name: Habilitar KVM

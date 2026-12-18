@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.7.0"
+const version = "0.8.0"
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {
@@ -132,7 +132,7 @@ func main() {
 		fmt.Println(path)
 		fmt.Println(string(b))
 	default:
-		fmt.Printf("GameBridge Host %s\nuso: gamebridge-cli [tray|pair|scan|sync|set-password|pad|config]\n", version)
+		fmt.Printf("PRO2SIR %s\nuso: PRO2SIR-cli [tray|pair|scan|sync|set-password|pad|config]\n", version)
 	}
 }
 

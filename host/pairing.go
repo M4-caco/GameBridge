@@ -94,7 +94,7 @@ func (s *Sunshine) ApprovePairings(pin string, until time.Time, every time.Durat
 				continue
 			}
 			tried[p.ID] = true
-			body := map[string]any{"pairing_id": p.ID, "pin": pin, "name": "GameBridge " + p.Name}
+			body := map[string]any{"pairing_id": p.ID, "pin": pin, "name": "PRO2SIR " + p.Name}
 			if err := s.do("POST", "/api/pin", body, nil); err == nil {
 				approved = append(approved, p.Name)
 				// shortcut: stops at the first accepted request; if another device raced in first, just generate a new QR.

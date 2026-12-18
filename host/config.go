@@ -12,7 +12,7 @@ type Config struct {
 	SunshineURL  string `json:"sunshine_url"`
 	SunshineUser string `json:"sunshine_user"`
 	// SunshinePassword holds the Sunshine web UI password encrypted with Windows DPAPI
-	// (only this Windows user can decrypt it). Set it with `gamebridge-cli set-password`.
+	// (only this Windows user can decrypt it). Set it with `PRO2SIR-cli set-password`.
 	SunshinePassword string              `json:"sunshine_password_dpapi,omitempty"`
 	ScanSteam        bool                `json:"scan_steam"`
 	ScanEpic         bool                `json:"scan_epic"`
