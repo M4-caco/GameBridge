@@ -55,22 +55,26 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/gb_home_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal|top"
-        android:layout_marginTop="96dp"
-        android:text="Escolha o seu PC"
-        android:textColor="@color/gb_text_dim"
-        android:textSize="15sp" />
-
-    <FrameLayout
-        android:id="@+id/pcFragmentContainer"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="260dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="20dp" />
+        android:layout_marginTop="24dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/gb_home_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="Escolha o seu PC"
+            android:textColor="@color/gb_text_dim"
+            android:textSize="15sp" />
+        <FrameLayout
+            android:id="@+id/pcFragmentContainer"
+            android:layout_width="match_parent"
+            android:layout_height="220dp" />
+    </LinearLayout>
 
     <!-- Declared after the list so it sits on top and receives touches. -->
     <include layout="@layout/gb_empty_state"

@@ -40,6 +40,8 @@ import android.content.res.Configuration;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import android.preference.PreferenceManager;
 import android.view.ContextMenu;
@@ -53,6 +55,7 @@ import android.widget.AdapterView;
 import android.widget.AdapterView.OnItemClickListener;
 import android.widget.ImageButton;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
@@ -121,6 +124,19 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final static int FULL_APP_LIST_ID = 9;
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
+
+    // PRO2SIR: with a paired PC, go straight to its games; this screen only shows when choosing/adding a PC.
+    static final String GB_PICK_PC = "gb_pick_pc";
+    private boolean gbAutoOpen;
+    private AbsListView gbGrid;
+
+    private void gbShowPicker() {
+        gbAutoOpen = false;
+        View list = findViewById(R.id.pcFragmentContainer);
+        if (list != null) list.setVisibility(View.VISIBLE);
+        TextView title = findViewById(R.id.gb_home_title);
+        if (title != null) title.setText("Escolha o seu PC");
+    }
 
     // The empty state replaces the "choose your PC" title while no PC is known.
     private void gbEmpty(boolean empty) {
@@ -217,6 +233,9 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             startActivity(new Intent(this, AppView.class).putExtra("gb_demo", true));
         }
 
+        gbAutoOpen = savedInstanceState == null && !getIntent().getBooleanExtra(GB_PICK_PC, false)
+                && !getIntent().getBooleanExtra("gb_demo", false);
+
         // Assume we're in the foreground when created to avoid a race
         // between binding to CMS and onResume()
         inForeground = true;
@@ -274,6 +293,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
 
         initializeViews();
+        if (gbAutoOpen) {
+            findViewById(R.id.pcFragmentContainer).setVisibility(View.INVISIBLE);
+            ((TextView) findViewById(R.id.gb_home_title)).setText("Conectando ao seu PC…");
+            // PC off or not found in time: show the picker so the user can act
+            new Handler(Looper.getMainLooper()).postDelayed(() -> { if (gbAutoOpen) gbShowPicker(); }, 8000);
+        }
     }
 
     private void startComputerUpdates() {
@@ -788,6 +813,17 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
         // Notify the view that the data has changed
         pcGridAdapter.notifyDataSetChanged();
+        // One column per PC (max 4) so the gravity="center" grid centers the cards
+        if (gbGrid instanceof android.widget.GridView) {
+            ((android.widget.GridView) gbGrid).setNumColumns(Math.max(1, Math.min(4, pcGridAdapter.getCount())));
+        }
+
+        if (gbAutoOpen && managerBinder != null && details.state == ComputerDetails.State.ONLINE
+                && details.pairState == PairState.PAIRED) {
+            gbAutoOpen = false;
+            doAppList(details, false, false);
+            finish(); // back from the games screen leaves the app instead of returning here
+        }
     }
 
     @Override
@@ -797,6 +833,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
 
     @Override
     public void receiveAbsListView(AbsListView listView) {
+        gbGrid = listView;
         listView.setAdapter(pcGridAdapter);
         listView.setOnItemClickListener(new OnItemClickListener() {
             @Override

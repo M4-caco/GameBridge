@@ -73,6 +73,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private final static int GB_BG_ID = 70;
     private final static int GB_BG_CLEAR_ID = 71;
     private final static int GB_SETTINGS_ID = 72;
+    private final static int GB_PICK_PC_ID = 73;
     private final static int GB_PICK_BG = 7070;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
@@ -98,7 +99,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                     // Get the computer object
                     computer = localBinder.getComputer(uuidString);
                     if (computer == null) {
-                        finish();
+                        gbBackToPcs();
                         return;
                     }
 
@@ -113,7 +114,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                                 showHiddenApps);
                     } catch (Exception e) {
                         e.printStackTrace();
-                        finish();
+                        gbBackToPcs();
                         return;
                     }
 
@@ -208,7 +209,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                         public void run() {
                             // Display a toast to the user and quit the activity
                             Toast.makeText(AppView.this, getResources().getText(R.string.lost_connection), Toast.LENGTH_SHORT).show();
-                            finish();
+                            gbBackToPcs();
                         }
                     });
 
@@ -226,7 +227,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
                             // Display a toast to the user and quit the activity
                             Toast.makeText(AppView.this, getResources().getText(R.string.scut_not_paired), Toast.LENGTH_SHORT).show();
-                            finish();
+                            gbBackToPcs();
                         }
                     });
 
@@ -487,6 +488,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         menu.add(Menu.NONE, VIEW_DETAILS_ID, 4, getResources().getString(R.string.applist_menu_details));
         menu.add(Menu.NONE, GB_SETTINGS_ID, 9, "Configurações");
+        menu.add(Menu.NONE, GB_PICK_PC_ID, 10, "Trocar de PC / parear outro");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Only add an option to create shortcut if box art is loaded
@@ -505,6 +507,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     @Override
     public void onContextMenuClosed(Menu menu) {
+    }
+
+    // The PC screen is no longer in the back stack (it opens the games directly), so reopen it explicitly.
+    private void gbBackToPcs() {
+        startActivity(new Intent(this, PcView.class).putExtra(PcView.GB_PICK_PC, true));
+        finish();
     }
 
     @Override
@@ -555,6 +563,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             case GB_BG_ID:
                 gbBgFor = app.app.getAppName();
                 startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_BG);
+                return true;
+
+            case GB_PICK_PC_ID:
+                gbBackToPcs();
                 return true;
 
             case GB_SETTINGS_ID:
