@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -152,6 +153,7 @@ func TestAutomaticCoverSources(t *testing.T) {
 		t.Fatal("local Steam cover not found")
 	}
 	cfg := filepath.Join(t.TempDir(), "config.json")
+	offline(t) // the store lookup must not reach the real Steam during tests
 	ensureCovers(cfg, steam, []Game{{Source: "Steam", ID: "3472040", Name: "NBA 2K27"}, {Source: "Custom", ID: `C:\x.exe`, Name: "X"}})
 	if !fileExists(coverPath(cfg, "Steam:3472040")) {
 		t.Fatal("cover not saved from local cache")
@@ -275,3 +277,16 @@ func TestCoverFromSteamStoreByName(t *testing.T) {
 		t.Fatalf("unrelated result accepted: %s", id)
 	}
 }
+
+// offline makes every cover download fail fast, so tests never depend on the internet.
+func offline(t *testing.T) {
+	old := coverClient
+	coverClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("offline in tests")
+	})}
+	t.Cleanup(func() { coverClient = old })
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
