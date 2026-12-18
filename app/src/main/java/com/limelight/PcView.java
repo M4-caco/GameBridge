@@ -205,6 +205,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Automated screenshot test only: open the game screen with fake games (no PC needed)
+        if (getIntent().getBooleanExtra("gb_demo", false)) {
+            startActivity(new Intent(this, AppView.class).putExtra("gb_demo", true));
+        }
+
         // Assume we're in the foreground when created to avoid a race
         // between binding to CMS and onResume()
         inForeground = true;

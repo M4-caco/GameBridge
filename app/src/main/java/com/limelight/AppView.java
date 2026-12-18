@@ -314,6 +314,30 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        gbSounds = new android.media.SoundPool.Builder().setMaxStreams(2)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .build();
+        gbMoveSound = gbSounds.load(this, R.raw.gb_move, 1);
+        gbLaunchSound = gbSounds.load(this, R.raw.gb_launch, 1);
+
+        // Demo mode (used only by the automated screenshot test): fake games, no PC needed
+        if (getIntent().getBooleanExtra("gb_demo", false)) {
+            gbDemo = true;
+            label.setText("PC de demonstração");
+            ComputerDetails demo = new ComputerDetails();
+            demo.uuid = "demo";
+            demo.name = "demo";
+            appGridAdapter = new AppGridAdapter(this, PreferenceConfiguration.readPreferences(this), demo, "demo", false);
+            String[] names = {"The Legend of Zelda: Ocarina of Time", "Hogwarts Legacy", "NBA 2K27", "EA SPORTS FC 26", "Forza Horizon 5", "Hades II", "Cyberpunk 2077", "Elden Ring"};
+            for (int i = 0; i < names.length; i++) {
+                appGridAdapter.addApp(new AppObject(new NvApp(names[i], i + 1, false)));
+            }
+            getFragmentManager().beginTransaction().replace(R.id.appFragmentContainer, new AdapterFragment()).commitAllowingStateLoss();
+            return;
+        }
+
         // Bind to the computer manager service
         bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
@@ -363,6 +387,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
+
+        if (gbSounds != null) {
+            gbSounds.release();
+        }
 
         if (managerBinder != null) {
             unbindService(serviceConnection);
@@ -627,7 +655,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     }
 
     @Override
-    public void receiveAbsListView(AbsListView listView) {
+    public void receiveAbsListView(final AbsListView listView) {
+        gbList = listView;
         listView.setAdapter(appGridAdapter);
         listView.setOnItemClickListener(new OnItemClickListener() {
             @Override
@@ -635,17 +664,84 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                                     long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
 
+                // PRO2SIR: like a console, the first tap selects (game grows), the second one opens
+                if (listView.getCheckedItemPosition() != pos) {
+                    gbSelect(pos);
+                    return;
+                }
+
                 // Only open the context menu if something is running, otherwise start it
                 if (lastRunningAppId != 0) {
                     openContextMenu(arg1);
                 } else {
-                    ServerHelper.doStart(AppView.this, app.app, computer, managerBinder);
+                    gbPlay(gbLaunchSound);
+                    if (!gbDemo) {
+                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder);
+                    }
                 }
+            }
+        });
+        // Controller/keyboard navigation moves the selection: keep the zoom and title in sync
+        listView.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (listView.getCheckedItemPosition() != pos) {
+                    gbSelect(pos);
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        appGridAdapter.registerDataSetObserver(new android.database.DataSetObserver() {
+            @Override
+            public void onChanged() {
+                int checked = listView.getCheckedItemPosition();
+                if (appGridAdapter.getCount() > 0 && (checked == AbsListView.INVALID_POSITION || checked >= appGridAdapter.getCount())) {
+                    listView.setItemChecked(0, true);
+                }
+                gbUpdateTitle();
             }
         });
         UiHelper.applyStatusBarPadding(listView);
         registerForContextMenu(listView);
         listView.requestFocus();
+    }
+
+    // --- PRO2SIR console-style selection, sounds and demo mode ---
+    private AbsListView gbList;
+    private android.media.SoundPool gbSounds;
+    private int gbMoveSound, gbLaunchSound;
+    private boolean gbDemo;
+
+    private void gbSelect(int pos) {
+        gbList.setItemChecked(pos, true);
+        gbPlay(gbMoveSound);
+        gbUpdateTitle();
+    }
+
+    private void gbUpdateTitle() {
+        int pos = gbList == null ? AbsListView.INVALID_POSITION : gbList.getCheckedItemPosition();
+        TextView t = findViewById(R.id.gb_selTitle);
+        if (pos != AbsListView.INVALID_POSITION && pos < appGridAdapter.getCount()) {
+            t.setText(((AppObject) appGridAdapter.getItem(pos)).app.getAppName());
+        }
+    }
+
+    private void gbPlay(int sound) {
+        if (gbSounds != null && sound != 0) {
+            gbSounds.play(sound, 1f, 1f, 1, 0, 1f);
+        }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        // Y on the controller opens the game's options (same menu as a long press)
+        if (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_Y && gbList != null && gbList.getSelectedView() != null) {
+            openContextMenu(gbList.getSelectedView());
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     public static class AppObject {

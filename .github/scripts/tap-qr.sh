@@ -19,4 +19,14 @@ adb shell input keyevent KEYCODE_BACK; sleep 3
 tap_id scanQrBig; sleep 6; adb exec-out screencap -p > shots/leitor-botao.png; state "botão grande"
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "zxing|journeyapps|ActivityTaskManager: (START|Displayed)|AndroidRuntime: (FATAL|java)" | tail -60 > shots/log.txt
+# Game screen (demo data): landscape like a phone in the GameSir, then move right twice with the D-pad
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell settings put system user_rotation 1; sleep 3
+adb shell am start -S -n $PKG/com.limelight.PcView --ez gb_demo true; sleep 7
+adb exec-out screencap -p > shots/jogos-1.png
+adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
+adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2
+adb exec-out screencap -p > shots/jogos-2.png
+state "tela de jogos"
+adb logcat -d -b crash > shots/crash.txt
 exit 0

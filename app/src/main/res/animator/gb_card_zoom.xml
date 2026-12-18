@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selected game grows (controller focus or first tap), like a console home screen. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1.1" android:duration="140" android:interpolator="@android:interpolator/decelerate_cubic" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1.1" android:duration="140" android:interpolator="@android:interpolator/decelerate_cubic" />
+            <objectAnimator android:propertyName="translationZ" android:valueTo="12dp" android:duration="140" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1.0" android:duration="120" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1.0" android:duration="120" />
+            <objectAnimator android:propertyName="translationZ" android:valueTo="0dp" android:duration="120" />
+        </set>
+    </item>
+</selector>

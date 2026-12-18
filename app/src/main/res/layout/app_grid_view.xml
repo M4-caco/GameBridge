@@ -11,6 +11,9 @@
     android:clipToPadding="false"
     android:gravity="center"
     android:listSelector="@android:color/transparent"
-    android:verticalSpacing="12dp"
-    android:horizontalSpacing="12dp"
-    android:padding="8dp"/>
+    android:verticalSpacing="20dp"
+    android:horizontalSpacing="16dp"
+    android:padding="18dp"
+    android:clipToPadding="false"
+    android:clipChildren="false"
+    android:choiceMode="singleChoice"/>
