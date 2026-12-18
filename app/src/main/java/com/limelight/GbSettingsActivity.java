@@ -98,6 +98,7 @@ public class GbSettingsActivity extends Activity {
         adv.setPadding(0, px(26), 0, px(8));
         adv.setOnClickListener(v -> startActivity(new Intent(this, StreamSettings.class)));
         adv.setFocusable(true);
+        adv.setOnFocusChangeListener((v, f) -> adv.setTextColor(f ? 0xFFFFFFFF : 0xFFFF6A00));
         list.addView(adv);
 
         ScrollView sv = new ScrollView(this);
@@ -136,6 +137,7 @@ public class GbSettingsActivity extends Activity {
                 for (int j = 0; j < chips.length; j++) styleChip(chips[j], j == idx);
                 onPick.pick(values[idx]);
             });
+            c.setOnFocusChangeListener((v, f) -> styleChip(c, Boolean.TRUE.equals(c.getTag())));
             styleChip(c, i == selected);
         }
         card.addView(row);
@@ -155,8 +157,12 @@ public class GbSettingsActivity extends Activity {
         Switch sw = new Switch(this);
         sw.setChecked(on);
         sw.setOnCheckedChangeListener((v, checked) -> onToggle.set(checked));
+        sw.setFocusable(false); // the whole card is the focus target, A toggles it
         card.addView(sw);
+        card.setFocusable(true);
         card.setOnClickListener(v -> sw.toggle());
+        GradientDrawable bg = (GradientDrawable) card.getBackground();
+        card.setOnFocusChangeListener((v, f) -> bg.setStroke(f ? px(3) : 0, 0xFFFFFFFF));
     }
 
     private LinearLayout card(String title, String help) {
@@ -179,10 +185,13 @@ public class GbSettingsActivity extends Activity {
         return card;
     }
 
+    // Controller focus shows as a white ring (no orange border, matching the games screen).
     private void styleChip(TextView c, boolean selected) {
+        c.setTag(selected);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(px(100));
         bg.setColor(selected ? 0xFFFF6A00 : 0xFF333333);
+        if (c.isFocused()) bg.setStroke(px(3), 0xFFFFFFFF);
         c.setBackground(bg);
         c.setTextColor(selected ? 0xFF111111 : 0xFFF2F2F2);
     }

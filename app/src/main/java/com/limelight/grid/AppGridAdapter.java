@@ -58,7 +58,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
             for (AppView.AppObject app : allApps) {
                 app.isHidden = hiddenAppIds.contains(app.app.getAppId());
 
-                if (!app.isHidden || showHiddenApps) {
+                if ((!app.isHidden || showHiddenApps) && !isDesktop(app)) {
                     itemList.add(app);
                 }
             }
@@ -133,6 +133,17 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         });
     }
 
+    public static boolean isDesktop(AppView.AppObject app) {
+        return "Desktop".equalsIgnoreCase(app.app.getAppName());
+    }
+
+    public AppView.AppObject getDesktop() {
+        for (AppView.AppObject a : allApps) {
+            if (isDesktop(a)) return a;
+        }
+        return null;
+    }
+
     public void addApp(AppView.AppObject app) {
         // Update hidden state
         app.isHidden = hiddenAppIds.contains(app.app.getAppId());
@@ -140,6 +151,11 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         // Always add the app to the all apps list
         allApps.add(app);
         sortList(allApps);
+
+        // PRO2SIR: "Desktop" is a button in the top bar, not a game in the carousel
+        if (isDesktop(app)) {
+            return;
+        }
 
         // Add the app to the adapter data if it's not hidden
         if (showHiddenApps || !app.isHidden) {

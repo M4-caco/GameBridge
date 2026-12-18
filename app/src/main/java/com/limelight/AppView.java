@@ -576,12 +576,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
             case GB_BG_ID:
                 gbBgFor = app.app.getAppName();
-                startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_BG);
+                startActivityForResult(new Intent(this, GbImagePicker.class).putExtra(GbImagePicker.EXTRA_TITLE, "Fundo de " + gbBgFor), GB_PICK_BG);
                 return true;
 
             case GB_LOGO_ID:
                 gbBgFor = app.app.getAppName();
-                startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GB_PICK_LOGO);
+                startActivityForResult(new Intent(this, GbImagePicker.class).putExtra(GbImagePicker.EXTRA_TITLE, "Logo de " + gbBgFor + " (PNG transparente fica melhor)"), GB_PICK_LOGO);
                 return true;
 
             case GB_LOGO_CLEAR_ID:
@@ -776,6 +776,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 }
             }
         });
+        findViewById(R.id.gb_desktop).setOnClickListener(v -> gbDesktop());
         appGridAdapter.registerDataSetObserver(new android.database.DataSetObserver() {
             @Override
             public void onChanged() {
@@ -786,6 +787,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 }
                 gbBuildCarousel();
                 gbShowSelected(false);
+                findViewById(R.id.gb_desktop).setVisibility(appGridAdapter.getDesktop() != null ? View.VISIBLE : View.GONE);
             }
         });
         if (appGridAdapter.getCount() > 0 && listView.getCheckedItemPosition() == AbsListView.INVALID_POSITION) {
@@ -911,6 +913,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    // Starts the PC's desktop (the "Desktop" app), shown as a top-bar button instead of a game card.
+    private void gbDesktop() {
+        AppObject d = appGridAdapter == null ? null : appGridAdapter.getDesktop();
+        if (d == null || gbDemo) return;
+        gbPlay(gbLaunchSound);
+        ServerHelper.doStart(this, d.app, computer, managerBinder);
+    }
+
     private void gbOptions() {
         int pos = gbSel();
         View c = gbList == null ? null : gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
@@ -923,13 +933,17 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         // Console controls, handled before the hidden list sees them: left/right loop, A plays, Y options
         int k = e.getKeyCode();
-        boolean move = k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean right = k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT || k == android.view.KeyEvent.KEYCODE_BUTTON_R1;
+        boolean move = right || k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_BUTTON_L1;
+        boolean desk = k == android.view.KeyEvent.KEYCODE_BUTTON_X;
         boolean play = k == android.view.KeyEvent.KEYCODE_BUTTON_A || k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER;
         boolean opts = k == android.view.KeyEvent.KEYCODE_BUTTON_Y || k == android.view.KeyEvent.KEYCODE_MENU;
-        if (gbList != null && (move || play || opts)) {
+        if (gbList != null && (move || play || opts || desk)) {
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 if (move) {
-                    gbMove(k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    gbMove(right ? 1 : -1);
+                } else if (desk && e.getRepeatCount() == 0) {
+                    gbDesktop();
                 } else if (play && e.getRepeatCount() == 0) {
                     gbLaunch();
                 } else if (opts && e.getRepeatCount() == 0) {

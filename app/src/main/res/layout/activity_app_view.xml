@@ -69,6 +69,22 @@
             android:textSize="12sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/gb_desktop"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginRight="16dp"
+            android:background="@drawable/gb_glass_btn"
+            android:gravity="center"
+            android:paddingLeft="12dp"
+            android:paddingRight="14dp"
+            android:singleLine="true"
+            android:text="X  Área de trabalho"
+            android:textColor="@color/gb_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+        <TextView
             android:id="@+id/gb_sys"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
