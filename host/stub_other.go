@@ -7,7 +7,7 @@ import "errors"
 // Non-Windows stubs so the platform-neutral logic builds and tests anywhere.
 var errWinOnly = errors.New("PRO2SIR (PC) roda apenas no Windows")
 
-func runTray(string) error             { return errWinOnly }
+func runTray(string, bool) error       { return errWinOnly }
 func testPad()                         {}
 func steamRoot() string                { return "" }
 func epicManifestDir() string          { return "" }
@@ -27,3 +27,5 @@ func pickImage() (string, bool)                                          { retur
 func installedApps() []InstalledApp                                      { return nil }
 func pickEmulator() (string, bool)                                       { return "", false }
 func pickROM() (string, bool)                                            { return "", false }
+func setAutostart(bool) error                                            { return errWinOnly }
+func isAutostart() bool                                                  { return false }

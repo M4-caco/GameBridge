@@ -207,7 +207,7 @@
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
-    <div class="side-foot">v0.9 · só na sua rede local</div>
+    <div class="side-foot">v1.0 · só na sua rede local</div>
   </aside>
 
   <main>
@@ -264,6 +264,7 @@
       <h1>Configurações</h1>
       <p class="sub">Conta do Sunshine e opções avançadas.</p>
       <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
         <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
         <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
@@ -341,6 +342,7 @@ async function refresh() {
   $("#padHint").textContent = s.pad ? "Slot " + s.padSlot + " · o GameSir está chegando ao PC" : "Aparece quando você joga pelo celular";
   $("#acct").textContent = s.sunshine === "login" ? "Não conectado" : "Conectado como " + s.user;
   $("#mapToggle").checked = s.mapping;
+  if (document.activeElement !== $("#autoToggle")) $("#autoToggle").checked = s.autostart;
   $("#mapStatus").textContent = s.mapping ? (s.mapStatus || "Ligado") : "Desligado";
   $("#fgExe").textContent = s.foreground || "—";
   renderProfiles(s.profiles || [], s.foreground);
@@ -429,6 +431,7 @@ $("#addBtn").onclick = async () => {
 };
 
 // control
+$("#autoToggle").onchange = e => api("/api/autostart", { On: e.target.checked }).then(() => toast(e.target.checked ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows")).catch(err => toast(err.message));
 $("#mapToggle").onchange = e => api("/api/mapping", { On: e.target.checked }).then(refresh).catch(err => toast(err.message));
 function renderProfiles(list, fg) {
   const box = $("#profiles"); box.textContent = "";

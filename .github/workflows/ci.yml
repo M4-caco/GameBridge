@@ -87,9 +87,41 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
+  installer:
+    name: Instalador Windows
+    needs: [host]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            installer
+            host/assets
+            host/main.go
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: PRO2SIR-windows
+          path: dist
+
+      - name: Instalar Inno Setup
+        run: choco upgrade innosetup -y --no-progress
+
+      - name: Gerar instalador
+        shell: pwsh
+        run: |
+          $env:PRO2SIR_VERSION = (Select-String -Path host/main.go -Pattern 'const version = "([^"]+)"').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\PRO2SIR.iss
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PRO2SIR-installer
+          path: dist/PRO2SIR-Setup.exe
+          if-no-files-found: error
+
   release:
     name: Publicar downloads
-    needs: [build, host]
+    needs: [build, host, installer]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -107,9 +139,17 @@ jobs:
         run: |
           mv out/*.apk out/PRO2SIR.apk
           gh release delete latest -y --cleanup-tag || true
-          gh release create latest out/PRO2SIR.apk out/PRO2SIR.exe out/PRO2SIR-cli.exe \
+          gh release create latest out/PRO2SIR.apk out/PRO2SIR-Setup.exe out/PRO2SIR.exe out/PRO2SIR-cli.exe \
             --target "$GITHUB_SHA" --prerelease --title "PRO2SIR (build de teste)" \
             --notes "Build automático de $GITHUB_SHA. Não testado em hardware real. Instalação: docs/INSTALACAO.md"
+
+      - name: Branch "downloads" com os arquivos
+        run: |
+          cd out
+          git init -q && git checkout -q -b downloads
+          git -c user.name=ci -c user.email=ci@localhost add PRO2SIR.apk PRO2SIR-Setup.exe
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "downloads de $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" downloads
 
   screenshots:
     name: Prints do app (emulador)

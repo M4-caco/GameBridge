@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.9.0"
+const version = "1.0.0"
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {
@@ -106,8 +106,8 @@ func main() {
 		cmd = os.Args[1]
 	}
 	switch cmd {
-	case "tray":
-		fail(runTray(path))
+	case "tray", "--minimized": // --minimized: started with Windows, stays in the tray
+		fail(runTray(path, cmd == "--minimized"))
 	case "scan":
 		games, errs := scanAll(cfg)
 		for _, g := range games {

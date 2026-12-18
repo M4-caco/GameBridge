@@ -15,7 +15,7 @@ import (
 var iconICO []byte
 
 // runTray starts the window UI plus a small tray icon to reopen it. A second launch just reopens the window.
-func runTray(path string) error {
+func runTray(path string, minimized bool) error {
 	if url, ver, ok := runningInstance(path); ok {
 		if ver == version {
 			openAppWindow(url)
@@ -49,7 +49,9 @@ func runTray(path string) error {
 			time.Sleep(10 * time.Minute)
 		}
 	}()
-	openAppWindow(ui.URL())
+	if !minimized {
+		openAppWindow(ui.URL())
+	}
 
 	systray.Run(func() {
 		systray.SetIcon(iconICO)

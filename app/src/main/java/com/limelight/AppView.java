@@ -852,7 +852,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
 
         // Background and glow take the cover's main color
-        int avg = android.graphics.Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0);
+        // Covers can be HARDWARE bitmaps, whose pixels can't be read: average a small software copy
+        android.graphics.Bitmap soft = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bmp.getConfig() == android.graphics.Bitmap.Config.HARDWARE
+                ? bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false) : bmp;
+        int avg = android.graphics.Bitmap.createScaledBitmap(soft, 1, 1, true).getPixel(0, 0);
         float[] hsv = new float[3];
         android.graphics.Color.colorToHSV(avg, hsv);
         hsv[1] = Math.min(1f, hsv[1] * 1.3f);

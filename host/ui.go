@@ -113,7 +113,7 @@ func (u *UI) Handler() http.Handler {
 			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
-			"profiles": c.Profiles, "emulators": c.Emulators,
+			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -136,6 +136,13 @@ func (u *UI) Handler() http.Handler {
 			return nil, err
 		}
 		return map[string]bool{"ok": true}, u.app.CreateAccount(in.User, in.Pass, in.Confirm)
+	})
+	api("POST /api/autostart", func(r *http.Request) (any, error) {
+		var in struct{ On bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, setAutostart(in.On)
 	})
 	api("POST /api/sunshine/install", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, installSunshine() })
 	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, startSunshine() })
