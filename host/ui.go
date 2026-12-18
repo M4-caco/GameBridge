@@ -115,6 +115,7 @@ func (u *UI) Handler() http.Handler {
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(),
+			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -140,6 +141,30 @@ func (u *UI) Handler() http.Handler {
 	})
 	api("POST /api/firewall", func(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, allowSunshineInFirewall()
+	})
+	api("POST /api/night", func(r *http.Request) (any, error) {
+		var in struct{ On bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, applyNight(u.app.path, u.app.Cfg().Night, in.On)
+	})
+	api("POST /api/night/config", func(r *http.Request) (any, error) {
+		var in struct {
+			Auto             bool
+			Profile, Restore string
+		}
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.SetNight(in.Auto, in.Profile, in.Restore)
+	})
+	api("POST /api/night/openrgb", func(r *http.Request) (any, error) {
+		p, ok := pickExe()
+		if !ok {
+			return map[string]string{}, nil
+		}
+		return map[string]string{"path": p}, u.app.update(func(c *Config) { c.Night.OpenRGBExe = p })
 	})
 	api("POST /api/autostart", func(r *http.Request) (any, error) {
 		var in struct{ On bool }

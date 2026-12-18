@@ -277,6 +277,12 @@
         <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
         <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
         <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel do Sunshine abre no navegador e pede o mesmo usuário e senha do Sunshine (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel do Sunshine</button></div>
+        <div class="row"><div><div class="t">Modo noite ao jogar pelo celular</div><div class="d">Quando o jogo começa no celular, o PRO2SIR apaga as luzes do PC (perfil do OpenRGB) e desliga o monitor. Quando você sai do jogo, tudo volta. <span id="rgbState"></span></div></div><label class="switch"><input type="checkbox" id="nightToggle" aria-label="Modo noite ao jogar pelo celular"><span></span></label></div>
+        <div class="row"><div style="flex:1"><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap">
+          <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Perfil do OpenRGB para apagar</span><input id="nightProfile" placeholder="Black"></label>
+          <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Perfil para voltar depois (opcional)</span><input id="nightRestore" placeholder="ex.: Normal"></label>
+        </div></div></div>
+        <div class="row"><div><div class="t">Testar agora</div><div class="d">Apaga e acende sem precisar abrir um jogo. O monitor precisa ter DDC/CI ligado no menu dele.</div></div><div style="display:flex;gap:8px"><button class="btn ghost small" id="nightOn">Apagar</button><button class="btn ghost small" id="nightOff">Acender</button><button class="btn ghost small" id="pickRGB">Escolher OpenRGB.exe</button></div></div>
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
         <div id="emus"></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
@@ -354,6 +360,12 @@ async function refresh() {
   $("#acct").textContent = s.sunshine === "login" ? "Não conectado" : "Conectado como " + s.user;
   $("#mapToggle").checked = s.mapping;
   if (document.activeElement !== $("#autoToggle")) $("#autoToggle").checked = s.autostart;
+  if (s.night) {
+    if (document.activeElement !== $("#nightToggle")) $("#nightToggle").checked = s.night.auto;
+    if (document.activeElement !== $("#nightProfile")) $("#nightProfile").value = s.night.rgb_profile || "";
+    if (document.activeElement !== $("#nightRestore")) $("#nightRestore").value = s.night.rgb_restore || "";
+    $("#rgbState").textContent = s.openrgb ? "" : "OpenRGB não encontrado neste PC: use “Escolher OpenRGB.exe”.";
+  }
   $("#mapStatus").textContent = s.mapping ? (s.mapStatus || "Ligado") : "Desligado";
   $("#fgExe").textContent = s.foreground || "—";
   renderProfiles(s.profiles || [], s.foreground);
@@ -445,6 +457,12 @@ $("#addBtn").onclick = async () => {
 
 // control
 $("#fwFix").onclick = () => api("/api/firewall", {}).then(() => toast("Confirme a permissão do Windows. Depois, abra o jogo de novo no celular.")).catch(e => toast(e.message));
+const saveNight = () => api("/api/night/config", { Auto: $("#nightToggle").checked, Profile: $("#nightProfile").value.trim(), Restore: $("#nightRestore").value.trim() });
+$("#nightToggle").onchange = e => saveNight().then(() => toast(e.target.checked ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado")).catch(err => toast(err.message));
+$("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(err => toast(err.message));
+$("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas e monitor desligado. Mexa o mouse ou use “Acender” para voltar.")).catch(err => toast(err.message));
+$("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
+$("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));
 $("#autoToggle").onchange = e => api("/api/autostart", { On: e.target.checked }).then(() => toast(e.target.checked ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows")).catch(err => toast(err.message));
 $("#mapToggle").onchange = e => api("/api/mapping", { On: e.target.checked }).then(refresh).catch(err => toast(err.message));
 function renderProfiles(list, fg) {

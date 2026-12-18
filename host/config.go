@@ -21,6 +21,15 @@ type Config struct {
 	Profiles         []Profile           `json:"profiles"`
 	Games            map[string]GameMeta `json:"games,omitempty"` // by Game.Key()
 	Emulators        []Emulator          `json:"emulators,omitempty"`
+	Night            Night               `json:"night"`
+}
+
+// Night mode: while playing on the phone, switch the PC's RGB to a dark OpenRGB profile and turn the monitor off.
+type Night struct {
+	Auto       bool   `json:"auto"`        // apply automatically when a stream starts, undo when it ends
+	Profile    string `json:"rgb_profile"` // OpenRGB profile that turns the lights off
+	Restore    string `json:"rgb_restore"` // OpenRGB profile to load afterwards ("" = leave as is)
+	OpenRGBExe string `json:"openrgb_exe,omitempty"`
 }
 
 // Emulator turns every ROM in Folder into a library entry launched as: "Exe" Args (with {rom} = the file).
@@ -42,6 +51,7 @@ func defaultConfig() Config {
 		SunshineURL: "https://localhost:47990", SunshineUser: "admin",
 		ScanSteam: true, ScanEpic: true,
 		Profiles: []Profile{DefaultProfile()},
+		Night:    Night{Profile: "Black"},
 	}
 }
 

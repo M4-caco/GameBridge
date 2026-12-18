@@ -82,7 +82,7 @@ func syncNow(cfgPath string, c Config) (string, error) {
 		show = append(show, g)
 	}
 	r, err := s.Sync(show, hide)
-	if ok, terr := s.TuneStream(); terr == nil {
+	if ok, terr := s.TuneStream(c.Night); terr == nil {
 		audioMissing.Store(!ok)
 	} else {
 		errs = append(errs, fmt.Errorf("ajuste de HDR/áudio do Sunshine: %w", terr))
@@ -144,6 +144,9 @@ func main() {
 		fail(startPairing(cfg, func(s string) { fmt.Println(s) }))
 	case "pad":
 		testPad()
+	case "night": // night on|off — called by Sunshine when a stream starts/ends (Configurações › Modo noite)
+		on := len(os.Args) > 2 && os.Args[2] == "on"
+		fail(applyNight(path, cfg.Night, on))
 	case "config":
 		b, _ := json.MarshalIndent(cfg, "", "  ")
 		fmt.Println(path)

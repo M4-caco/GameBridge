@@ -35,6 +35,11 @@ public class GbSettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         dp = getResources().getDisplayMetrics().density;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            // draw behind the camera cutout too, so no black band on the side in landscape
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
         build();
     }
 
@@ -101,6 +106,7 @@ public class GbSettingsActivity extends Activity {
 
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(0xFF1A1A1A);
+        sv.setFitsSystemWindows(true);
         sv.addView(list);
         setContentView(sv);
     }

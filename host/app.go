@@ -406,3 +406,16 @@ func (a *App) StartPair() (PairInfo, error) {
 }
 
 func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }
+
+// SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
+func (a *App) SetNight(auto bool, profile, restore string) error {
+	if err := a.update(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore }); err != nil {
+		return err
+	}
+	s, err := a.client()
+	if err != nil {
+		return err
+	}
+	_, err = s.TuneStream(a.Cfg().Night)
+	return err
+}

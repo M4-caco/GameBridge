@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"sync/atomic"
 )
 
@@ -38,20 +39,32 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 	}
 	changed := false
 	for k, v := range want {
-		if fmt.Sprint(out[k]) != v {
+		if old, had := out[k]; v == "" { // "" = remove the key
+			if had {
+				delete(out, k)
+				changed = true
+			}
+		} else if fmt.Sprint(old) != v {
 			out[k], changed = v, true
 		}
 	}
 	return out, changed
 }
 
-// TuneStream makes sure Sunshine uses the settings above; restarts Sunshine only when something changed.
-func (s *Sunshine) TuneStream() (audioOK bool, err error) {
+// TuneStream makes sure Sunshine uses the settings above (plus the night-mode commands);
+// restarts Sunshine only when something changed.
+func (s *Sunshine) TuneStream(night Night) (audioOK bool, err error) {
 	steam, cable := virtualAudioDevices()
 	want, audioOK := streamSettings(steam, cable)
 	var cur map[string]any
 	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
 		return audioOK, err
+	}
+	if exe, err := os.Executable(); err == nil {
+		curPrep, _ := cur["global_prep_cmd"].(string)
+		if prep, ok := nightPrepCmds(curPrep, exe, night.Auto); ok {
+			want["global_prep_cmd"] = prep
+		}
 	}
 	next, changed := mergeConfig(cur, want)
 	if !changed {
