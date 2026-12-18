@@ -24,7 +24,7 @@ import java.util.Scanner;
  * Android's installer (Android always asks the user to confirm an install).
  */
 final class GbUpdater {
-    private static final String BASE = "https://github.com/M4-caco/GameBridge/releases/latest/download/";
+    private static final String BASE = "https://github.com/M4-caco/GameBridge/releases/download/latest/";
     private static boolean checked; // once per app run
     // The PC screen often hands over to the games screen right away: the offer goes to the latest screen.
     private static java.lang.ref.WeakReference<Activity> target;

@@ -12,8 +12,9 @@ import (
 	"time"
 )
 
-// Auto-update: CI publishes every build to the "latest" release with version.txt (the build number).
-var updateBase = "https://github.com/M4-caco/GameBridge/releases/latest/download/"
+// Auto-update: CI publishes every build to the release tagged "latest" (a prerelease, so not
+// releases/latest) with version.txt (the build number).
+var updateBase = "https://github.com/M4-caco/GameBridge/releases/download/latest/"
 
 // buildOf returns the build number in "1.0.<build>"; 0 for local builds, which never auto-update.
 func buildOf(v string) int {
