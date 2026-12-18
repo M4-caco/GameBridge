@@ -317,7 +317,21 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
-        // Re-place the featured cover whenever the screen size changes (rotation, split screen)
+        // The art goes under the system bars; text, carousel and hints stay clear of them
+        findViewById(R.id.gb_root).setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                int l = in.getSystemWindowInsetLeft(), t = in.getSystemWindowInsetTop(), r = in.getSystemWindowInsetRight();
+                gbInsetBottom = in.getSystemWindowInsetBottom();
+                findViewById(R.id.gb_topbar).setPadding(gbDp(36) + l, gbDp(18) + t, gbDp(36) + r, 0);
+                findViewById(R.id.gb_info).setPadding(gbDp(36) + l, t, 0, 0);
+                findViewById(R.id.gb_hints).setPadding(0, 0, gbDp(36) + r, gbDp(14) + gbInsetBottom);
+                findViewById(R.id.gb_carousel).setPadding(l, 0, r, 0);
+                gbLayoutCarousel(false);
+                return in;
+            }
+        });
+        // Re-place the carousel whenever the screen size changes (rotation, split screen)
         findViewById(R.id.gb_root).addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -783,6 +797,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private final java.util.ArrayList<View> gbCards = new java.util.ArrayList<>();
     private final java.util.ArrayList<Integer> gbLastOffset = new java.util.ArrayList<>();
     private String gbArtFor = "";
+    private int gbInsetBottom;
     private String gbBgFor;
 
     @Override
@@ -961,9 +976,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (W == 0 || n == 0 || sel == AbsListView.INVALID_POSITION) {
             return;
         }
-        int h = (int) (H * 0.34f), w = h * 3 / 4;
+        int h = (int) (H * 0.28f), w = h * 3 / 4;
         float gap = w * 1.12f;
-        int bottom = gbDp(52);
+        int bottom = gbDp(52) + gbInsetBottom;
         float[] alpha = {1f, 0.72f, 0.42f, 0.18f};
         for (int i = 0; i < n; i++) {
             View c = gbCards.get(i);
