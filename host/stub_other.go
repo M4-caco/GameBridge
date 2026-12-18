@@ -35,3 +35,4 @@ func isAutostart() bool                                                  { retur
 func pickFolder(string) (string, bool)                                   { return "", false }
 func allowSunshineInFirewall() error                                     { return errWinOnly }
 func startDetached(string, ...string) error                              { return errWinOnly }
+func installVirtualSpeaker() error                                       { return errWinOnly }

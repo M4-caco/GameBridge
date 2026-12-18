@@ -221,8 +221,8 @@
         <button class="btn" id="fwFix">Corrigir agora</button>
       </div>
       <div class="card warn" id="audioWarn" style="display:none">
-        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para o som sair só no celular, o Windows precisa de um alto-falante virtual. Instale o VB-Cable (gratuito), reinicie o PC e abra o PRO2SIR: ele configura o resto sozinho.</div></div>
-        <button class="btn" data-open="vbcable">Baixar VB-Cable</button>
+        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para o som sair só no celular, o Windows precisa de um alto-falante virtual (VB-Cable, gratuito). Um clique instala; depois reinicie o PC e o PRO2SIR configura o resto sozinho.</div></div>
+        <button class="btn" id="audioFix">Instalar</button>
       </div>
       <div class="tiles">
         <div class="card tile"><div class="label">PC</div><div class="val"><span class="dot" id="sunDot"></span><span id="sunVal">Verificando…</span></div><div class="hint" id="sunHint"></div></div>
@@ -461,6 +461,7 @@ const saveNight = () => api("/api/night/config", { Auto: $("#nightToggle").check
 $("#nightToggle").onchange = e => saveNight().then(() => toast(e.target.checked ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado")).catch(err => toast(err.message));
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(err => toast(err.message));
 $("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas e monitor desligado. Mexa o mouse ou use “Acender” para voltar.")).catch(err => toast(err.message));
+$("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(err => toast(err.message));
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));
 $("#autoToggle").onchange = e => api("/api/autostart", { On: e.target.checked }).then(() => toast(e.target.checked ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows")).catch(err => toast(err.message));

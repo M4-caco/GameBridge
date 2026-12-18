@@ -142,6 +142,9 @@ func (u *UI) Handler() http.Handler {
 	api("POST /api/firewall", func(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, allowSunshineInFirewall()
 	})
+	api("POST /api/audio/install", func(r *http.Request) (any, error) {
+		return map[string]bool{"ok": true}, installVirtualSpeaker()
+	})
 	api("POST /api/night", func(r *http.Request) (any, error) {
 		var in struct{ On bool }
 		if err := body(r, &in); err != nil {

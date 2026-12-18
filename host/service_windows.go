@@ -87,3 +87,32 @@ func allowSunshineInFirewall() error {
 		`New-NetFirewallRule -DisplayName 'PRO2SIR transmissão' -Direction Inbound -Action Allow -Profile Any -Program '` + exe + `' | Out-Null`
 	return shellExec("runas", "powershell.exe", `-NoProfile -WindowStyle Hidden -Command "`+ps+`"`, windows.SW_HIDE)
 }
+
+// installVirtualSpeaker installs VB-Cable (free virtual audio device) from its official site, silently,
+// so the game's sound goes only to the phone. Windows needs a restart afterwards to use it.
+func installVirtualSpeaker() error {
+	script := `$ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = 'PRO2SIR - som só no celular'
+try {
+  Write-Host 'PRO2SIR: instalando o alto-falante virtual (som só no celular)...' -ForegroundColor DarkYellow
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $dir = Join-Path $env:TEMP 'pro2sir-vbcable'
+  Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+  New-Item $dir -ItemType Directory | Out-Null
+  $zip = Join-Path $dir 'vbcable.zip'
+  Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip' -OutFile $zip -UseBasicParsing
+  Expand-Archive $zip -DestinationPath $dir
+  Start-Process (Join-Path $dir 'VBCABLE_Setup_x64.exe') -ArgumentList '-i','-h' -Wait
+  Write-Host ''
+  Write-Host 'Pronto! Reinicie o PC para o som sair só no celular.' -ForegroundColor Green
+} catch {
+  Write-Host ('Não deu certo: ' + $_.Exception.Message) -ForegroundColor Red
+}
+Read-Host 'Aperte Enter para fechar'
+`
+	p := filepath.Join(os.TempDir(), "pro2sir-som-celular.ps1")
+	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, script...), 0o600); err != nil {
+		return err
+	}
+	return shellExec("runas", "powershell.exe", `-NoProfile -ExecutionPolicy Bypass -File "`+p+`"`, windows.SW_SHOWNORMAL)
+}

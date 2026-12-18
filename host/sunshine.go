@@ -154,7 +154,7 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 		var body map[string]any
 		switch {
 		case i < 0:
-			body = map[string]any{"name": g.Name, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true}
+			body = map[string]any{"name": g.Name, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true, "virtual-display": true}
 			if g.Detached == nil {
 				body["detached"] = []string{}
 			}
@@ -164,6 +164,7 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 		case g.Image != "" && apps[i]["image-path"] != g.Image:
 			body = apps[i] // keep everything else (uuid included, so the host replaces it), only change the cover
 			body["image-path"] = g.Image
+			body["virtual-display"] = true
 		default:
 			continue
 		}
@@ -177,6 +178,15 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 		}
 		if apps, err = s.apps(); err != nil {
 			return res, err
+		}
+	}
+	// Every app (Desktop and the user's own too) streams on its own virtual display, never on the PC's monitor.
+	for _, a := range apps {
+		if a["virtual-display"] != true {
+			a["virtual-display"] = true
+			if err := s.do("POST", "/api/apps", a, nil); err != nil {
+				return res, fmt.Errorf("%v: %w", a["name"], err)
+			}
 		}
 	}
 	return res, nil

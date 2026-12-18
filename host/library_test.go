@@ -92,8 +92,8 @@ func TestSyncHidesAndSetsCovers(t *testing.T) {
 	if _, ok := got["DSX"]; ok || got["Wallpaper Engine"] != nil {
 		t.Fatal("hidden apps still in Sunshine")
 	}
-	if got["Desktop"] == nil {
-		t.Fatal("unrelated app was touched")
+	if got["Desktop"] == nil || got["Desktop"]["virtual-display"] != true || got["Hogwarts Legacy"]["virtual-display"] != true {
+		t.Fatal("every app must stream on a virtual display (and Desktop must stay)")
 	}
 	if got["NBA 2K27"]["image-path"] != `C:\covers\nba.png` || got["NBA 2K27"]["prep-cmd"] == nil {
 		t.Fatalf("cover update lost user settings or cover: %v", got["NBA 2K27"])

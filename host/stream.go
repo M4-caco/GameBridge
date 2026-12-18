@@ -17,7 +17,9 @@ var audioMissing atomic.Bool
 //
 // audioOK is false when no virtual device exists, so the sound keeps playing on the PC.
 func streamSettings(steamSpeakers, cable bool) (want map[string]string, audioOK bool) {
-	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled"}
+	// ensure_primary: the virtual display becomes the main screen while streaming, so games open on it
+	// (the PC's monitor stays on as a second screen and comes back as main afterwards).
+	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled", "dd_configuration_option": "ensure_primary"}
 	switch {
 	case steamSpeakers: // the host's default virtual sink
 	case cable:
