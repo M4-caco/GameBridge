@@ -653,6 +653,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
 
             if (!newFormat) {
+                // PRO2SIR: some decoders (e.g. Snapdragon 695) refuse a declared 1080p@120 rate.
+                // Retry once without KEY_FRAME_RATE; the decoder then just runs as fast as frames arrive.
+                MediaFormat noRate = createBaseMediaFormat(mimeType);
+                noRate.removeKey(MediaFormat.KEY_FRAME_RATE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        tryConfigureDecoder(selectedDecoderInfo, noRate, throwOnCodecError)) {
+                    LimeLog.info("Decoder configured without KEY_FRAME_RATE");
+                    break;
+                }
                 // We couldn't even configure a decoder without any low latency options
                 return -5;
             }
