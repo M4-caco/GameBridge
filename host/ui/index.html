@@ -464,9 +464,9 @@ function renderEmus(list) {
 }
 $("#addEmu").onclick = async () => {
   try {
-    toast("Escolha o .exe do emulador e depois um jogo da pasta de jogos");
+    toast("Escolha a pasta onde estão o emulador e os jogos");
     const r = await api("/api/emulators/add", {});
-    if (r.picked) { toast("Emulador adicionado. Os jogos aparecem na Biblioteca."); emuSig = ""; refresh(); loadGames(); }
+    if (r.picked) { toast(r.name + " adicionado com " + r.games + " jogo(s). Eles aparecem na Biblioteca."); emuSig = ""; refresh(); loadGames(); }
   } catch (e) { toast(e.message); }
 };
 

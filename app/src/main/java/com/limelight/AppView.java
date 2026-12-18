@@ -160,7 +160,6 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        gbSizeHero();
 
         // If appGridAdapter is initialized, let it know about the configuration change.
         // If not, it will pick it up when it initializes.
@@ -315,7 +314,20 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
-        gbSizeHero();
+        // Re-place the featured cover whenever the screen size changes (rotation, split screen)
+        findViewById(R.id.gb_root).addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol || b - t != ob - ot) {
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            gbSizeHero();
+                        }
+                    });
+                }
+            }
+        });
         gbStartFloating();
 
         gbSounds = new android.media.SoundPool.Builder().setMaxStreams(2)
@@ -664,6 +676,42 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         gbList = listView;
         listView.setAdapter(appGridAdapter);
         gbFitStrip();
+        // The list is only the invisible navigation backbone: touch goes to the visible cards
+        listView.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                return true;
+            }
+        });
+        int[][] moves = {{R.id.gb_left, -1}, {R.id.gb_right, 1}, {R.id.gb_prev, -1}, {R.id.gb_next1, 1}, {R.id.gb_next2, 2}};
+        for (final int[] m : moves) {
+            findViewById(m[0]).setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (appGridAdapter.getCount() > 1) {
+                        gbSelect(gbWrap(listView.getCheckedItemPosition() + m[1]));
+                        listView.setSelection(listView.getCheckedItemPosition());
+                    }
+                }
+            });
+        }
+        findViewById(R.id.gb_hero).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                findViewById(R.id.gb_play).performClick();
+            }
+        });
+        findViewById(R.id.gb_hero).setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                int pos = listView.getCheckedItemPosition();
+                View c = listView.getChildAt(pos - listView.getFirstVisiblePosition());
+                if (c != null) {
+                    openContextMenu(c);
+                }
+                return true;
+            }
+        });
         findViewById(R.id.gb_play).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -769,7 +817,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
-    // Size and place the featured cover in the space above the strip, from the real size of the screen.
+    // Place the featured cover between the top bar and the bottom cards, from the real size of the screen.
     private void gbSizeHero() {
         final View root = findViewById(R.id.gb_root);
         if (root.getHeight() == 0) {
@@ -785,35 +833,85 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
         int W = root.getWidth(), H = root.getHeight();
         boolean land = W > H;
-        int free = H - gbDp(GB_STRIP_DP + 16);            // height above the strip
-        int top = land ? 0 : gbDp(150);                   // portrait: leave room for the title block
-        int h = (int) ((free - top) * (land ? 0.78f : 0.80f));
+        int top = land ? gbDp(56) : gbDp(250);           // portrait: the text block sits above the cover
+        int bottom = gbDp(96);
+        int h = (int) ((H - top - bottom) * (land ? 0.84f : 0.80f));
         int w = h * 3 / 4;
-        int heroTop = top + (free - top - h) / 2;
+        int heroTop = top + (H - top - bottom - h) / 2;
 
         android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_hero).getLayoutParams();
         lp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
         lp.width = w;
         lp.height = h;
         lp.topMargin = heroTop;
-        lp.bottomMargin = 0;
         findViewById(R.id.gb_hero).setLayoutParams(lp);
 
         android.widget.FrameLayout.LayoutParams glp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_glow).getLayoutParams();
         glp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
-        glp.width = (int) (w * 2.2f);
-        glp.height = gbDp(60);
-        glp.topMargin = heroTop + h - gbDp(30);           // the cover stands on it
-        glp.bottomMargin = 0;
+        glp.width = (int) (w * 2.4f);
+        glp.height = gbDp(56);
+        glp.topMargin = heroTop + h - gbDp(28);
         findViewById(R.id.gb_glow).setLayoutParams(glp);
 
         android.widget.FrameLayout.LayoutParams wlp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_watermark).getLayoutParams();
         wlp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
-        wlp.topMargin = heroTop + h / 2 - gbDp(64);
-        wlp.bottomMargin = 0;
+        wlp.topMargin = heroTop + h / 2 - gbDp(80);
         findViewById(R.id.gb_watermark).setLayoutParams(wlp);
 
-        ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (W - w) / 2 - gbDp(36) : W - gbDp(56));
+        View info = findViewById(R.id.gb_info);
+        android.widget.FrameLayout.LayoutParams ilp = (android.widget.FrameLayout.LayoutParams) info.getLayoutParams();
+        ilp.gravity = land ? (android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL) : (android.view.Gravity.START | android.view.Gravity.TOP);
+        ilp.topMargin = land ? 0 : gbDp(70);
+        ilp.bottomMargin = land ? gbDp(40) : 0;
+        info.setLayoutParams(ilp);
+        ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (W - w) / 2 - gbDp(48) : W - gbDp(72));
+        findViewById(R.id.gb_next).setVisibility(land ? View.VISIBLE : View.GONE);
+        findViewById(R.id.gb_stats).setVisibility(land ? View.VISIBLE : View.GONE);
+    }
+
+    private android.graphics.Bitmap gbCoverOf(int pos) {
+        View c = gbList == null ? null : gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
+        ImageView iv = c == null ? null : (ImageView) c.findViewById(R.id.grid_image);
+        android.graphics.drawable.Drawable d = iv == null ? null : iv.getDrawable();
+        return d instanceof android.graphics.drawable.BitmapDrawable ? ((android.graphics.drawable.BitmapDrawable) d).getBitmap() : null;
+    }
+
+    private int gbWrap(int pos) {
+        int n = appGridAdapter.getCount();
+        return n == 0 ? 0 : ((pos % n) + n) % n;
+    }
+
+    // Side cards, counters and the info cards (stream quality, controller)
+    private void gbShowNeighbors(int pos) {
+        int n = appGridAdapter.getCount();
+        ((TextView) findViewById(R.id.gb_count)).setText(n + (n == 1 ? " jogo" : " jogos"));
+        ((TextView) findViewById(R.id.gb_label)).setText("[ jogo " + (pos + 1) + " de " + n + " ]");
+        AppObject app = (AppObject) appGridAdapter.getItem(pos);
+        ((TextView) findViewById(R.id.gb_desc)).setText(app.isRunning
+                ? "Em execução no PC. Toque em Jogar para voltar à partida."
+                : "Pronto para jogar no seu PC. Toque em Jogar ou aperte Ⓐ no controle.");
+        int[][] slots = {{R.id.gb_next1_img, 1}, {R.id.gb_next2_img, 2}, {R.id.gb_prev_img, -1}};
+        for (int[] s : slots) {
+            android.graphics.Bitmap b = n > 1 ? gbCoverOf(gbWrap(pos + s[1])) : null;
+            ((ImageView) findViewById(s[0])).setImageBitmap(b);
+        }
+        findViewById(R.id.gb_next2).setVisibility(n > 2 ? View.VISIBLE : View.INVISIBLE);
+        findViewById(R.id.gb_next1).setVisibility(n > 1 ? View.VISIBLE : View.INVISIBLE);
+        findViewById(R.id.gb_prev).setVisibility(n > 1 ? View.VISIBLE : View.INVISIBLE);
+        if (n > 1) {
+            ((TextView) findViewById(R.id.gb_prev_name)).setText(((AppObject) appGridAdapter.getItem(gbWrap(pos - 1))).app.getAppName());
+        }
+        PreferenceConfiguration prefs = PreferenceConfiguration.readPreferences(this);
+        ((TextView) findViewById(R.id.gb_stat1)).setText(prefs.height + "p · " + prefs.fps);
+        String pad = "Toque";
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice dev = android.view.InputDevice.getDevice(id);
+            if (dev != null && (dev.getSources() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) {
+                pad = dev.getName();
+                break;
+            }
+        }
+        ((TextView) findViewById(R.id.gb_stat2)).setText(pad);
     }
 
     private void gbShowSelected(boolean animate) {
@@ -831,6 +929,15 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         String name = ((AppObject) appGridAdapter.getItem(pos)).app.getAppName();
         ((TextView) findViewById(R.id.gb_selTitle)).setText(name);
         ((TextView) findViewById(R.id.gb_watermark)).setText(name);
+        gbShowNeighbors(pos);
+        gbList.postDelayed(new Runnable() { // neighbor covers may still be loading
+            @Override
+            public void run() {
+                if (gbList.getCheckedItemPosition() == pos) {
+                    gbShowNeighbors(pos);
+                }
+            }
+        }, 1500);
 
         // Others in black and white, the selected one in color
         for (int i = 0; i < gbList.getChildCount(); i++) {
@@ -893,27 +1000,40 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         android.graphics.Color.colorToHSV(avg, hsv);
         hsv[1] = Math.min(1f, hsv[1] * 1.3f);
         float[] glowHsv = {hsv[0], hsv[1], 0.9f};
-        hsv[2] = Math.min(hsv[2], 0.30f);
+        hsv[2] = Math.max(0.28f, Math.min(hsv[2], 0.48f));
         final int target = android.graphics.Color.HSVToColor(hsv);
         final View root = findViewById(R.id.gb_root);
         if (gbBgAnim != null) {
             gbBgAnim.cancel();
         }
+        // Radial background: the game's color glows in the middle and fades to near black at the edges
         gbBgAnim = android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(), gbBg, target);
-        gbBgAnim.setDuration(animate ? 350 : 0);
+        gbBgAnim.setDuration(animate ? 400 : 0);
         gbBgAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 gbBg = (int) a.getAnimatedValue();
-                root.setBackgroundColor(gbBg);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+                bg.setGradientCenter(0.5f, 0.45f);
+                bg.setGradientRadius(Math.max(root.getWidth(), root.getHeight()) * 0.75f);
+                bg.setColors(new int[]{gbBg, 0xFF0B0B0D});
+                root.setBackground(bg);
             }
         });
         gbBgAnim.start();
-        android.graphics.drawable.GradientDrawable glow = new android.graphics.drawable.GradientDrawable();
-        glow.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        glow.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        glow.setGradientRadius(gbDp(160));
-        glow.setColors(new int[]{(android.graphics.Color.HSVToColor(glowHsv) & 0x00FFFFFF) | 0x99000000, 0x00000000});
+        int glowColor = android.graphics.Color.HSVToColor(glowHsv);
+        android.graphics.drawable.GradientDrawable halo = new android.graphics.drawable.GradientDrawable();
+        halo.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        halo.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        halo.setGradientRadius(gbDp(150));
+        halo.setColors(new int[]{(glowColor & 0x00FFFFFF) | 0x80000000, 0x00000000});
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0x00000000);
+        ring.setStroke(gbDp(1.5f), 0xB3FFFFFF);
+        android.graphics.drawable.LayerDrawable glow = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{halo, ring});
+        glow.setLayerInset(1, gbDp(30), gbDp(14), gbDp(30), gbDp(14));
         findViewById(R.id.gb_glow).setBackground(glow);
     }
 

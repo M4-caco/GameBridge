@@ -250,19 +250,16 @@ func (u *UI) Handler() http.Handler {
 		return map[string]bool{"ok": true}, nil
 	})
 	api("POST /api/emulators/add", func(r *http.Request) (any, error) {
-		exe, ok := pickEmulator()
+		dir, ok := pickFolder("Escolha a pasta onde estão o emulador e os jogos (ex.: D:\\NITENDO SWITCH 2)")
 		if !ok {
-			return map[string]bool{"picked": false}, nil
+			return map[string]any{"picked": false}, nil
 		}
-		rom, ok := pickROM()
-		if !ok {
-			return map[string]bool{"picked": false}, nil
-		}
-		if err := u.app.AddEmulator(exe, rom); err != nil {
+		e, err := u.app.AddEmulatorFolder(dir)
+		if err != nil {
 			return nil, err
 		}
 		go u.app.Sync()
-		return map[string]bool{"picked": true}, nil
+		return map[string]any{"picked": true, "name": e.Name, "games": len(ScanEmulator(e))}, nil
 	})
 	api("POST /api/emulators/update", func(r *http.Request) (any, error) {
 		var in struct {

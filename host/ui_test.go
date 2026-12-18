@@ -155,7 +155,9 @@ func TestSunshineStates(t *testing.T) {
 		t.Fatalf("second setup: %v", err)
 	}
 
-	srv.Close() // Sunshine down; stub reports service not installed
+	srv.Close()
+	// Sunshine down (port 1: nothing ever listens there); stub reports service not installed
+	app.update(func(c *Config) { c.SunshineURL = "https://localhost:1" })
 	if st, _ := app.SunshineState(); st != "missing" {
 		t.Fatalf("down: got %q", st)
 	}

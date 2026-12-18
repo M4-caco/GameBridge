@@ -82,3 +82,43 @@ func pickFile(filterSpec, titleText string) (string, bool) {
 	}
 	return windows.UTF16ToString(buf), true
 }
+
+type browseInfo struct {
+	owner       uintptr
+	root        uintptr
+	displayName *uint16
+	title       *uint16
+	flags       uint32
+	callback    uintptr
+	lParam      uintptr
+	image       int32
+}
+
+var (
+	shBrowse     = windows.NewLazySystemDLL("shell32.dll").NewProc("SHBrowseForFolderW")
+	shPathFromID = windows.NewLazySystemDLL("shell32.dll").NewProc("SHGetPathFromIDListW")
+	coTaskFree   = windows.NewLazySystemDLL("ole32.dll").NewProc("CoTaskMemFree")
+)
+
+// pickFolder shows the Windows "choose a folder" dialog.
+func pickFolder(title string) (string, bool) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED) == nil {
+		defer windows.CoUninitialize()
+	}
+	name := make([]uint16, windows.MAX_PATH)
+	t, _ := windows.UTF16PtrFromString(title)
+	owner, _, _ := getFgWindow.Call()
+	bi := browseInfo{owner: owner, displayName: &name[0], title: t, flags: 0x0001 | 0x0040} // RETURNONLYFSDIRS | NEWDIALOGSTYLE
+	pidl, _, _ := shBrowse.Call(uintptr(unsafe.Pointer(&bi)))
+	if pidl == 0 {
+		return "", false
+	}
+	defer coTaskFree.Call(pidl)
+	buf := make([]uint16, 32768)
+	if r, _, _ := shPathFromID.Call(pidl, uintptr(unsafe.Pointer(&buf[0]))); r == 0 {
+		return "", false
+	}
+	return windows.UTF16ToString(buf), true
+}

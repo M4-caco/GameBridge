@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"errors"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -242,6 +243,67 @@ func (a *App) SetTitle(key, title string) error {
 	})
 }
 
+// knownEmulators are Switch emulator executables found when the user picks a whole folder.
+var knownEmulators = []string{"fritchii.exe", "lichii.exe", "ryujinx.exe", "yuzu.exe", "eden.exe", "citron.exe", "sudachi.exe", "suyu.exe"}
+
+// FindEmulatorSetup looks inside a folder (up to 4 levels) for a known emulator and the folder holding the most games.
+func FindEmulatorSetup(root string) (exe, games string, err error) {
+	count := map[string]int{}
+	rank := len(knownEmulators)
+	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		depth := strings.Count(strings.TrimPrefix(p, root), string(filepath.Separator))
+		if d.IsDir() {
+			if depth > 4 || strings.EqualFold(d.Name(), "update-old") {
+				return filepath.SkipDir
+			}
+			if isGameTree(p) {
+				count[filepath.Dir(p)]++
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		name := strings.ToLower(d.Name())
+		for i, k := range knownEmulators {
+			if name == k && i < rank {
+				exe, rank = p, i
+			}
+		}
+		if romExts[strings.ToLower(filepath.Ext(name))] {
+			count[filepath.Dir(p)]++
+		}
+		return nil
+	})
+	best := 0
+	for dir, n := range count {
+		if n > best || (n == best && dir < games) {
+			games, best = dir, n
+		}
+	}
+	switch {
+	case exe == "":
+		return "", "", errors.New("não achei um emulador de Switch nessa pasta (procurei fritchii.exe, ryujinx.exe, yuzu.exe e outros)")
+	case games == "":
+		return "", "", errors.New("achei o emulador, mas nenhum jogo (.nup, .nsp, .xci) nessa pasta")
+	}
+	return exe, games, nil
+}
+
+// AddEmulatorFolder sets up an emulator from one folder that holds both the emulator and the games.
+func (a *App) AddEmulatorFolder(root string) (Emulator, error) {
+	exe, games, err := FindEmulatorSetup(root)
+	if err != nil {
+		return Emulator{}, err
+	}
+	if err := a.addEmulator(exe, games); err != nil {
+		return Emulator{}, err
+	}
+	c := a.Cfg()
+	return c.Emulators[len(c.Emulators)-1], nil
+}
+
 // AddEmulator registers an emulator; rom is any game file inside its games folder.
 func (a *App) AddEmulator(exe, rom string) error {
 	if !strings.EqualFold(filepath.Ext(exe), ".exe") || !fileExists(exe) {
@@ -250,7 +312,11 @@ func (a *App) AddEmulator(exe, rom string) error {
 	if !romExts[strings.ToLower(filepath.Ext(rom))] {
 		return errors.New("escolha um jogo .nup, .nsp, .xci ou .nro da pasta de jogos")
 	}
-	e := Emulator{Name: strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), Exe: exe, Folder: filepath.Dir(rom), Args: `-f -g "{rom}"`}
+	return a.addEmulator(exe, filepath.Dir(rom))
+}
+
+func (a *App) addEmulator(exe, folder string) error {
+	e := Emulator{Name: strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), Exe: exe, Folder: folder, Args: `-f -g "{rom}"`}
 	switch low := strings.ToLower(e.Name); {
 	case strings.Contains(low, "ryujinx"):
 		e.Args = `--fullscreen "{rom}"` // Ryujinx takes the file without -g

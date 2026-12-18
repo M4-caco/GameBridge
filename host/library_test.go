@@ -304,3 +304,34 @@ func offline(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestFindEmulatorSetupFromFolder(t *testing.T) {
+	root := t.TempDir() // mirrors D:\NITENDO SWITCH 2
+	emu := filepath.Join(root, "Banco de dados", "Fritchii-v5.5")
+	os.MkdirAll(filepath.Join(emu, "update-old"), 0o755)
+	os.WriteFile(filepath.Join(emu, "fritchii.exe"), []byte("MZ"), 0o644)
+	os.WriteFile(filepath.Join(emu, "lichii.exe"), []byte("MZ"), 0o644)
+	os.WriteFile(filepath.Join(emu, "update-old", "fritchii.exe"), []byte("MZ"), 0o644)
+	jogos := filepath.Join(root, "Jogos")
+	os.MkdirAll(filepath.Join(jogos, "Pokopia_v2.0.1a", "Pokopia_v2.0.1a", "base", "exefs"), 0o755)
+	os.WriteFile(filepath.Join(jogos, "The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup"), []byte("x"), 0o644)
+	os.MkdirAll(filepath.Join(jogos, "Traduçoes"), 0o755)
+	os.WriteFile(filepath.Join(jogos, "Traduçoes", "Pokopia_PTBR.zip"), []byte("x"), 0o644)
+
+	exe, games, err := FindEmulatorSetup(root)
+	if err != nil || exe != filepath.Join(emu, "fritchii.exe") || games != jogos {
+		t.Fatalf("exe=%q games=%q err=%v", exe, games, err)
+	}
+	_, app := newTestUI(t)
+	e, err := app.AddEmulatorFolder(root)
+	if err != nil || e.Args != `--fullscreen --game "{rom}"` {
+		t.Fatalf("%+v %v", e, err)
+	}
+	found := ScanEmulator(e) // the .nup and the extracted Pokopia folder
+	if len(found) != 2 || found[0].Name != "The Legend of Zelda Ocarina of Time" || found[1].Name != "Pokopia" {
+		t.Fatalf("games: %+v", found)
+	}
+	if _, _, err := FindEmulatorSetup(t.TempDir()); err == nil {
+		t.Fatal("empty folder accepted")
+	}
+}
