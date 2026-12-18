@@ -21,8 +21,12 @@ adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "zxing|journeyapps|ActivityTaskManager: (START|Displayed)|AndroidRuntime: (FATAL|java)" | tail -60 > shots/log.txt
 # Game screen (demo data): landscape like a phone in the GameSir, then move right twice with the D-pad
 adb shell input keyevent KEYCODE_BACK; sleep 2
-adb shell settings put system user_rotation 1; sleep 3
 adb shell am start -S -n $PKG/com.limelight.PcView --ez gb_demo true; sleep 7
+adb exec-out screencap -p > shots/jogos-retrato.png
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell wm user-rotation lock 1 || true
+sleep 4
 adb exec-out screencap -p > shots/jogos-1.png
 adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
 adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 2

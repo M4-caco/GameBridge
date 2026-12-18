@@ -74,6 +74,9 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     }
 
     private static int getLayoutIdForPreferences(PreferenceConfiguration prefs) {
+        if (true) {
+            return R.layout.gb_strip_item; // PRO2SIR vitrine: covers live in one row under the featured game
+        }
         if (prefs.smallIconMode) {
             return R.layout.app_grid_item_small;
         }

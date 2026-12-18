@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vitrine thumbnail: small cover; grows and gets an orange border when selected. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="96dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="6dp"
+    android:stateListAnimator="@animator/gb_card_zoom">
+    <FrameLayout
+        android:layout_width="84dp"
+        android:layout_height="112dp"
+        android:duplicateParentState="true"
+        android:foreground="@drawable/gb_cover_focus">
+        <ImageView
+            android:id="@+id/grid_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/gb_cover_shape"
+            android:scaleType="centerCrop" />
+        <TextView
+            android:id="@+id/grid_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:padding="6dp"
+            android:textColor="@color/gb_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+        <ImageView
+            android:id="@+id/grid_overlay"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:tint="@color/gb_orange" />
+    </FrameLayout>
+    <TextView
+        android:id="@+id/gb_name"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+</LinearLayout>

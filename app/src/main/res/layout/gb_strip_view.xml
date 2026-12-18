@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row of covers; its column count and width are set in code (AppView.gbFitStrip). -->
+<GridView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fragmentView"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:numColumns="1"
+    android:columnWidth="96dp"
+    android:stretchMode="none"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:listSelector="@android:color/transparent"
+    android:horizontalSpacing="4dp"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:clipToPadding="false"
+    android:clipChildren="false"
+    android:scrollbars="none"
+    android:choiceMode="singleChoice"/>

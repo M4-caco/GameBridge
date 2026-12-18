@@ -1,64 +1,119 @@
-<!-- PRO2SIR game library: big title of the selected game + button hints, covers below. -->
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- PRO2SIR vitrine: the selected game's cover floats in the center over a glow, the background takes its
+     color, its name is written huge behind, and a row of covers runs along the bottom. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/gb_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/gb_bg"
     android:clipChildren="false"
-    tools:context=".AppView" >
+    tools:context=".AppView">
+
+    <TextView
+        android:id="@+id/gb_watermark"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginBottom="60dp"
+        android:alpha="0.07"
+        android:fontFamily="@font/audiowide"
+        android:maxLines="1"
+        android:textAllCaps="true"
+        android:textColor="#FFFFFF"
+        android:textSize="140sp"
+        android:importantForAccessibility="no" />
+
+    <View
+        android:id="@+id/gb_glow"
+        android:layout_width="320dp"
+        android:layout_height="70dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:id="@+id/gb_hero"
+        android:layout_width="180dp"
+        android:layout_height="240dp"
+        android:layout_gravity="center"
+        android:background="@drawable/gb_cover_shape"
+        android:elevation="24dp"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no" />
 
     <LinearLayout
-        android:id="@+id/gb_header"
-        android:layout_width="match_parent"
+        android:id="@+id/gb_info"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="24dp"
-        android:paddingRight="24dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="6dp"
-        android:preferKeepClear="true">
-        <LinearLayout
-            android:layout_width="0dp"
+        android:layout_gravity="top|start"
+        android:orientation="vertical"
+        android:paddingLeft="28dp"
+        android:paddingTop="22dp"
+        android:paddingRight="28dp">
+        <TextView
+            android:id="@+id/appListText"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-                android:id="@+id/appListText"
+            android:letterSpacing="0.14"
+            android:textAllCaps="true"
+            android:textColor="@color/gb_orange"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/gb_selTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="@font/audiowide"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textColor="@color/gb_text"
+            android:textSize="30sp" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/gb_play"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.14"
-                android:textAllCaps="true"
-                android:textColor="@color/gb_orange"
-                android:textSize="12sp"
+                android:layout_height="44dp"
+                android:background="@drawable/gb_button"
+                android:focusable="false"
+                android:paddingLeft="22dp"
+                android:paddingRight="22dp"
+                android:text="Ⓐ  Jogar"
+                android:textAllCaps="false"
+                android:textColor="#111111"
+                android:textSize="15sp"
                 android:textStyle="bold" />
-            <TextView
-                android:id="@+id/gb_selTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:fontFamily="@font/audiowide"
-                android:maxLines="1"
-                android:textColor="@color/gb_text"
-                android:textSize="26sp" />
             <TextView
                 android:id="@+id/gb_hints"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Ⓐ Jogar    Ⓨ Opções    Ⓑ Voltar"
+                android:layout_marginStart="16dp"
+                android:layout_marginLeft="16dp"
+                android:text="Ⓨ Opções   Ⓑ Voltar"
                 android:textColor="@color/gb_text_dim"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/appFragmentContainer"
+    <HorizontalScrollView
+        android:id="@+id/gb_strip"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/gb_header"
-        android:clipChildren="false" />
-
-</RelativeLayout>
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="8dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:fillViewport="false"
+        android:scrollbars="none">
+        <FrameLayout
+            android:id="@+id/appFragmentContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clipChildren="false" />
+    </HorizontalScrollView>
+</FrameLayout>

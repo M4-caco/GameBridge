@@ -160,6 +160,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        gbSizeHero();
 
         // If appGridAdapter is initialized, let it know about the configuration change.
         // If not, it will pick it up when it initializes.
@@ -314,6 +315,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        gbSizeHero();
+        gbStartFloating();
+
         gbSounds = new android.media.SoundPool.Builder().setMaxStreams(2)
                 .setAudioAttributes(new android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -331,7 +335,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             demo.name = "demo";
             appGridAdapter = new AppGridAdapter(this, PreferenceConfiguration.readPreferences(this), demo, "demo", false);
             String[] names = {"The Legend of Zelda: Ocarina of Time", "Hogwarts Legacy", "NBA 2K27", "EA SPORTS FC 26", "Forza Horizon 5", "Hades II", "Cyberpunk 2077", "Elden Ring"};
+            int[] colors = {0xFF2E7D5B, 0xFF3B4A7A, 0xFF1E5AA8, 0xFF0E7C3A, 0xFFB0462A, 0xFF8A1C2B, 0xFFC9B21E, 0xFF6B5A3A};
             for (int i = 0; i < names.length; i++) {
+                gbDemoCover(i + 1, colors[i], names[i]);
                 appGridAdapter.addApp(new AppObject(new NvApp(names[i], i + 1, false)));
             }
             getFragmentManager().beginTransaction().replace(R.id.appFragmentContainer, new AdapterFragment()).commitAllowingStateLoss();
@@ -650,14 +656,23 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     @Override
     public int getAdapterFragmentLayoutId() {
-        return PreferenceConfiguration.readPreferences(AppView.this).smallIconMode ?
-                    R.layout.app_grid_view_small : R.layout.app_grid_view;
+        return R.layout.gb_strip_view;
     }
 
     @Override
     public void receiveAbsListView(final AbsListView listView) {
         gbList = listView;
         listView.setAdapter(appGridAdapter);
+        gbFitStrip();
+        findViewById(R.id.gb_play).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int pos = listView.getCheckedItemPosition();
+                if (pos != AbsListView.INVALID_POSITION && pos < appGridAdapter.getCount()) {
+                    listView.performItemClick(listView.getChildAt(pos - listView.getFirstVisiblePosition()), pos, pos);
+                }
+            }
+        });
         listView.setOnItemClickListener(new OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
@@ -697,10 +712,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             @Override
             public void onChanged() {
                 int checked = listView.getCheckedItemPosition();
+                gbFitStrip();
                 if (appGridAdapter.getCount() > 0 && (checked == AbsListView.INVALID_POSITION || checked >= appGridAdapter.getCount())) {
                     listView.setItemChecked(0, true);
                 }
-                gbUpdateTitle();
+                gbShowSelected(false);
             }
         });
         UiHelper.applyStatusBarPadding(listView);
@@ -714,18 +730,188 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private int gbMoveSound, gbLaunchSound;
     private boolean gbDemo;
 
+    private int gbBg = 0xFF1A1A1A;
+    private android.animation.ValueAnimator gbBgAnim;
+    private final android.graphics.ColorMatrixColorFilter gbGray;
+    {
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+        m.setSaturation(0);
+        gbGray = new android.graphics.ColorMatrixColorFilter(m);
+    }
+
+    private int gbDp(float dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
     private void gbSelect(int pos) {
         gbList.setItemChecked(pos, true);
         gbPlay(gbMoveSound);
-        gbUpdateTitle();
+        gbShowSelected(true);
     }
 
-    private void gbUpdateTitle() {
-        int pos = gbList == null ? AbsListView.INVALID_POSITION : gbList.getCheckedItemPosition();
-        TextView t = findViewById(R.id.gb_selTitle);
-        if (pos != AbsListView.INVALID_POSITION && pos < appGridAdapter.getCount()) {
-            t.setText(((AppObject) appGridAdapter.getItem(pos)).app.getAppName());
+    // One row of covers: as many columns as games, as wide as needed (the scroll view scrolls it).
+    private void gbFitStrip() {
+        if (!(gbList instanceof android.widget.GridView)) {
+            return;
         }
+        android.widget.GridView g = (android.widget.GridView) gbList;
+        int n = Math.max(1, appGridAdapter.getCount());
+        g.setNumColumns(n);
+        android.view.ViewGroup.LayoutParams lp = g.getLayoutParams();
+        int w = n * gbDp(96) + (n - 1) * gbDp(4) + gbDp(32);
+        if (lp != null && lp.width != w) {
+            lp.width = w;
+            g.setLayoutParams(lp);
+        }
+    }
+
+    // Size the featured cover for the current orientation and keep the title clear of it.
+    private void gbSizeHero() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean land = dm.widthPixels > dm.heightPixels;
+        int h = (int) (dm.heightPixels * (land ? 0.50f : 0.34f));
+        int w = h * 3 / 4;
+        View hero = findViewById(R.id.gb_hero);
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) hero.getLayoutParams();
+        lp.width = w;
+        lp.height = h;
+        lp.bottomMargin = land ? gbDp(40) : 0;
+        hero.setLayoutParams(lp);
+        android.widget.FrameLayout.LayoutParams glp = (android.widget.FrameLayout.LayoutParams) findViewById(R.id.gb_glow).getLayoutParams();
+        glp.topMargin = h / 2 + (land ? -gbDp(20) : gbDp(20));
+        findViewById(R.id.gb_glow).setLayoutParams(glp);
+        ((TextView) findViewById(R.id.gb_selTitle)).setMaxWidth(land ? (dm.widthPixels - w) / 2 - gbDp(36) : dm.widthPixels - gbDp(56));
+    }
+
+    private void gbShowSelected(boolean animate) {
+        gbShowSelected(animate, 0);
+    }
+
+    private void gbShowSelected(final boolean animate, final int attempt) {
+        if (gbList == null) {
+            return;
+        }
+        final int pos = gbList.getCheckedItemPosition();
+        if (pos == AbsListView.INVALID_POSITION || pos >= appGridAdapter.getCount()) {
+            return;
+        }
+        String name = ((AppObject) appGridAdapter.getItem(pos)).app.getAppName();
+        ((TextView) findViewById(R.id.gb_selTitle)).setText(name);
+        ((TextView) findViewById(R.id.gb_watermark)).setText(name);
+
+        // Others in black and white, the selected one in color
+        for (int i = 0; i < gbList.getChildCount(); i++) {
+            View c = gbList.getChildAt(i);
+            boolean sel = gbList.getFirstVisiblePosition() + i == pos;
+            ImageView iv = c.findViewById(R.id.grid_image);
+            iv.setColorFilter(sel ? null : gbGray);
+            c.setAlpha(sel ? 1f : 0.55f);
+        }
+
+        View child = gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
+        ImageView src = child == null ? null : (ImageView) child.findViewById(R.id.grid_image);
+        android.graphics.drawable.Drawable d = src == null ? null : src.getDrawable();
+        if (!(d instanceof android.graphics.drawable.BitmapDrawable) || src.getVisibility() != View.VISIBLE) {
+            // Cover still loading: try again shortly
+            if (attempt < 20) {
+                gbList.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        gbShowSelected(false, attempt + 1);
+                    }
+                }, 250);
+            }
+            return;
+        }
+        final android.graphics.Bitmap bmp = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+
+        if (child != null) {
+            final View c = child;
+            final android.widget.HorizontalScrollView strip = findViewById(R.id.gb_strip);
+            strip.post(new Runnable() {
+                @Override
+                public void run() {
+                    strip.smoothScrollTo(c.getLeft() + c.getWidth() / 2 - strip.getWidth() / 2, 0);
+                }
+            });
+        }
+
+        final ImageView hero = findViewById(R.id.gb_hero);
+        if (animate) {
+            hero.animate().alpha(0f).translationX(-gbDp(30)).setDuration(110).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    hero.setImageBitmap(bmp);
+                    hero.setTranslationX(gbDp(30));
+                    hero.animate().alpha(1f).translationX(0).setDuration(240)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                }
+            }).start();
+        } else {
+            hero.setImageBitmap(bmp);
+        }
+
+        // Background and glow take the cover's main color
+        int avg = android.graphics.Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0);
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(avg, hsv);
+        hsv[1] = Math.min(1f, hsv[1] * 1.3f);
+        float[] glowHsv = {hsv[0], hsv[1], 0.9f};
+        hsv[2] = Math.min(hsv[2], 0.30f);
+        final int target = android.graphics.Color.HSVToColor(hsv);
+        final View root = findViewById(R.id.gb_root);
+        if (gbBgAnim != null) {
+            gbBgAnim.cancel();
+        }
+        gbBgAnim = android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(), gbBg, target);
+        gbBgAnim.setDuration(animate ? 350 : 0);
+        gbBgAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                gbBg = (int) a.getAnimatedValue();
+                root.setBackgroundColor(gbBg);
+            }
+        });
+        gbBgAnim.start();
+        android.graphics.drawable.GradientDrawable glow = new android.graphics.drawable.GradientDrawable();
+        glow.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        glow.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        glow.setGradientRadius(gbDp(160));
+        glow.setColors(new int[]{(android.graphics.Color.HSVToColor(glowHsv) & 0x00FFFFFF) | 0x99000000, 0x00000000});
+        findViewById(R.id.gb_glow).setBackground(glow);
+    }
+
+    // Demo covers: plain colored cards with the name, written where the box-art cache looks for them.
+    private void gbDemoCover(int appId, int color, String name) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(300, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(color);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0x33FFFFFF);
+        cv.drawCircle(220, 120, 140, p);
+        p.setColor(0xFFFFFFFF);
+        p.setTextSize(30);
+        p.setFakeBoldText(true);
+        int y = 300;
+        for (String w : name.split(" ")) {
+            cv.drawText(w, 20, y, p);
+            y += 34;
+        }
+        java.io.File f = new java.io.File(new java.io.File(new java.io.File(getCacheDir(), "boxart"), "demo"), appId + ".png");
+        f.getParentFile().mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        } catch (java.io.IOException ignored) {
+        }
+    }
+
+    private void gbStartFloating() {
+        android.animation.ObjectAnimator f = android.animation.ObjectAnimator.ofFloat(findViewById(R.id.gb_hero), "translationY", -gbDp(6), gbDp(6));
+        f.setDuration(2600);
+        f.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        f.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        f.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        f.start();
     }
 
     private void gbPlay(int sound) {
