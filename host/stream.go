@@ -9,15 +9,17 @@ import (
 // audioMissing is true when the last check found no virtual audio device (sound still plays on the PC).
 var audioMissing atomic.Bool
 
-// streamSettings returns the Sunshine config values PRO2SIR wants:
-//   - HDR follows the phone (off while streaming to an SDR phone, back on after) so the image isn't washed out;
+// streamSettings returns the host config values PRO2SIR wants:
+//   - headless_mode: every stream gets its own virtual display at the phone's resolution and FPS
+//     (no HDR, the PC's monitor and its resolution are left alone, the game shows only on the phone);
+//   - system_tray off: PRO2SIR is the only icon in the tray;
 //   - host audio muted by routing it to a virtual device (Steam Streaming Speakers or VB-Cable).
 //
 // audioOK is false when no virtual device exists, so the sound keeps playing on the PC.
 func streamSettings(steamSpeakers, cable bool) (want map[string]string, audioOK bool) {
-	want = map[string]string{"dd_configuration_option": "verify_only", "dd_hdr_option": "auto"}
+	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled"}
 	switch {
-	case steamSpeakers: // Sunshine's default virtual sink
+	case steamSpeakers: // the host's default virtual sink
 	case cable:
 		want["virtual_sink"] = "CABLE Input"
 	default:
@@ -27,7 +29,7 @@ func streamSettings(steamSpeakers, cable bool) (want map[string]string, audioOK 
 }
 
 // mergeConfig applies want onto cur and reports whether anything changed.
-// Sunshine's POST /api/config rewrites the whole file, so cur must be the full current config.
+// The host's POST /api/config rewrites the whole file, so cur must be the full current config.
 func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bool) {
 	out := map[string]any{}
 	for k, v := range cur {
@@ -51,8 +53,8 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 	return out, changed
 }
 
-// TuneStream makes sure Sunshine uses the settings above (plus the night-mode commands);
-// restarts Sunshine only when something changed.
+// TuneStream makes sure the host uses the settings above (plus the night-mode commands);
+// restarts the host only when something changed.
 func (s *Sunshine) TuneStream(night Night) (audioOK bool, err error) {
 	steam, cable := virtualAudioDevices()
 	want, audioOK := streamSettings(steam, cable)
@@ -73,6 +75,6 @@ func (s *Sunshine) TuneStream(night Night) (audioOK bool, err error) {
 	if err := s.do("POST", "/api/config", next, nil); err != nil {
 		return audioOK, err
 	}
-	_ = s.do("POST", "/api/restart", nil, nil) // connection drops while Sunshine restarts; that's expected
+	_ = s.do("POST", "/api/restart", nil, nil) // connection drops while the host restarts; that's expected
 	return audioOK, nil
 }

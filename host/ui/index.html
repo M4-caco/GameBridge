@@ -160,28 +160,28 @@
     <div class="label" id="ovStep">Configuração inicial</div>
 
     <div data-ov="missing">
-      <h1>Instalar o Sunshine</h1>
-      <p>O PRO2SIR usa o Sunshine (gratuito) para transmitir a imagem dos jogos. Ele ainda não está neste PC.</p>
-      <button class="btn" data-act="install">Instalar o Sunshine</button>
+      <h1>Instalar o serviço de transmissão</h1>
+      <p>É a parte do PRO2SIR que envia a imagem dos jogos para o celular, numa tela virtual só dele. Ela ainda não está neste PC.</p>
+      <button class="btn" data-act="install">Instalar</button>
       <div class="help">Uma janela vai mostrar o progresso e o Windows vai pedir permissão. Esta tela avança sozinha quando terminar.<br>
         Não funcionou? <button type="button" class="link" data-open="sunshine-download">Baixar manualmente</button></div>
     </div>
 
     <div data-ov="stopped">
-      <h1>Ligar o Sunshine</h1>
-      <p>O Sunshine está instalado, mas desligado.</p>
-      <button class="btn" data-act="start">Ligar o Sunshine</button>
+      <h1>Ligar o serviço de transmissão</h1>
+      <p>Ele está instalado, mas desligado.</p>
+      <button class="btn" data-act="start">Ligar</button>
       <div class="help">O Windows vai pedir permissão de administrador.</div>
     </div>
 
     <div data-ov="starting">
-      <h1>Iniciando o Sunshine…</h1>
+      <h1>Iniciando o serviço de transmissão…</h1>
       <p>Isso leva alguns segundos.</p>
     </div>
 
     <form data-ov="setup" id="setupForm">
       <h1>Crie seu acesso</h1>
-      <p>Escolha um usuário e uma senha para o Sunshine. O PRO2SIR guarda a senha criptografada; você não vai precisar digitá-la de novo.</p>
+      <p>Escolha um usuário e uma senha para o serviço de transmissão. O PRO2SIR guarda a senha criptografada; você não vai precisar digitá-la de novo.</p>
       <label class="field"><span class="label">Usuário</span><input id="sUser" value="admin" autocomplete="username" required></label>
       <label class="field"><span class="label">Senha</span><input id="sPass" type="password" autocomplete="new-password" required minlength="6"></label>
       <label class="field"><span class="label">Confirmar senha</span><input id="sConf" type="password" autocomplete="new-password" required></label>
@@ -190,8 +190,8 @@
     </form>
 
     <form data-ov="login" id="loginForm">
-      <h1>Entrar no Sunshine</h1>
-      <p id="lMsg">Use o usuário e a senha que você criou no Sunshine.</p>
+      <h1>Entrar no serviço de transmissão</h1>
+      <p id="lMsg">Use o usuário e a senha que você criou para o serviço de transmissão.</p>
       <label class="field"><span class="label">Usuário</span><input id="lUser" autocomplete="username" required></label>
       <label class="field"><span class="label">Senha</span><input id="lPass" type="password" autocomplete="current-password" required></label>
       <div class="err" id="lErr" role="alert"></div>
@@ -217,7 +217,7 @@
       <h1>Início</h1>
       <p class="sub">Conecte o celular e jogue no PC com o seu controle.</p>
       <div class="card warn" id="fwWarn" style="display:none">
-        <div><div class="t">O Windows está bloqueando o vídeo</div><div class="d">O celular conectou, mas a imagem e o som não chegaram ao PC. O Firewall do Windows está barrando o Sunshine.</div></div>
+        <div><div class="t">O Windows está bloqueando o vídeo</div><div class="d">O celular conectou, mas a imagem e o som não chegaram ao PC. O Firewall do Windows está barrando a transmissão.</div></div>
         <button class="btn" id="fwFix">Corrigir agora</button>
       </div>
       <div class="card warn" id="audioWarn" style="display:none">
@@ -272,11 +272,11 @@
 
     <section class="page" id="settings">
       <h1>Configurações</h1>
-      <p class="sub">Conta do Sunshine e opções avançadas.</p>
+      <p class="sub">Conta do serviço de transmissão e opções avançadas.</p>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
-        <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
-        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel do Sunshine abre no navegador e pede o mesmo usuário e senha do Sunshine (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel do Sunshine</button></div>
+        <div class="row"><div><div class="t">Conta do serviço de transmissão</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
+        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel avançado abre no navegador e pede o mesmo usuário e senha (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
         <div class="row"><div><div class="t">Modo noite ao jogar pelo celular</div><div class="d">Quando o jogo começa no celular, o PRO2SIR apaga as luzes do PC (perfil do OpenRGB) e desliga o monitor. Quando você sai do jogo, tudo volta. <span id="rgbState"></span></div></div><label class="switch"><input type="checkbox" id="nightToggle" aria-label="Modo noite ao jogar pelo celular"><span></span></label></div>
         <div class="row"><div style="flex:1"><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap">
           <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Perfil do OpenRGB para apagar</span><input id="nightProfile" placeholder="Black"></label>
@@ -325,19 +325,19 @@ function showOverlay(state, msg) {
   if (ovShown === state) return;
   ovShown = state;
   document.querySelectorAll("[data-ov]").forEach(x => x.style.display = x.dataset.ov === state ? "" : "none");
-  $("#ovStep").textContent = { missing: "Passo 1 de 2", stopped: "Passo 1 de 2", starting: "Passo 1 de 2", setup: "Passo 2 de 2", login: "Conta do Sunshine" }[state];
+  $("#ovStep").textContent = { missing: "Passo 1 de 2", stopped: "Passo 1 de 2", starting: "Passo 1 de 2", setup: "Passo 2 de 2", login: "Conta do serviço de transmissão" }[state];
   if (state === "login") { $("#lMsg").textContent = msg ? msg.charAt(0).toUpperCase() + msg.slice(1) + "." : ""; $("#lPass").focus(); }
   if (state === "setup") $("#sPass").focus();
 }
 document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
   b.disabled = true;
-  try { await api("/api/sunshine/" + b.dataset.act, {}); toast(b.dataset.act === "install" ? "Instalação iniciada" : "Ligando o Sunshine"); }
+  try { await api("/api/sunshine/" + b.dataset.act, {}); toast(b.dataset.act === "install" ? "Instalação iniciada" : "Ligando o serviço de transmissão"); }
   catch (e) { toast(e.message); }
   setTimeout(() => b.disabled = false, 8000);
 });
 const formSubmit = (form, btn, errEl, path, body, done) => form.onsubmit = async e => {
   e.preventDefault(); btn.disabled = true; errEl.textContent = "";
-  try { await api(path, body()); done(); forceLogin = false; showOverlay(""); toast("Pronto! Sunshine conectado"); refresh(); loadGames(); }
+  try { await api(path, body()); done(); forceLogin = false; showOverlay(""); toast("Pronto! Serviço de transmissão conectado"); refresh(); loadGames(); }
   catch (err) { errEl.textContent = err.message; }
   finally { btn.disabled = false; }
 };

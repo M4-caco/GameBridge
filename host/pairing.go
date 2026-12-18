@@ -57,56 +57,36 @@ func writePairingPage(link, pin, ip string) (string, error) {
 main{background:#1e293b;padding:32px 40px;border-radius:16px;text-align:center;max-width:440px}
 img{background:#fff;padding:12px;border-radius:12px}h1{margin:0 0 8px;font-size:22px}p{color:#94a3b8;line-height:1.5}
 b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
-<main><h1>Conectar celular ao GameBridge</h1>
+<main><h1>Conectar celular ao PRO2SIR</h1>
 <img src="data:image/png;base64,%s" width="360" height="360" alt="QR code de pareamento">
-<p>No app <b style="font-size:inherit;letter-spacing:0">GameBridge</b>, toque no botão de QR code (laranja) e aponte para este código.<br>A câmera do celular também funciona: toque no link que aparecer.</p>
+<p>No app <b style="font-size:inherit;letter-spacing:0">PRO2SIR</b>, toque no botão de QR code (laranja) e aponte para este código.<br>A câmera do celular também funciona: toque no link que aparecer.</p>
 <p>PC: %s · PIN <b>%s</b><br>Este código vale por 2 minutos.</p></main>`,
 		base64.StdEncoding.EncodeToString(png), html.EscapeString(ip), pin)
 	p := filepath.Join(os.TempDir(), "gamebridge-pareamento.html")
 	return p, os.WriteFile(p, []byte(page), 0o600)
 }
 
-type pendingPairing struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Address string `json:"address"`
-}
-
-func (s *Sunshine) PendingPairings() ([]pendingPairing, error) {
-	var r struct {
-		Pairings []pendingPairing `json:"pairings"`
-	}
-	return r.Pairings, s.do("GET", "/api/pin", nil, &r)
-}
-
-// ApprovePairings feeds our PIN to every pairing request that shows up until the deadline.
-// Safe against other devices on the LAN: Sunshine's pairing verifies the PIN cryptographically,
-// so a client that does not know this PIN still fails.
+// ApprovePairings offers our PIN to the host until a phone that started pairing with it is accepted.
+// The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
+// Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
+// does not know this PIN still fails.
 func (s *Sunshine) ApprovePairings(pin string, until time.Time, every time.Duration) (approved []string, err error) {
-	tried := map[string]bool{}
 	for time.Now().Before(until) {
-		list, err := s.PendingPairings()
-		if err != nil {
+		var r struct {
+			Status bool `json:"status"`
+		}
+		if err := s.do("POST", "/api/pin", map[string]any{"pin": pin, "name": "PRO2SIR"}, &r); err != nil {
 			return approved, err
 		}
-		for _, p := range list {
-			if tried[p.ID] {
-				continue
-			}
-			tried[p.ID] = true
-			body := map[string]any{"pairing_id": p.ID, "pin": pin, "name": "PRO2SIR " + p.Name}
-			if err := s.do("POST", "/api/pin", body, nil); err == nil {
-				approved = append(approved, p.Name)
-				// shortcut: stops at the first accepted request; if another device raced in first, just generate a new QR.
-				return approved, nil // one phone per QR code
-			}
+		if r.Status {
+			return []string{"celular"}, nil // one phone per QR code
 		}
 		time.Sleep(every)
 	}
 	return approved, nil
 }
 
-// startPairing shows the QR page and approves the phone in Sunshine; status receives progress text.
+// startPairing shows the QR page and approves the phone in the host; status receives progress text.
 func startPairing(c Config, status func(string)) error {
 	pass, err := unprotect(c.SunshinePassword)
 	if err != nil {

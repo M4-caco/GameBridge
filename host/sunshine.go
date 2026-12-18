@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"time"
 )
 
-// Sunshine talks to the local Sunshine web API (Basic auth; no Origin header, so no CSRF token needed).
+// Sunshine talks to the local streaming host's web API. The host is Apollo (a Sunshine fork that creates a
+// virtual display per stream); it logs in with POST /api/login and a session cookie. The type keeps its old
+// name to avoid churn. Never named in the UI: users see "serviço de transmissão".
 type Sunshine struct {
 	base       string
 	user, pass string
@@ -26,15 +30,33 @@ func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
 	}
 	h := u.Hostname()
 	if h != "localhost" && h != "127.0.0.1" && h != "::1" {
-		return nil, fmt.Errorf("por segurança, só é permitido Sunshine local (localhost), recebido %q", h)
+		return nil, fmt.Errorf("por segurança, só é permitido o serviço de transmissão local (localhost), recebido %q", h)
 	}
 	// shortcut: Sunshine uses a self-signed cert, so verification is skipped; safe only because the host is pinned to loopback above.
 	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: nil}
-	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // Sunshine redirects to /welcome when no account exists
-	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect}}, nil
+	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // the host redirects to /welcome when no account exists
+	jar, _ := cookiejar.New(nil)
+	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect, Jar: jar}}, nil
 }
 
+// do calls the API; on 401 it logs in (the host keeps one session at a time, so the web panel
+// or another PRO2SIR window can invalidate ours) and retries once.
 func (s *Sunshine) do(method, path string, body any, out any) error {
+	err := s.once(method, path, body, out)
+	if err == errUnauthorized && path != "/api/login" {
+		if err = s.once("POST", "/api/login", map[string]string{"username": s.user, "password": s.pass}, nil); err == nil {
+			err = s.once(method, path, body, out)
+		}
+	}
+	if err == errUnauthorized {
+		return fmt.Errorf("o serviço de transmissão recusou usuário/senha (401)")
+	}
+	return err
+}
+
+var errUnauthorized = errors.New("401")
+
+func (s *Sunshine) once(method, path string, body any, out any) error {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -47,7 +69,6 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 	if err != nil {
 		return err
 	}
-	req.SetBasicAuth(s.user, s.pass)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -61,10 +82,10 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 		return errNoAccount
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
-		return fmt.Errorf("Sunshine recusou usuário/senha (401)")
+		return errUnauthorized
 	}
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("Sunshine %s %s: HTTP %d: %s", method, path, resp.StatusCode, bytes.TrimSpace(b))
+		return fmt.Errorf("serviço de transmissão %s %s: HTTP %d: %s", method, path, resp.StatusCode, bytes.TrimSpace(b))
 	}
 	if out != nil {
 		return json.Unmarshal(b, out)
@@ -72,18 +93,18 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 	return nil
 }
 
-var errNoAccount = fmt.Errorf("o Sunshine ainda não tem usuário criado")
+var errNoAccount = fmt.Errorf("o serviço de transmissão ainda não tem usuário criado")
 
-// CreateAccount sets the first Sunshine login. Sunshine only allows this while no account exists.
+// CreateAccount sets the first host login. The host only allows this while no account exists.
 func (s *Sunshine) CreateAccount(user, pass string) error {
 	err := s.do("POST", "/api/password", map[string]string{"newUsername": user, "newPassword": pass, "confirmNewPassword": pass}, nil)
 	if err != nil && strings.Contains(err.Error(), "Invalid Current Credentials") {
-		return fmt.Errorf("o Sunshine já tem um usuário; entre com ele")
+		return fmt.Errorf("o serviço de transmissão já tem um usuário; entre com ele")
 	}
 	return err
 }
 
-// Ping reports whether the Sunshine API answers and accepts our credentials.
+// Ping reports whether the host API answers and accepts our credentials.
 func (s *Sunshine) Ping() error {
 	var r struct {
 		Apps []struct{ Name string } `json:"apps"`
@@ -91,7 +112,7 @@ func (s *Sunshine) Ping() error {
 	return s.do("GET", "/api/apps", nil, &r)
 }
 
-// SyncResult says what Sync changed in Sunshine (and so on the phone).
+// SyncResult says what Sync changed in the host (and so on the phone).
 type SyncResult struct{ Added, Updated, Removed []string }
 
 func (s *Sunshine) apps() ([]map[string]any, error) {
@@ -101,9 +122,9 @@ func (s *Sunshine) apps() ([]map[string]any, error) {
 	return r.Apps, s.do("GET", "/api/apps", nil, &r)
 }
 
-// Sync makes Sunshine match the library: adds missing games, sets their cover image, and removes
+// Sync makes the host match the library: adds missing games, sets their cover image, and removes
 // games the user hid. It only touches apps whose names belong to scanned games (never "Desktop" etc.).
-// Sunshine re-sorts apps on every save, so the list is re-read after each change.
+// Apps are addressed by uuid; the list is re-read after each change.
 func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error) {
 	find := func(apps []map[string]any, name string) int {
 		for i, a := range apps {
@@ -119,7 +140,7 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 	}
 	for _, name := range hide {
 		if i := find(apps, name); i >= 0 {
-			if err := s.do("DELETE", fmt.Sprintf("/api/apps/%d", i), nil, nil); err != nil {
+			if err := s.do("POST", "/api/apps/delete", map[string]any{"uuid": apps[i]["uuid"]}, nil); err != nil {
 				return res, fmt.Errorf("%s: %w", name, err)
 			}
 			res.Removed = append(res.Removed, name)
@@ -133,7 +154,7 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 		var body map[string]any
 		switch {
 		case i < 0:
-			body = map[string]any{"name": g.Name, "index": -1, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true}
+			body = map[string]any{"name": g.Name, "cmd": g.Cmd, "working-dir": g.WorkDir, "detached": g.Detached, "auto-detach": true, "wait-all": true}
 			if g.Detached == nil {
 				body["detached"] = []string{}
 			}
@@ -141,9 +162,8 @@ func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error)
 				body["image-path"] = g.Image
 			}
 		case g.Image != "" && apps[i]["image-path"] != g.Image:
-			body = apps[i] // keep everything the user may have set in Sunshine, only change the cover
+			body = apps[i] // keep everything else (uuid included, so the host replaces it), only change the cover
 			body["image-path"] = g.Image
-			body["index"] = i
 		default:
 			continue
 		}

@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-// sunshineDir is where the Sunshine installer puts the program and its log.
+// sunshineDir is where the host (Apollo) installer puts the program and its log (config\sunshine.log).
 func sunshineDir() string {
 	pf := os.Getenv("ProgramFiles")
 	if pf == "" {
 		pf = `C:\Program Files`
 	}
-	return filepath.Join(pf, "Sunshine")
+	return filepath.Join(pf, "Apollo")
 }
 
 // streamBlocked reads the end of Sunshine's log: "Initial Ping Timeout" right after a client connected

@@ -151,9 +151,7 @@ func TestBuildInputs(t *testing.T) {
 func TestSunshineSyncAgainstFakeServer(t *testing.T) {
 	var posted []map[string]any
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u, p, ok := r.BasicAuth()
-		if !ok || u != "admin" || p != "pw" {
-			w.WriteHeader(401)
+		if !fakeHostAuth(w, r, "admin", "pw") {
 			return
 		}
 		switch r.Method {
@@ -180,7 +178,7 @@ func TestSunshineSyncAgainstFakeServer(t *testing.T) {
 	if err != nil || len(r.Added) != 1 || r.Added[0] != "Vodka" {
 		t.Fatalf("res=%+v err=%v", r, err)
 	}
-	if posted[0]["index"].(float64) != -1 || posted[0]["cmd"] != `"C:\v.exe"` {
+	if posted[0]["uuid"] != nil || posted[0]["cmd"] != `"C:\v.exe"` {
 		t.Fatalf("bad body %+v", posted[0])
 	}
 	bad, _ := NewSunshine(url, "admin", "wrong")
@@ -229,35 +227,34 @@ func TestPairLinkAndApproval(t *testing.T) {
 		t.Fatal("pairing page missing QR or PIN")
 	}
 
-	var gotPin, gotID string
+	var gotPin string
 	polls := 0
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/pin" {
-			w.WriteHeader(404)
+		if !fakeHostAuth(w, r, "a", "b") {
 			return
 		}
-		if r.Method == "GET" {
-			polls++
-			if polls < 3 { // phone has not scanned yet
-				w.Write([]byte(`{"pairings":[]}`))
-			} else {
-				w.Write([]byte(`{"pairings":[{"id":"0123456789abcdef0123456789abcdef","name":"Redmi","address":"192.168.0.20"}]}`))
-			}
+		if r.URL.Path != "/api/pin" || r.Method != "POST" {
+			w.WriteHeader(404)
 			return
 		}
 		var body map[string]string
 		json.NewDecoder(r.Body).Decode(&body)
-		gotPin, gotID = body["pin"], body["pairing_id"]
+		polls++
+		if polls < 3 { // phone has not scanned yet: nobody waiting for a PIN
+			w.Write([]byte(`{"status":false}`))
+			return
+		}
+		gotPin = body["pin"]
 		w.Write([]byte(`{"status":true}`))
 	}))
 	defer srv.Close()
 	s, _ := NewSunshine(strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), "a", "b")
 	got, err := s.ApprovePairings("0427", time.Now().Add(2*time.Second), 10*time.Millisecond)
-	if err != nil || len(got) != 1 || got[0] != "Redmi" || gotPin != "0427" || gotID != "0123456789abcdef0123456789abcdef" {
-		t.Fatalf("got=%v err=%v pin=%q id=%q", got, err, gotPin, gotID)
+	if err != nil || len(got) != 1 || gotPin != "0427" || polls != 3 {
+		t.Fatalf("got=%v err=%v pin=%q polls=%d", got, err, gotPin, polls)
 	}
 	// nobody scans -> returns empty at deadline
-	polls = -1000
+	polls = -1000 // stays "nobody waiting"
 	if got, _ := s.ApprovePairings("1111", time.Now().Add(50*time.Millisecond), 10*time.Millisecond); len(got) != 0 {
 		t.Fatalf("expected no approvals, got %v", got)
 	}
@@ -272,4 +269,24 @@ func TestWin32Filter(t *testing.T) {
 	if string(utf16.Decode(f[:13])) != "Jogos (*.exe)" || f[13] != 0 {
 		t.Fatal("label not encoded")
 	}
+}
+
+// fakeHostAuth mimics the host's session login (POST /api/login sets the "auth" cookie, everything
+// else needs it); it reports whether the request may go on.
+func fakeHostAuth(w http.ResponseWriter, r *http.Request, user, pass string) bool {
+	if r.URL.Path == "/api/login" {
+		var b map[string]string
+		json.NewDecoder(r.Body).Decode(&b)
+		if b["username"] != user || b["password"] != pass {
+			w.WriteHeader(401)
+			return false
+		}
+		http.SetCookie(w, &http.Cookie{Name: "auth", Value: "ok", Path: "/", Secure: true})
+		return false
+	}
+	if c, err := r.Cookie("auth"); err != nil || c.Value != "ok" {
+		w.WriteHeader(401)
+		return false
+	}
+	return true
 }

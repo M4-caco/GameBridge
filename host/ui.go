@@ -323,7 +323,7 @@ func (u *UI) Handler() http.Handler {
 		case "sunshine":
 			openURL(u.app.Cfg().SunshineURL)
 		case "sunshine-download":
-			openURL("https://github.com/LizardByte/Sunshine/releases/latest")
+			openURL("https://github.com/ClassicOldSong/Apollo/releases/latest")
 		case "vbcable":
 			openURL("https://vb-audio.com/Cable/")
 		case "config":

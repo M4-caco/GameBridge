@@ -4,7 +4,7 @@ import "testing"
 
 func TestStreamSettingsAndMerge(t *testing.T) {
 	want, ok := streamSettings(false, true)
-	if !ok || want["virtual_sink"] != "CABLE Input" || want["dd_configuration_option"] != "verify_only" {
+	if !ok || want["virtual_sink"] != "CABLE Input" || want["headless_mode"] != "enabled" || want["system_tray"] != "disabled" {
 		t.Fatalf("cable: %v %v", want, ok)
 	}
 	if w, ok := streamSettings(true, true); !ok || w["virtual_sink"] != "" {

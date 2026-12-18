@@ -61,7 +61,7 @@ func (a *App) client() (*Sunshine, error) {
 	return NewSunshine(c.SunshineURL, c.SunshineUser, pass)
 }
 
-var errNeedLogin = errors.New("entre com o usuário e a senha do Sunshine")
+var errNeedLogin = errors.New("entre com o usuário e a senha do serviço de transmissão")
 
 // Login checks the credentials against Sunshine before storing them (DPAPI-encrypted).
 func (a *App) Login(user, pass string) error {
@@ -77,7 +77,7 @@ func (a *App) Login(user, pass string) error {
 		if strings.Contains(err.Error(), "401") {
 			return errors.New("usuário ou senha incorretos")
 		}
-		return errors.New("não consegui falar com o Sunshine; ele está instalado e aberto?")
+		return errors.New("não consegui falar com o serviço de transmissão; ele está instalado e ligado?")
 	}
 	enc, err := protect(pass)
 	if err != nil {
@@ -99,23 +99,23 @@ func (a *App) SunshineState() (state, msg string) {
 	var netErr net.Error
 	switch {
 	case err == nil:
-		return "ok", "Sunshine conectado"
+		return "ok", "serviço de transmissão conectado"
 	case errors.Is(err, errNoAccount):
-		return "setup", "crie o usuário do Sunshine"
+		return "setup", "crie o usuário do serviço de transmissão"
 	case strings.Contains(err.Error(), "401"):
 		if pass == "" {
-			return "login", "entre com o usuário e a senha do Sunshine"
+			return "login", "entre com o usuário e a senha do serviço de transmissão"
 		}
-		return "login", "a senha do Sunshine mudou; entre de novo"
+		return "login", "a senha do serviço de transmissão mudou; entre de novo"
 	case errors.As(err, &netErr) || strings.Contains(err.Error(), "refused"):
 		switch installed, running := sunshineService(); {
 		case !installed:
-			return "missing", "o Sunshine não está instalado"
+			return "missing", "o serviço de transmissão não está instalado"
 		case !running:
-			return "stopped", "o Sunshine está desligado"
+			return "stopped", "o serviço de transmissão está desligado"
 		}
 	}
-	return "starting", "o Sunshine está iniciando"
+	return "starting", "o serviço de transmissão está iniciando"
 }
 
 // CreateAccount creates the first Sunshine login, then stores it like a normal login.

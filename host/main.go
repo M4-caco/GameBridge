@@ -85,7 +85,7 @@ func syncNow(cfgPath string, c Config) (string, error) {
 	if ok, terr := s.TuneStream(c.Night); terr == nil {
 		audioMissing.Store(!ok)
 	} else {
-		errs = append(errs, fmt.Errorf("ajuste de HDR/áudio do Sunshine: %w", terr))
+		errs = append(errs, fmt.Errorf("ajuste da tela virtual/áudio: %w", terr))
 	}
 	msg := fmt.Sprintf("%d jogos visíveis · %d adicionados · %d capas atualizadas · %d ocultos removidos do celular",
 		len(show), len(r.Added), len(r.Updated), len(r.Removed))
@@ -128,7 +128,7 @@ func main() {
 			fail(err)
 		}
 	case "set-password":
-		fmt.Print("Senha da interface web do Sunshine: ")
+		fmt.Print("Senha do serviço de transmissão: ")
 		// shortcut: input is echoed; switch to golang.org/x/term if that matters on your machine.
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		enc, err := protect(strings.TrimRight(line, "\r\n"))

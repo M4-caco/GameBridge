@@ -82,15 +82,14 @@ func TestUIStatusAndGames(t *testing.T) {
 			t.Fatal("remove did not remove")
 		}
 	}
-	if w := call(u, "POST", "/api/pair", u.token, u.addr, `{}`); w.Code != 400 || !strings.Contains(w.Body.String(), "Sunshine") {
+	if w := call(u, "POST", "/api/pair", u.token, u.addr, `{}`); w.Code != 400 || !strings.Contains(w.Body.String(), "serviço de transmissão") {
 		t.Fatalf("pair without login should ask for login: %d %s", w.Code, w.Body)
 	}
 }
 
 func TestLoginRejectsWrongPassword(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, _ := r.BasicAuth(); u != "admin" || p != "certa" {
-			w.WriteHeader(401)
+		if !fakeHostAuth(w, r, "admin", "certa") {
 			return
 		}
 		w.Write([]byte(`{"apps":[]}`))

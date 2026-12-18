@@ -1,14 +1,17 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/windows"
 )
 
-const sunshineServiceName = "SunshineService" // name used by Sunshine's Windows installer
+// The streaming host is Apollo (a Sunshine fork with a per-stream virtual display); its installer
+// creates this service. Never named in the UI.
+const sunshineServiceName = "ApolloService"
 
-// sunshineService reports whether the Sunshine Windows service exists and is running.
+// sunshineService reports whether the host's Windows service exists and is running.
 func sunshineService() (installed, running bool) {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
@@ -40,17 +43,47 @@ func startSunshine() error {
 	return shellExec("runas", "sc.exe", "start "+sunshineServiceName, windows.SW_HIDE)
 }
 
-// installSunshine installs the official Sunshine package with winget in a visible window so progress is shown.
+// installSunshine installs the streaming host: switches off the old Sunshine service if present
+// (it uses the same ports; it stays installed, just disabled), downloads the latest Apollo
+// release from its official GitHub page and runs its installer silently (it also installs the
+// virtual display driver, firewall rules and the service). One UAC prompt, progress in a window.
 func installSunshine() error {
-	return shellExec("open", "cmd.exe",
-		`/c title Instalando o Sunshine & winget install --id LizardByte.Sunshine -e --accept-source-agreements --accept-package-agreements & echo. & echo Pronto. Pode fechar esta janela e voltar ao GameBridge. & pause`,
-		windows.SW_SHOWNORMAL)
+	script := `$ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = 'PRO2SIR - instalando o serviço de transmissão'
+try {
+  Write-Host 'PRO2SIR: instalando o serviço de transmissão...' -ForegroundColor DarkYellow
+  if (Get-Service SunshineService -ErrorAction SilentlyContinue) {
+    Stop-Service SunshineService -Force -ErrorAction SilentlyContinue
+    Set-Service SunshineService -StartupType Disabled
+  }
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $rel = Invoke-RestMethod 'https://api.github.com/repos/ClassicOldSong/Apollo/releases/latest' -Headers @{ 'User-Agent' = 'PRO2SIR' }
+  $asset = $rel.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*debug*' } | Select-Object -First 1
+  if (-not $asset) { throw 'instalador não encontrado na página oficial' }
+  $file = Join-Path $env:TEMP $asset.name
+  Write-Host 'Baixando...'
+  Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
+  Write-Host 'Instalando (inclui a tela virtual)...'
+  Start-Process $file -ArgumentList '/S' -Wait
+  Remove-Item $file -ErrorAction SilentlyContinue
+  Write-Host ''
+  Write-Host 'Pronto! Pode fechar esta janela e voltar ao PRO2SIR.' -ForegroundColor Green
+} catch {
+  Write-Host ('Não deu certo: ' + $_.Exception.Message) -ForegroundColor Red
+}
+Read-Host 'Aperte Enter para fechar'
+`
+	p := filepath.Join(os.TempDir(), "pro2sir-instalar-servico.ps1")
+	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, script...), 0o600); err != nil { // BOM: PowerShell 5 reads UTF-8 accents
+		return err
+	}
+	return shellExec("runas", "powershell.exe", `-NoProfile -ExecutionPolicy Bypass -File "`+p+`"`, windows.SW_SHOWNORMAL)
 }
 
-// allowSunshineInFirewall adds an inbound allow rule for sunshine.exe (all its ports), with the UAC prompt.
+// allowSunshineInFirewall adds an inbound allow rule for the host's sunshine.exe (all its ports), with the UAC prompt.
 func allowSunshineInFirewall() error {
 	exe := filepath.Join(sunshineDir(), "sunshine.exe")
-	ps := `Remove-NetFirewallRule -DisplayName 'Sunshine (PRO2SIR)' -ErrorAction SilentlyContinue; ` +
-		`New-NetFirewallRule -DisplayName 'Sunshine (PRO2SIR)' -Direction Inbound -Action Allow -Profile Any -Program '` + exe + `' | Out-Null`
+	ps := `Remove-NetFirewallRule -DisplayName 'PRO2SIR transmissão' -ErrorAction SilentlyContinue; ` +
+		`New-NetFirewallRule -DisplayName 'PRO2SIR transmissão' -Direction Inbound -Action Allow -Profile Any -Program '` + exe + `' | Out-Null`
 	return shellExec("runas", "powershell.exe", `-NoProfile -WindowStyle Hidden -Command "`+ps+`"`, windows.SW_HIDE)
 }

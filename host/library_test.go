@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +22,9 @@ import (
 func fakeSunshine(t *testing.T, initial ...map[string]any) (*Sunshine, func() []map[string]any) {
 	var mu sync.Mutex
 	apps := initial
+	for i, a := range apps { // the real host gives every app a uuid
+		a["uuid"] = fmt.Sprintf("u%d", i)
+	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -32,18 +34,27 @@ func fakeSunshine(t *testing.T, initial ...map[string]any) (*Sunshine, func() []
 		case r.Method == "POST" && r.URL.Path == "/api/apps":
 			var in map[string]any
 			json.NewDecoder(r.Body).Decode(&in)
-			i := int(in["index"].(float64))
-			delete(in, "index")
-			if i == -1 {
+			found := false
+			for i, a := range apps {
+				if in["uuid"] != nil && a["uuid"] == in["uuid"] {
+					apps[i], found = in, true
+				}
+			}
+			if !found {
+				in["uuid"] = fmt.Sprintf("u%d", len(apps)+100)
 				apps = append(apps, in)
-			} else {
-				apps[i] = in
 			}
 			sort.Slice(apps, func(a, b int) bool { return apps[a]["name"].(string) < apps[b]["name"].(string) })
 			w.Write([]byte(`{"status":true}`))
-		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/api/apps/"):
-			i, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/apps/"))
-			apps = append(apps[:i], apps[i+1:]...)
+		case r.Method == "POST" && r.URL.Path == "/api/apps/delete":
+			var in map[string]any
+			json.NewDecoder(r.Body).Decode(&in)
+			for i, a := range apps {
+				if a["uuid"] == in["uuid"] {
+					apps = append(apps[:i], apps[i+1:]...)
+					break
+				}
+			}
 			w.Write([]byte(`{"status":true}`))
 		default:
 			w.WriteHeader(404)
