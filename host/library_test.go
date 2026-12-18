@@ -313,7 +313,12 @@ func TestFindEmulatorSetupFromFolder(t *testing.T) {
 	os.WriteFile(filepath.Join(emu, "lichii.exe"), []byte("MZ"), 0o644)
 	os.WriteFile(filepath.Join(emu, "update-old", "fritchii.exe"), []byte("MZ"), 0o644)
 	jogos := filepath.Join(root, "Jogos")
-	os.MkdirAll(filepath.Join(jogos, "Pokopia_v2.0.1a", "Pokopia_v2.0.1a", "base", "exefs"), 0o755)
+	tree := filepath.Join(jogos, "Pokopia_v2.0.1a", "Pokopia_v2.0.1a")
+	os.MkdirAll(filepath.Join(tree, "base", "exefs"), 0o755) // empty base, like the real dump
+	for _, v := range []string{"65536", "655360"} {
+		os.MkdirAll(filepath.Join(tree, "updates", v, "exefs"), 0o755)
+		os.WriteFile(filepath.Join(tree, "updates", v, "exefs", "main"), []byte("x"), 0o644)
+	}
 	os.WriteFile(filepath.Join(jogos, "The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup"), []byte("x"), 0o644)
 	os.MkdirAll(filepath.Join(jogos, "Traduçoes"), 0o755)
 	os.WriteFile(filepath.Join(jogos, "Traduçoes", "Pokopia_PTBR.zip"), []byte("x"), 0o644)
@@ -330,6 +335,9 @@ func TestFindEmulatorSetupFromFolder(t *testing.T) {
 	found := ScanEmulator(e) // the .nup and the extracted Pokopia folder
 	if len(found) != 2 || found[0].Name != "The Legend of Zelda Ocarina of Time" || found[1].Name != "Pokopia" {
 		t.Fatalf("games: %+v", found)
+	}
+	if want := filepath.Join(tree, "updates", "655360", "exefs", "main"); !strings.Contains(found[1].Cmd, `"`+want+`"`) || found[1].ID != tree {
+		t.Fatalf("extracted game must open the newest update's main: %s", found[1].Cmd)
 	}
 	if _, _, err := FindEmulatorSetup(t.TempDir()); err == nil {
 		t.Fatal("empty folder accepted")

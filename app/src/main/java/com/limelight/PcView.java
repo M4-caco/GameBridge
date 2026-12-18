@@ -149,6 +149,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         setContentView(R.layout.activity_pc_view);
 
         UiHelper.notifyNewRootView(this);
+        UiHelper.gbImmersive(this);
 
         // Allow floating expanded PiP overlays while browsing PCs
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -353,6 +354,12 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         if (managerBinder != null) {
             unbindService(serviceConnection);
         }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) UiHelper.gbImmersive(this); // bars come back after dialogs and menus
     }
 
     @Override

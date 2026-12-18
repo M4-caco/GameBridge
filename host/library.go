@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -257,7 +258,11 @@ func ScanEmulator(e Emulator) []Game {
 			if !romExts[strings.ToLower(filepath.Ext(f))] && !isGameTree(f) {
 				continue
 			}
-			args := strings.ReplaceAll(e.Args, "{rom}", f)
+			rom := f
+			if isGameTree(f) {
+				rom = treeMain(f)
+			}
+			args := strings.ReplaceAll(e.Args, "{rom}", rom)
 			games = append(games, Game{Name: cleanROMName(f), Source: "Emu", ID: f,
 				Cmd: `"` + e.Exe + `" ` + args, WorkDir: filepath.Dir(e.Exe)})
 		}
@@ -268,6 +273,26 @@ func ScanEmulator(e Emulator) []Game {
 func isGameTree(dir string) bool {
 	st, err := os.Stat(filepath.Join(dir, "base", "exefs"))
 	return err == nil && st.IsDir()
+}
+
+// treeMain picks the file the emulator must open for an extracted game: exefs/main of the newest
+// update that has one (updates/<version>/exefs/main), else base/exefs/main. Emulators reject the
+// top folder ("ROM format is not supported"). Falls back to the folder when no main exists.
+func treeMain(dir string) string {
+	best, bestVer := "", -1
+	ups, _ := filepath.Glob(filepath.Join(dir, "updates", "*", "exefs", "main"))
+	for _, m := range ups {
+		if v, err := strconv.Atoi(filepath.Base(filepath.Dir(filepath.Dir(m)))); err == nil && v > bestVer {
+			best, bestVer = m, v
+		}
+	}
+	if best != "" {
+		return best
+	}
+	if m := filepath.Join(dir, "base", "exefs", "main"); fileExists(m) {
+		return m
+	}
+	return dir
 }
 
 var (

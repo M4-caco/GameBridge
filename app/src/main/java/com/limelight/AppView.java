@@ -307,6 +307,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
 
         UiHelper.notifyNewRootView(this);
+        UiHelper.gbImmersive(this);
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false) ||
                 android.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(GbSettingsActivity.SHOW_HIDDEN, false);
@@ -435,6 +436,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (managerBinder != null) {
             unbindService(serviceConnection);
         }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) UiHelper.gbImmersive(this); // bars come back after dialogs and menus
     }
 
     @Override
