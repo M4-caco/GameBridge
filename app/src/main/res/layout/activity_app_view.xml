@@ -7,6 +7,7 @@
     android:layout_height="match_parent"
     android:background="#0B0B0D"
     android:clipChildren="false"
+    android:fitsSystemWindows="true"
     tools:context=".AppView">
 
     <!-- Navigation backbone (controller focus, long-press menu, launching); never drawn. -->
