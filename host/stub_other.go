@@ -25,3 +25,5 @@ func startSunshine() error                                               { retur
 func installSunshine() error                                             { return errWinOnly }
 func pickImage() (string, bool)                                          { return "", false }
 func installedApps() []InstalledApp                                      { return nil }
+func pickEmulator() (string, bool)                                       { return "", false }
+func pickROM() (string, bool)                                            { return "", false }

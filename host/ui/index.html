@@ -96,6 +96,12 @@
   .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 4px; cursor: pointer; }
   .menu button:hover { background: #3D3D3D; }
   .menu button.danger { color: var(--bad); }
+  .emu { padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+  .emu .t { font-weight: 700; } .emu .d { color: var(--dim); font-size: 12.5px; margin: 2px 0 10px; word-break: break-all; }
+  .emu .cmd { display: flex; gap: 8px; align-items: center; }
+  .emu input { flex: 1; background: var(--bg); border: 2px solid transparent; border-radius: 6px; padding: 8px 10px; outline: none; font-family: Consolas, monospace; font-size: 13px; user-select: text; }
+  .emu input:focus { border-color: var(--orange); }
+  .tag.emu-t { color: #C9A2FF; }
   .chk { display: flex; align-items: center; gap: 8px; color: var(--dim); white-space: nowrap; cursor: pointer; }
   .chk input { accent-color: var(--orange); width: 16px; height: 16px; }
   .empty { color: var(--dim); padding: 40px; text-align: center; background: var(--card); border-radius: 8px; }
@@ -201,7 +207,7 @@
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
-    <div class="side-foot">v0.8 · só na sua rede local</div>
+    <div class="side-foot">v0.9 · só na sua rede local</div>
   </aside>
 
   <main>
@@ -260,6 +266,8 @@
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
         <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
+        <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
+        <div id="emus"></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
       </div>
     </section>
@@ -337,6 +345,7 @@ async function refresh() {
   $("#fgExe").textContent = s.foreground || "—";
   renderProfiles(s.profiles || [], s.foreground);
   renderPair(s.pair);
+  renderEmus(s.emulators);
 }
 function renderPair(p) {
   const box = $("#qrBox");
@@ -380,7 +389,7 @@ function renderGames() {
     if (g.Cover) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = "/cover?t=" + TOKEN + "&k=" + encodeURIComponent(g.Key) + "&v=" + g.Cover; cov.append(img); }
     else { const ph = el("div", "ph"); ph.append(el("div", "ini", g.Name.trim().charAt(0).toUpperCase()), el("div", "pn", g.Name)); cov.append(ph); }
     const meta = el("div", "meta");
-    meta.append(el("span", "tag " + ({ Steam: "steam", Epic: "epic", EA: "ea", Custom: "custom" }[g.Source] || ""), g.Source === "Custom" ? "EXE" : g.Source.toUpperCase()));
+    meta.append(el("span", "tag " + ({ Steam: "steam", Epic: "epic", EA: "ea", Custom: "custom", Emu: "emu-t" }[g.Source] || ""), { Custom: "EXE", Emu: "SWITCH" }[g.Source] || g.Source.toUpperCase()));
     if (g.Hidden) meta.append(el("span", "tag off", "OCULTO"));
     else { const on = el("span", "onphone"); on.append(el("span", "dot " + (g.OnPhone ? "ok" : "")), g.OnPhone ? "No celular" : "Pendente"); meta.append(on); }
     const more = el("button", "more", "⋯"); more.setAttribute("aria-label", "Opções de " + g.Name);
@@ -389,6 +398,11 @@ function renderGames() {
     item(g.Hidden ? "Mostrar na biblioteca" : "Ocultar (não é jogo)", async () => {
       await api("/api/games/hide", { Key: g.Key, Hidden: !g.Hidden });
       toast(g.Hidden ? g.Name + " voltou para a biblioteca" : g.Name + " ocultado (some do celular também)"); loadGames();
+    });
+    item("Renomear…", async () => {
+      const t = prompt("Nome do jogo (deixe vazio para voltar ao original):", g.Name);
+      if (t === null) return;
+      await api("/api/games/rename", { Key: g.Key, Title: t }); toast("Nome atualizado"); loadGames();
     });
     item("Trocar capa…", async () => { const r = await api("/api/games/cover", { Key: g.Key }); if (r.picked) { toast("Capa atualizada"); loadGames(); } });
     if (g.Source === "Custom" && g.Exe) item("Remover da biblioteca", async () => { await api("/api/games/remove", { Exe: g.Exe }); toast("Removido"); loadGames(); }, "danger");
@@ -428,6 +442,30 @@ function renderProfiles(list, fg) {
     box.append(r);
   }
 }
+
+// emulators (Settings)
+let emuSig = "";
+function renderEmus(list) {
+  const sig = JSON.stringify(list || []);
+  if (sig === emuSig) return; // don't wipe a command the user is typing
+  emuSig = sig;
+  const box = $("#emus"); box.textContent = "";
+  (list || []).forEach((e, i) => {
+    const r = el("div", "emu");
+    r.append(el("div", "t", e.name), el("div", "d", e.exe + "  ·  jogos em " + e.folder));
+    const cmd = el("div", "cmd"); const inp = el("input"); inp.value = e.args; inp.setAttribute("aria-label", "Comando de abertura do " + e.name);
+    const save = el("button", "btn ghost small", "Salvar"); save.onclick = () => api("/api/emulators/update", { I: i, Args: inp.value }).then(() => { toast("Comando salvo"); emuSig = ""; }).catch(err => toast(err.message));
+    const del = el("button", "btn ghost small", "Remover"); del.onclick = () => api("/api/emulators/remove", { I: i }).then(() => { toast("Emulador removido"); emuSig = ""; refresh(); }).catch(err => toast(err.message));
+    cmd.append(inp, save, del); r.append(cmd); box.append(r);
+  });
+}
+$("#addEmu").onclick = async () => {
+  try {
+    toast("Escolha o .exe do emulador e depois um jogo da pasta de jogos");
+    const r = await api("/api/emulators/add", {});
+    if (r.picked) { toast("Emulador adicionado. Os jogos aparecem na Biblioteca."); emuSig = ""; refresh(); loadGames(); }
+  } catch (e) { toast(e.message); }
+};
 
 refresh(); loadGames(); setInterval(refresh, 2000);
 </script>

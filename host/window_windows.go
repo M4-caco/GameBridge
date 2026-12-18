@@ -50,6 +50,14 @@ func pickExe() (string, bool) {
 	return pickFile("Jogos e launchers (*.exe)\x00*.exe\x00", "Escolha o executável do jogo ou launcher")
 }
 
+func pickEmulator() (string, bool) {
+	return pickFile("Emulador (*.exe)\x00*.exe\x00", "1/2 · Escolha o executável do emulador de Switch")
+}
+
+func pickROM() (string, bool) {
+	return pickFile("Jogos de Switch (*.nsp;*.xci;*.nro)\x00*.nsp;*.xci;*.nro\x00", "2/2 · Escolha qualquer jogo da pasta de jogos do emulador")
+}
+
 func pickImage() (string, bool) {
 	return pickFile("Imagens (*.png;*.jpg;*.jpeg)\x00*.png;*.jpg;*.jpeg\x00", "Escolha a capa do jogo (de preferência em pé, 600x900)")
 }

@@ -181,3 +181,56 @@ func TestScanEA(t *testing.T) {
 		t.Fatalf("got %+v", g)
 	}
 }
+
+func TestEmulatorAndRename(t *testing.T) {
+	for in, want := range map[string]string{
+		`D:\x\Pokopia_v2.0.1.nsp`:                      "Pokopia",
+		"The Legend of Zelda [0100ABCD][v0] (USA).xci": "The Legend of Zelda",
+		"Super_Mario_Odyssey.nsp":                      "Super Mario Odyssey",
+		"[only tags].nsp":                              "[only tags].nsp",
+	} {
+		if got := cleanROMName(filepath.FromSlash(strings.ReplaceAll(in, `\`, "/"))); got != want {
+			t.Errorf("cleanROMName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "Jogos", "sub"), 0o755)
+	os.WriteFile(filepath.Join(dir, "Jogos", "Zelda_v1.nsp"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "Jogos", "sub", "Mario.xci"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dir, "Jogos", "readme.txt"), []byte("x"), 0o644)
+	emu := filepath.Join(dir, "Fritchii.exe")
+	os.WriteFile(emu, []byte("MZ"), 0o644)
+
+	_, app := newTestUI(t)
+	if err := app.AddEmulator(emu, filepath.Join(dir, "Jogos", "readme.txt")); err == nil {
+		t.Fatal("non-ROM accepted")
+	}
+	if err := app.AddEmulator(emu, filepath.Join(dir, "Jogos", "Zelda_v1.nsp")); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.UpdateEmulator(0, "-g sem placeholder"); err == nil {
+		t.Fatal("command without {rom} accepted")
+	}
+	games := ScanEmulator(app.Cfg().Emulators[0])
+	if len(games) != 2 {
+		t.Fatalf("got %+v", games)
+	}
+	z := games[1]
+	if games[0].Name == "Zelda" {
+		z = games[0]
+	}
+	if z.Name != "Zelda" || z.Cmd != `"`+emu+`" -f -g "`+filepath.Join(dir, "Jogos", "Zelda_v1.nsp")+`"` {
+		t.Fatalf("zelda: %+v", z)
+	}
+	app.SetTitle(z.Key(), "The Legend of Zelda: Ocarina of Time")
+	all, _ := scanAll(app.Cfg())
+	found := false
+	for _, g := range all {
+		if g.Key() == z.Key() {
+			found = g.Name == "The Legend of Zelda: Ocarina of Time" && g.orig == "Zelda"
+		}
+	}
+	if !found {
+		t.Fatal("rename not applied by scan")
+	}
+}

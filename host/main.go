@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.8.0"
+const version = "0.9.0"
 
 // scanAll merges every enabled source; a failing source is reported, not fatal.
 func scanAll(c Config) ([]Game, []error) {
@@ -34,6 +34,15 @@ func scanAll(c Config) ([]Game, []error) {
 		}
 	}
 	games = append(games, ScanEA(installedApps())...)
+	for _, e := range c.Emulators {
+		games = append(games, ScanEmulator(e)...)
+	}
+	for i, g := range games { // user-chosen names
+		games[i].orig = g.Name
+		if t := c.Games[g.Key()].Title; t != "" {
+			games[i].Name = t
+		}
+	}
 	for _, cg := range c.CustomGames {
 		if _, err := os.Stat(cg.Exe); err != nil {
 			errs = append(errs, fmt.Errorf("%s: executável não encontrado (%s)", cg.Name, cg.Exe))
@@ -60,6 +69,9 @@ func syncNow(cfgPath string, c Config) (string, error) {
 	var show []Game
 	var hide []string
 	for _, g := range games {
+		if m := c.Games[g.Key()]; m.Title != "" && m.Title != g.orig {
+			hide = append(hide, g.orig) // renamed: remove the entry under the old name from the phone
+		}
 		if c.Games[g.Key()].Hidden {
 			hide = append(hide, g.Name)
 			continue

@@ -113,7 +113,7 @@ func (u *UI) Handler() http.Handler {
 			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
-			"profiles": c.Profiles,
+			"profiles": c.Profiles, "emulators": c.Emulators,
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -230,6 +230,49 @@ func (u *UI) Handler() http.Handler {
 		}
 		go u.app.Sync()
 		return map[string]bool{"picked": true}, nil
+	})
+	api("POST /api/games/rename", func(r *http.Request) (any, error) {
+		var in struct{ Key, Title string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		if err := u.app.SetTitle(in.Key, in.Title); err != nil {
+			return nil, err
+		}
+		go u.app.Sync()
+		return map[string]bool{"ok": true}, nil
+	})
+	api("POST /api/emulators/add", func(r *http.Request) (any, error) {
+		exe, ok := pickEmulator()
+		if !ok {
+			return map[string]bool{"picked": false}, nil
+		}
+		rom, ok := pickROM()
+		if !ok {
+			return map[string]bool{"picked": false}, nil
+		}
+		if err := u.app.AddEmulator(exe, rom); err != nil {
+			return nil, err
+		}
+		go u.app.Sync()
+		return map[string]bool{"picked": true}, nil
+	})
+	api("POST /api/emulators/update", func(r *http.Request) (any, error) {
+		var in struct {
+			I    int
+			Args string
+		}
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.UpdateEmulator(in.I, in.Args)
+	})
+	api("POST /api/emulators/remove", func(r *http.Request) (any, error) {
+		var in struct{ I int }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.RemoveEmulator(in.I)
 	})
 	api("POST /api/games/remove", func(r *http.Request) (any, error) {
 		var in struct{ Exe string }

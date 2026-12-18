@@ -222,6 +222,60 @@ func (a *App) SetHidden(key string, hidden bool) error {
 	})
 }
 
+// SetTitle renames a game (empty title restores the detected name).
+func (a *App) SetTitle(key, title string) error {
+	title = strings.TrimSpace(title)
+	if len(title) > 100 {
+		return errors.New("nome longo demais")
+	}
+	return a.update(func(c *Config) {
+		if c.Games == nil {
+			c.Games = map[string]GameMeta{}
+		}
+		m := c.Games[key]
+		m.Title = title
+		if m == (GameMeta{}) {
+			delete(c.Games, key)
+		} else {
+			c.Games[key] = m
+		}
+	})
+}
+
+// AddEmulator registers an emulator; rom is any game file inside its games folder.
+func (a *App) AddEmulator(exe, rom string) error {
+	if !strings.EqualFold(filepath.Ext(exe), ".exe") || !fileExists(exe) {
+		return errors.New("escolha o .exe do emulador")
+	}
+	if !romExts[strings.ToLower(filepath.Ext(rom))] {
+		return errors.New("escolha um jogo .nsp, .xci ou .nro da pasta de jogos")
+	}
+	e := Emulator{Name: strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), Exe: exe, Folder: filepath.Dir(rom), Args: `-f -g "{rom}"`}
+	if strings.Contains(strings.ToLower(e.Name), "ryujinx") {
+		e.Args = `--fullscreen "{rom}"` // Ryujinx takes the file without -g
+	}
+	return a.update(func(c *Config) { c.Emulators = append(c.Emulators, e) })
+}
+
+func (a *App) UpdateEmulator(i int, args string) error {
+	if !strings.Contains(args, "{rom}") {
+		return errors.New("o comando precisa ter {rom}, que vira o caminho do jogo")
+	}
+	return a.update(func(c *Config) {
+		if i >= 0 && i < len(c.Emulators) {
+			c.Emulators[i].Args = args
+		}
+	})
+}
+
+func (a *App) RemoveEmulator(i int) error {
+	return a.update(func(c *Config) {
+		if i >= 0 && i < len(c.Emulators) {
+			c.Emulators = append(c.Emulators[:i], c.Emulators[i+1:]...)
+		}
+	})
+}
+
 // SetCover replaces a game's cover with an image file chosen by the user.
 func (a *App) SetCover(key, imagePath string) error {
 	f, err := os.Open(imagePath)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -17,6 +18,7 @@ type Game struct {
 	ID       string   `json:"-"` // Steam appid, Epic AppName or exe path
 	Image    string   `json:"image-path,omitempty"`
 	Art      string   `json:"-"` // remote cover URL known from the launcher (Epic), if any
+	orig     string   // name as found by the scan, before a user rename
 	Cmd      string   `json:"cmd,omitempty"`
 	Detached []string `json:"detached,omitempty"`
 	WorkDir  string   `json:"working-dir,omitempty"`
@@ -240,6 +242,44 @@ func biggestExe(dir string) string {
 		}
 	}
 	return best
+}
+
+// romExts are Switch game files; emulators accept these directly.
+var romExts = map[string]bool{".nsp": true, ".xci": true, ".nro": true, ".nca": true}
+
+// ScanEmulator lists ROMs in the emulator's folder and one level of subfolders.
+func ScanEmulator(e Emulator) []Game {
+	var games []Game
+	for _, pat := range []string{"*", filepath.Join("*", "*")} {
+		files, _ := filepath.Glob(filepath.Join(e.Folder, pat))
+		for _, f := range files {
+			if !romExts[strings.ToLower(filepath.Ext(f))] {
+				continue
+			}
+			args := strings.ReplaceAll(e.Args, "{rom}", f)
+			games = append(games, Game{Name: cleanROMName(f), Source: "Emu", ID: f,
+				Cmd: `"` + e.Exe + `" ` + args, WorkDir: filepath.Dir(e.Exe)})
+		}
+	}
+	return games
+}
+
+var (
+	romTags    = regexp.MustCompile(`[\[(][^\])]*[\])]`)        // [0100...][v0] (USA)
+	romVersion = regexp.MustCompile(`(?i)[ _.-]v\d[\d.]*\b.*$`) // _v2.0.1 and anything after
+	romSpaces  = regexp.MustCompile(`[ _]+`)
+)
+
+// cleanROMName turns "Zelda_Game [0100ABCD][v0] (USA).nsp" into "Zelda Game".
+func cleanROMName(path string) string {
+	n := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	n = romTags.ReplaceAllString(n, " ")
+	n = romVersion.ReplaceAllString(n, "")
+	n = strings.TrimSpace(romSpaces.ReplaceAllString(n, " "))
+	if n == "" {
+		return filepath.Base(path)
+	}
+	return n
 }
 
 // CustomToGame turns a user entry into a direct launch command.

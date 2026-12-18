@@ -20,11 +20,21 @@ type Config struct {
 	MappingEnabled   bool                `json:"mapping_enabled"`
 	Profiles         []Profile           `json:"profiles"`
 	Games            map[string]GameMeta `json:"games,omitempty"` // by Game.Key()
+	Emulators        []Emulator          `json:"emulators,omitempty"`
+}
+
+// Emulator turns every ROM in Folder into a library entry launched as: "Exe" Args (with {rom} = the file).
+type Emulator struct {
+	Name   string `json:"name"`
+	Exe    string `json:"exe"`
+	Folder string `json:"folder"`
+	Args   string `json:"args"`
 }
 
 // GameMeta holds per-game choices made in the library.
 type GameMeta struct {
-	Hidden bool `json:"hidden,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"`
+	Title  string `json:"title,omitempty"` // name chosen by the user
 }
 
 func defaultConfig() Config {

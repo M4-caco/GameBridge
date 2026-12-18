@@ -489,7 +489,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                     // Transitioning shown to hidden
                     hiddenAppIds.add(app.app.getAppId());
                 }
-                updateHiddenApps(false);
+                updateHiddenApps(true); // PRO2SIR: hidden games disappear right away
                 return true;
 
             case CREATE_SHORTCUT_ID:
