@@ -266,7 +266,7 @@
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
         <div class="row"><div><div class="t">Conta do Sunshine</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
-        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel do Sunshine.</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
+        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel do Sunshine abre no navegador e pede o mesmo usuário e senha do Sunshine (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel do Sunshine</button></div>
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
         <div id="emus"></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
@@ -340,6 +340,7 @@ async function refresh() {
   $("#sunHint").textContent = s.sunshine === "ok" ? "Streaming disponível" : s.sunshineMsg;
   setDot("#padDot", s.pad ? "ok" : ""); $("#padVal").textContent = s.pad ? "Controle Xbox ativo" : "Aguardando";
   $("#padHint").textContent = s.pad ? "Slot " + s.padSlot + " · o GameSir está chegando ao PC" : "Aparece quando você joga pelo celular";
+  $("#acctUser").textContent = s.user || "—";
   $("#acct").textContent = s.sunshine === "login" ? "Não conectado" : "Conectado como " + s.user;
   $("#mapToggle").checked = s.mapping;
   if (document.activeElement !== $("#autoToggle")) $("#autoToggle").checked = s.autostart;
