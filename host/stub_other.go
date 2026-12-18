@@ -30,3 +30,4 @@ func pickROM() (string, bool)                                            { retur
 func setAutostart(bool) error                                            { return errWinOnly }
 func isAutostart() bool                                                  { return false }
 func pickFolder(string) (string, bool)                                   { return "", false }
+func allowSunshineInFirewall() error                                     { return errWinOnly }

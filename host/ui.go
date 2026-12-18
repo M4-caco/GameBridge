@@ -114,6 +114,7 @@ func (u *UI) Handler() http.Handler {
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
+			"streamBlocked": sunshineStreamBlocked(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -136,6 +137,9 @@ func (u *UI) Handler() http.Handler {
 			return nil, err
 		}
 		return map[string]bool{"ok": true}, u.app.CreateAccount(in.User, in.Pass, in.Confirm)
+	})
+	api("POST /api/firewall", func(r *http.Request) (any, error) {
+		return map[string]bool{"ok": true}, allowSunshineInFirewall()
 	})
 	api("POST /api/autostart", func(r *http.Request) (any, error) {
 		var in struct{ On bool }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"path/filepath"
+
 	"golang.org/x/sys/windows"
 )
 
@@ -43,4 +45,12 @@ func installSunshine() error {
 	return shellExec("open", "cmd.exe",
 		`/c title Instalando o Sunshine & winget install --id LizardByte.Sunshine -e --accept-source-agreements --accept-package-agreements & echo. & echo Pronto. Pode fechar esta janela e voltar ao GameBridge. & pause`,
 		windows.SW_SHOWNORMAL)
+}
+
+// allowSunshineInFirewall adds an inbound allow rule for sunshine.exe (all its ports), with the UAC prompt.
+func allowSunshineInFirewall() error {
+	exe := filepath.Join(sunshineDir(), "sunshine.exe")
+	ps := `Remove-NetFirewallRule -DisplayName 'Sunshine (PRO2SIR)' -ErrorAction SilentlyContinue; ` +
+		`New-NetFirewallRule -DisplayName 'Sunshine (PRO2SIR)' -Direction Inbound -Action Allow -Profile Any -Program '` + exe + `' | Out-Null`
+	return shellExec("runas", "powershell.exe", `-NoProfile -WindowStyle Hidden -Command "`+ps+`"`, windows.SW_HIDE)
 }
