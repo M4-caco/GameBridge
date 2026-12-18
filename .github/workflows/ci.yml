@@ -154,6 +154,7 @@ jobs:
   screenshots:
     name: Prints do app (emulador)
     needs: [build]
+    timeout-minutes: 25
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -193,7 +194,7 @@ jobs:
             sleep 4
             adb exec-out screencap -p > shots/inicio-paisagem.png
             adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml shots/inicio-paisagem.xml
-            bash .github/scripts/tap-qr.sh
+            timeout 480 bash .github/scripts/tap-qr.sh || echo "teste do emulador passou do tempo" >> shots/app-vivo.txt
 
       - name: Publicar prints na branch "screens"
         run: |

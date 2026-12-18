@@ -3,7 +3,7 @@
 set -u
 PKG=app.gamebridge.debug
 tap_id() { # tap the center of the view with the given resource id
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb pull -q /sdcard/ui.xml "shots/ui-$1.xml" >/dev/null
+  timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb pull -q /sdcard/ui.xml "shots/ui-$1.xml" >/dev/null
   read -r x1 y1 x2 y2 < <(grep -o "resource-id=\"$PKG:id/$1\"[^>]*bounds=\"[^\"]*\"" "shots/ui-$1.xml" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   echo "$1 em $x1,$y1 $x2,$y2" >> shots/app-vivo.txt
   adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
