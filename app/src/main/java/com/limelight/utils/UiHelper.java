@@ -187,7 +187,18 @@ public class UiHelper {
     public static void gbImmersive(Activity activity) {
         android.view.Window w = activity.getWindow();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
+        // notifyNewRootView pads the content by the bars' insets; full bleed here (screens pad their own text)
+        View content = activity.findViewById(android.R.id.content);
+        if (content != null) {
+            content.setOnApplyWindowInsetsListener((v, insets) -> {
+                v.setPadding(0, 0, 0, 0);
+                return insets;
+            });
+            content.requestApplyInsets();
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             w.setDecorFitsSystemWindows(false);
