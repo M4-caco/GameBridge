@@ -290,3 +290,10 @@ func fakeHostAuth(w http.ResponseWriter, r *http.Request, user, pass string) boo
 	}
 	return true
 }
+
+func TestRandomSecret(t *testing.T) {
+	a, b := randomSecret(), randomSecret()
+	if len(a) != 24 || a == b {
+		t.Fatalf("weak secrets %q %q", a, b)
+	}
+}

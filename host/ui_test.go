@@ -134,9 +134,13 @@ func TestSunshineStates(t *testing.T) {
 	_, app := newTestUI(t)
 	app.update(func(c *Config) { c.SunshineURL = strings.Replace(srv.URL, "127.0.0.1", "localhost", 1) })
 
-	if st, _ := app.SunshineState(); st != "setup" {
-		t.Fatalf("no account: got %q", st)
+	// no account: PRO2SIR creates one itself with a random password (saving it needs DPAPI, Windows only,
+	// so here it falls back to the manual form)
+	app.SunshineState()
+	if created["newUsername"] != "pro2sir" || len(created["newPassword"]) != 24 || created["confirmNewPassword"] != created["newPassword"] {
+		t.Fatalf("automatic account wrong: %v", created)
 	}
+	hasAccount, created = false, nil // back to a fresh host for the manual path
 	if err := app.CreateAccount("admin", "123", "123"); err == nil {
 		t.Fatal("short password accepted")
 	}

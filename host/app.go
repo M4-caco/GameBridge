@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"io/fs"
@@ -101,6 +102,13 @@ func (a *App) SunshineState() (state, msg string) {
 	case err == nil:
 		return "ok", "serviço de transmissão conectado"
 	case errors.Is(err, errNoAccount):
+		// Fresh install: PRO2SIR creates the login itself (random password, kept encrypted), so the user
+		// never sees it. The phone pairs by QR; this login only protects the PC's local admin panel.
+		autoAccount.Lock()
+		defer autoAccount.Unlock()
+		if a.CreateAccount("pro2sir", randomSecret(), "") == nil {
+			return "ok", "serviço de transmissão conectado"
+		}
 		return "setup", "crie o usuário do serviço de transmissão"
 	case strings.Contains(err.Error(), "401"):
 		if pass == "" {
@@ -123,6 +131,9 @@ func (a *App) CreateAccount(user, pass, confirm string) error {
 	user = strings.TrimSpace(user)
 	if user == "" || pass == "" {
 		return errors.New("preencha usuário e senha")
+	}
+	if confirm == "" {
+		confirm = pass // generated password: nothing typed to confirm
 	}
 	if pass != confirm {
 		return errors.New("as senhas não são iguais")
@@ -418,4 +429,13 @@ func (a *App) SetNight(auto bool, profile, restore string) error {
 	}
 	_, err = s.TuneStream(a.Cfg().Night)
 	return err
+}
+
+var autoAccount sync.Mutex // status polls arrive in parallel; create the automatic login only once
+
+// randomSecret is a 24-character password from crypto/rand.
+func randomSecret() string {
+	b := make([]byte, 18)
+	rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }
