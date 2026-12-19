@@ -49,7 +49,12 @@ public final class GbSheet {
         parent = opening;
         opening = null;
         dp = a.getResources().getDisplayMetrics().density;
-        dialog = new Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+        dialog = new Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen) {
+            @Override
+            public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+                return motion(e) || super.dispatchGenericMotionEvent(e);
+            }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         FrameLayout root = new FrameLayout(a);
@@ -127,7 +132,8 @@ public final class GbSheet {
         panel.setScaleY(0.94f);
         dialog.setOnShowListener(d -> {
             panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            if (!rows.isEmpty()) rows.get(Math.min(focusFirst, rows.size() - 1)).requestFocus();
+            // FromTouch: still lands when the phone is in touch mode, so the controller always sees where it is
+            if (!rows.isEmpty()) rows.get(Math.min(focusFirst, rows.size() - 1)).requestFocusFromTouch();
         });
     }
 
@@ -206,7 +212,7 @@ public final class GbSheet {
     // Shown again after a submenu closed: focus goes back to the row that opened it (hiding cleared it).
     private void back() {
         dialog.show();
-        if (lastSub != null) lastSub.post(lastSub::requestFocus);
+        if (lastSub != null) lastSub.post(lastSub::requestFocusFromTouch);
     }
 
     // A choice was made: this menu and the ones it was opened from all go away.
@@ -217,6 +223,24 @@ public final class GbSheet {
 
     // Controller keys handled here, not left to Android's fallbacks, so every menu level behaves the same:
     // A picks on release, B goes back, the D-pad always lands on a row.
+    private int stickDir; // last up/down of the D-pad hat or left stick, to move once per push
+
+    // Many controllers (the X2 Pro too) send the D-pad as a hat axis, not as keys: move between rows here.
+    private boolean motion(android.view.MotionEvent e) {
+        if ((e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != android.view.InputDevice.SOURCE_JOYSTICK
+                || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return false;
+        float y = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y);
+        if (y == 0) y = e.getAxisValue(android.view.MotionEvent.AXIS_Y);
+        int dir = y > 0.6f ? 1 : y < -0.6f ? -1 : 0;
+        if (dir != 0 && dir != stickDir && !rows.isEmpty()) {
+            View f = dialog.getCurrentFocus();
+            int i = f == null ? -1 : rows.indexOf(f);
+            rows.get(i < 0 ? 0 : Math.max(0, Math.min(rows.size() - 1, i + dir))).requestFocusFromTouch();
+        }
+        stickDir = dir;
+        return true;
+    }
+
     private boolean key(int k, android.view.KeyEvent e) {
         boolean up = e.getAction() == android.view.KeyEvent.ACTION_UP;
         View f = dialog.getCurrentFocus();
@@ -227,7 +251,7 @@ public final class GbSheet {
             case android.view.KeyEvent.KEYCODE_ENTER:
                 if (up && e.getRepeatCount() == 0 && !e.isCanceled()) {
                     if (onRow) f.performClick();
-                    else if (!rows.isEmpty()) rows.get(0).requestFocus();
+                    else if (!rows.isEmpty()) rows.get(0).requestFocusFromTouch();
                 }
                 return true;
             case android.view.KeyEvent.KEYCODE_BUTTON_B:
@@ -237,7 +261,7 @@ public final class GbSheet {
             case android.view.KeyEvent.KEYCODE_DPAD_UP:
             case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
                 if (!onRow && !rows.isEmpty()) {
-                    if (!up) rows.get(0).requestFocus();
+                    if (!up) rows.get(0).requestFocusFromTouch();
                     return true;
                 }
                 return false;
