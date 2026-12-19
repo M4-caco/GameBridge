@@ -24,4 +24,14 @@ func TestBuildOfAndLatest(t *testing.T) {
 	if n, err := latestBuild(); err != nil || n != 58 {
 		t.Fatalf("latest %d %v", n, err)
 	}
+	oldV := version
+	defer func() { version = oldV }()
+	version = "1.0.0"
+	if _, _, err := updateNow(func() {}); err == nil {
+		t.Fatal("development build must not self-update")
+	}
+	version = "1.0.58"
+	if started, latest, err := updateNow(func() { t.Fatal("quit on newest build") }); started || latest != 58 || err != nil {
+		t.Fatalf("already newest: %v %d %v", started, latest, err)
+	}
 }

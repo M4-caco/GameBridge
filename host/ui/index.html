@@ -209,7 +209,7 @@
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
-    <div class="side-foot">v1.0 · só na sua rede local</div>
+    <div class="side-foot"><span id="verFoot">PRO2SIR</span> · só na sua rede local</div>
   </aside>
 
   <main>
@@ -285,6 +285,7 @@
         <div class="row"><div><div class="t">Testar agora</div><div class="d">Apaga e acende sem precisar abrir um jogo. O monitor precisa ter DDC/CI ligado no menu dele.</div></div><div style="display:flex;gap:8px"><button class="btn ghost small" id="nightOn">Apagar</button><button class="btn ghost small" id="nightOff">Acender</button><button class="btn ghost small" id="pickRGB">Escolher OpenRGB.exe</button></div></div>
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
         <div id="emus"></div>
+        <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">—</div></div><button class="btn ghost small" id="updBtn">Procurar atualização</button></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
       </div>
     </section>
@@ -372,6 +373,11 @@ async function refresh() {
   renderPair(s.pair);
   $("#fwWarn").style.display = s.streamBlocked ? "flex" : "none";
   $("#audioWarn").style.display = s.audioMissing ? "flex" : "none";
+  if (s.version) {
+    const b = s.version.split(".").pop();
+    $("#verFoot").textContent = "PRO2SIR build " + b;
+    $("#verText").textContent = "PRO2SIR " + s.version + " (build " + b + "). Ele também se atualiza sozinho a cada 30 minutos.";
+  }
   renderEmus(s.emulators);
 }
 function renderPair(p) {
@@ -461,6 +467,14 @@ const saveNight = () => api("/api/night/config", { Auto: $("#nightToggle").check
 $("#nightToggle").onchange = e => saveNight().then(() => toast(e.target.checked ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado")).catch(err => toast(err.message));
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(err => toast(err.message));
 $("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas e monitor desligado. Mexa o mouse ou use “Acender” para voltar.")).catch(err => toast(err.message));
+$("#updBtn").onclick = async () => {
+  const b = $("#updBtn"); b.disabled = true; b.textContent = "Procurando…";
+  try {
+    const r = await api("/api/update", {});
+    toast(r.started ? "Atualizando para o build " + r.latest + ". O PRO2SIR fecha e volta sozinho em alguns segundos." : "Você já está na versão mais nova (build " + r.current + ")");
+  } catch (err) { toast(err.message); }
+  b.disabled = false; b.textContent = "Procurar atualização";
+};
 $("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(err => toast(err.message));
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));

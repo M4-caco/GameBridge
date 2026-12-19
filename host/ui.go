@@ -114,7 +114,7 @@ func (u *UI) Handler() http.Handler {
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
-			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(),
+			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(),
 		}, nil
 	})
@@ -141,6 +141,14 @@ func (u *UI) Handler() http.Handler {
 	})
 	api("POST /api/firewall", func(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, allowSunshineInFirewall()
+	})
+	api("POST /api/update", func(r *http.Request) (any, error) {
+		started, latest, err := updateNow(func() {
+			if u.onQuit != nil {
+				u.onQuit()
+			}
+		})
+		return map[string]any{"started": started, "latest": latest, "current": buildOf(version)}, err
 	})
 	api("POST /api/audio/install", func(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, installVirtualSpeaker()

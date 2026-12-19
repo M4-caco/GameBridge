@@ -63,27 +63,40 @@ func downloadSetup() (string, error) {
 	return p, f.Close()
 }
 
-// autoUpdate checks 15 s after start and then every 30 minutes. When a newer build exists it runs
-// the installer silently (per-user install, no admin prompt) and exits; the installer reopens PRO2SIR.
-func autoUpdate(quit func()) {
+// updateNow installs the newest build if there is one: downloads the installer, starts it silently
+// (per-user install, no admin prompt) and calls quit; the installer reopens PRO2SIR in the tray.
+// started=false with no error means this is already the newest build.
+func updateNow(quit func()) (started bool, latest int, err error) {
 	cur := buildOf(version)
 	if cur == 0 {
+		return false, 0, fmt.Errorf("versão de desenvolvimento: atualize pelo instalador")
+	}
+	if latest, err = latestBuild(); err != nil || latest <= cur {
+		return false, latest, err
+	}
+	p, err := downloadSetup()
+	if err != nil {
+		return false, latest, err
+	}
+	if err := startDetached(p, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/AUTOUPDATE"); err != nil {
+		return false, latest, err
+	}
+	go func() { time.Sleep(time.Second); quit() }() // let the UI answer first
+	return true, latest, nil
+}
+
+// autoUpdate checks 15 s after start and then every 30 minutes.
+func autoUpdate(quit func()) {
+	if buildOf(version) == 0 {
 		return
 	}
 	time.Sleep(15 * time.Second)
 	for {
-		if n, err := latestBuild(); err != nil {
+		if started, latest, err := updateNow(quit); err != nil {
 			log.Printf("atualização: %v", err)
-		} else if n > cur {
-			log.Printf("atualização: build %d disponível (atual %d)", n, cur)
-			if p, err := downloadSetup(); err != nil {
-				log.Printf("atualização: %v", err)
-			} else if err := startDetached(p, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/AUTOUPDATE"); err != nil {
-				log.Printf("atualização: %v", err)
-			} else {
-				quit()
-				return
-			}
+		} else if started {
+			log.Printf("atualização: instalando o build %d", latest)
+			return
 		}
 		time.Sleep(30 * time.Minute)
 	}
