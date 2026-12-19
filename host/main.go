@@ -82,6 +82,9 @@ func syncNow(cfgPath string, c Config) (string, error) {
 		show = append(show, g)
 	}
 	r, err := s.Sync(show, hide)
+	if terr := s.TrustClients(); terr != nil {
+		errs = append(errs, fmt.Errorf("permissões dos celulares: %w", terr))
+	}
 	if ok, terr := s.TuneStream(c.Night); terr == nil {
 		audioMissing.Store(!ok)
 	} else {

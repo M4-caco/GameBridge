@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -410,6 +411,14 @@ func (a *App) StartPair() (PairInfo, error) {
 			a.pair.State = "expired"
 		default:
 			a.pair.State, a.pair.Message = "paired", got[0]
+			go func() { // the phone finishes pairing a moment after the PIN is accepted
+				for _, wait := range []time.Duration{3, 10, 30} {
+					time.Sleep(wait * time.Second)
+					if err := s.TrustClients(); err != nil { // otherwise launching a game answers 403
+						log.Printf("permissões do celular: %v", err)
+					}
+				}
+			}()
 		}
 		a.pair.QR = "" // single-use
 	}()
