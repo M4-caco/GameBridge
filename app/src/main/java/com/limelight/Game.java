@@ -2753,7 +2753,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
-    @Override
     // PRO2SIR: Back asks what to do instead of silently leaving the game running on the PC
     @Override
     public void onBackPressed() {
