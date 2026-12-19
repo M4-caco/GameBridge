@@ -1,0 +1,7 @@
+scanQr em 1643,125 1759,241
+--- ícone QR: pid=3168     topResumedActivity=ActivityRecord{2c0f471 u0 app.gamebridge.debug/com.journeyapps.barcodescanner.CaptureActivity t8}
+scanQrBig em 1012,654 1514,791
+--- botão grande: pid=3168     topResumedActivity=ActivityRecord{e4d9a6e u0 app.gamebridge.debug/com.journeyapps.barcodescanner.CaptureActivity t8}
+--- tela de jogos: pid=5053     topResumedActivity=ActivityRecord{4f14f80 u0 app.gamebridge.debug/com.limelight.AppView t9}
+settingsButton em 2069,125 2185,241
+--- configurações: pid=5939     topResumedActivity=ActivityRecord{972ea18 u0 app.gamebridge.debug/com.limelight.GbSettingsActivity t10}
