@@ -42,6 +42,7 @@ public final class GbSheet {
     private int focusFirst; // row focused when the panel opens
     private final GbSheet parent; // menu this one was opened from (hidden meanwhile, back on B)
     private static GbSheet opening; // set by sub() while it builds the next menu
+    private View lastSub; // row that opened the current submenu
 
     GbSheet(Activity a, String title, String subtitle) {
         act = a;
@@ -101,7 +102,7 @@ public final class GbSheet {
         root.addView(panel, plp);
         dialog.setContentView(root);
         dialog.setCancelable(true);
-        if (parent != null) dialog.setOnCancelListener(d -> parent.dialog.show());
+        if (parent != null) dialog.setOnCancelListener(d -> parent.back());
         dialog.setOnKeyListener((d, k, e) -> key(k, e));
 
         Window w = dialog.getWindow();
@@ -139,6 +140,7 @@ public final class GbSheet {
     /** A row that opens another menu or picker (shows › and stays open underneath). */
     GbSheet sub(String label, String value, Runnable open) {
         row(label, (value == null ? "" : value + "  ") + "›", TEXT, v -> {
+            lastSub = v;
             dialog.hide();
             opening = this;
             try {
@@ -146,7 +148,7 @@ public final class GbSheet {
             } finally {
                 if (opening == this) { // nothing opened: come back
                     opening = null;
-                    dialog.show();
+                    back();
                 }
             }
         });
@@ -199,6 +201,12 @@ public final class GbSheet {
 
     void dismiss() {
         dialog.dismiss();
+    }
+
+    // Shown again after a submenu closed: focus goes back to the row that opened it (hiding cleared it).
+    private void back() {
+        dialog.show();
+        if (lastSub != null) lastSub.post(lastSub::requestFocus);
     }
 
     // A choice was made: this menu and the ones it was opened from all go away.
