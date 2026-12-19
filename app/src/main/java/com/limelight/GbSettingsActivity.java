@@ -100,6 +100,20 @@ public class GbSettingsActivity extends Activity {
                 toggle("Mostrar jogos ocultos", "Mostra na lista os jogos que você escondeu (aparecem mais apagados).",
                 prefs.getBoolean(SHOW_HIDDEN, false), on -> prefs.edit().putBoolean(SHOW_HIDDEN, on).apply());
 
+        LinearLayout ver = card("Versão do app", "PRO2SIR build " + GbUpdater.currentBuild() + ". O app avisa sozinho quando sai versão nova.");
+        TextView upd = text("Procurar atualização", 14, true, 0xFF111111);
+        upd.setPadding(px(18), px(10), px(18), px(10));
+        upd.setFocusable(true);
+        GradientDrawable ubg = new GradientDrawable();
+        ubg.setCornerRadius(px(100));
+        ubg.setColor(0xFFFF6A00);
+        upd.setBackground(ubg);
+        upd.setOnFocusChangeListener((v, f) -> ubg.setStroke(f ? px(3) : 0, 0xFFFFFFFF));
+        upd.setOnClickListener(v -> GbUpdater.checkNow(this));
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ulp.topMargin = px(12);
+        ver.addView(upd, ulp);
+
         TextView adv = text("Configurações avançadas  ›", 15, true, 0xFFFF6A00);
         adv.setPadding(0, px(26), 0, px(8));
         adv.setOnClickListener(v -> startActivity(new Intent(this, StreamSettings.class)));

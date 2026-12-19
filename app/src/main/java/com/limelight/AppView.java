@@ -308,7 +308,6 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         UiHelper.notifyNewRootView(this);
         UiHelper.gbImmersive(this);
-        GbUpdater.check(this);
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false) ||
                 android.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(GbSettingsActivity.SHOW_HIDDEN, false);
@@ -448,6 +447,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     @Override
     protected void onResume() {
         super.onResume();
+        GbUpdater.check(this);
 
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);

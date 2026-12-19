@@ -25,35 +25,68 @@ import java.util.Scanner;
  */
 final class GbUpdater {
     private static final String BASE = "https://github.com/M4-caco/GameBridge/releases/download/latest/";
-    private static boolean checked; // once per app run
+    private static long lastCheck;  // checks at most every 30 minutes (on every screen resume)
+    private static int pending;     // newer build found but not offered yet
+    private static boolean offered; // the offer is shown once per app run (unless asked from Settings)
     // The PC screen often hands over to the games screen right away: the offer goes to the latest screen.
     private static java.lang.ref.WeakReference<Activity> target;
 
+    static int currentBuild() {
+        return BuildConfig.VERSION_CODE - 1000; // local builds (versionCode 315) are <= 0 and never update
+    }
+
+    /** Automatic check, called when a screen resumes. */
     static void check(Activity a) {
         target = new java.lang.ref.WeakReference<>(a);
-        int cur = BuildConfig.VERSION_CODE - 1000;
-        if (checked || cur <= 0) return; // local builds (versionCode 315) never update
-        checked = true;
+        if (currentBuild() <= 0) return;
+        if (pending > 0 && !offered) {
+            offer(a, pending);
+            return;
+        }
+        if (System.currentTimeMillis() - lastCheck < 30 * 60 * 1000) return;
+        lastCheck = System.currentTimeMillis();
+        fetch(a, false);
+    }
+
+    /** "Procurar atualização" in Settings: always asks GitHub and always answers. */
+    static void checkNow(Activity a) {
+        target = new java.lang.ref.WeakReference<>(a);
+        if (currentBuild() <= 0) {
+            Toast.makeText(a, "Versão de desenvolvimento: não se atualiza sozinha", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(a, "Procurando…", Toast.LENGTH_SHORT).show();
+        fetch(a, true);
+    }
+
+    private static void fetch(Activity a, boolean manual) {
+        int cur = currentBuild();
         new Thread(() -> {
-            try {
-                int latest;
-                try (Scanner s = new Scanner(open(BASE + "version.txt").getInputStream())) {
-                    latest = Integer.parseInt(s.next().trim());
-                }
-                if (latest > cur) {
-                    new Handler(Looper.getMainLooper()).post(() -> offer(target.get(), latest));
-                }
+            int latest = -1;
+            try (Scanner s = new Scanner(open(BASE + "version.txt").getInputStream())) {
+                latest = Integer.parseInt(s.next().trim());
             } catch (Exception e) {
                 LimeLog.warning("PRO2SIR update check: " + e);
             }
+            final int l = latest;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                Activity t = target.get();
+                if (l > cur) {
+                    pending = l;
+                    if (manual || !offered) offer(t, l);
+                } else if (manual && t != null) {
+                    Toast.makeText(t, l < 0 ? "Sem conexão com o servidor de atualização" : "Você já está na versão mais nova (build " + cur + ")", Toast.LENGTH_LONG).show();
+                }
+            });
         }).start();
     }
 
     private static void offer(Activity a, int build) {
-        if (a == null || a.isFinishing()) return;
+        if (a == null || a.isFinishing() || a.isDestroyed()) return; // stays pending for the next screen
+        offered = true;
         new AlertDialog.Builder(a)
                 .setTitle("Nova versão do PRO2SIR")
-                .setMessage("Tem uma versão nova do app (build " + build + "). Atualizar agora? Leva menos de um minuto.")
+                .setMessage("Tem uma versão nova do app (build " + build + "; você está na " + currentBuild() + "). Atualizar agora? Leva menos de um minuto.")
                 .setPositiveButton("Atualizar", (d, w) -> download(a))
                 .setNegativeButton("Depois", null)
                 .show();
