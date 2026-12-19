@@ -10,6 +10,7 @@ tap_id() { # tap the center of the view with the given resource id
 }
 state() { echo "--- $1: pid=$(adb shell pidof $PKG || echo FECHOU) $(adb shell dumpsys activity activities | grep -m1 topResumedActivity)" >> shots/app-vivo.txt; }
 : > shots/app-vivo.txt
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system user_rotation 0
 sleep 3
 adb shell pm grant $PKG android.permission.CAMERA || true
