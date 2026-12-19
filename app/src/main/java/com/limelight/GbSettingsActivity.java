@@ -129,6 +129,10 @@ public class GbSettingsActivity extends Activity {
 
     // Changing resolution or FPS also resets the bitrate to Moonlight's recommended value for the new combo.
     private void setVideo(String res, String fps) {
+        applyVideo(prefs, res, fps);
+    }
+
+    static void applyVideo(SharedPreferences prefs, String res, String fps) {
         if (res == null) res = prefs.getString(RES, "1920x1080");
         if (fps == null) fps = prefs.getString(FPS, "120");
         prefs.edit().putString(RES, res).putString(FPS, fps)

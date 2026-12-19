@@ -114,7 +114,7 @@ func (u *UI) Handler() http.Handler {
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
-			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version,
+			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(),
 		}, nil
 	})
@@ -335,6 +335,8 @@ func (u *UI) Handler() http.Handler {
 			openURL(u.app.Cfg().SunshineURL)
 		case "sunshine-download":
 			openURL("https://github.com/ClassicOldSong/Apollo/releases/latest")
+		case "lhm":
+			openURL("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest")
 		case "vbcable":
 			openURL("https://vb-audio.com/Cable/")
 		case "config":

@@ -285,6 +285,7 @@
         <div class="row"><div><div class="t">Testar agora</div><div class="d">Apaga e acende sem precisar abrir um jogo. O monitor precisa ter DDC/CI ligado no menu dele.</div></div><div style="display:flex;gap:8px"><button class="btn ghost small" id="nightOn">Apagar</button><button class="btn ghost small" id="nightOff">Acender</button><button class="btn ghost small" id="pickRGB">Escolher OpenRGB.exe</button></div></div>
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
         <div id="emus"></div>
+        <div class="row"><div><div class="t">Temperatura da CPU no celular</div><div class="d" id="cpuTempText">O Windows não informa a temperatura da CPU sozinho. Instale o LibreHardwareMonitor (gratuito), abra como administrador e ligue <b>Options → Remote Web Server → Run</b>, <b>Start Minimized</b> e <b>Run On Windows Startup</b>. O PRO2SIR lê a temperatura dele.</div></div><button class="btn ghost small" data-open="lhm">Baixar</button></div>
         <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">—</div></div><button class="btn ghost small" id="updBtn">Procurar atualização</button></div>
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
       </div>
@@ -373,6 +374,7 @@ async function refresh() {
   renderPair(s.pair);
   $("#fwWarn").style.display = s.streamBlocked ? "flex" : "none";
   $("#audioWarn").style.display = s.audioMissing ? "flex" : "none";
+  if (s.cpuTempOK) $("#cpuTempText").textContent = "Funcionando: a temperatura da CPU aparece na barra do celular.";
   if (s.version) {
     const b = s.version.split(".").pop();
     $("#verFoot").textContent = "PRO2SIR build " + b;

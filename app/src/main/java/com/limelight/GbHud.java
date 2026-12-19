@@ -30,7 +30,7 @@ import java.util.Scanner;
 final class GbHud {
     static final String ON = "gb_hud", FPS = "gb_hud_fps", LOW = "gb_hud_low", GPU = "gb_hud_gpu", CPU = "gb_hud_cpu", RAM = "gb_hud_ram";
     static final String[] KEYS = {FPS, LOW, GPU, CPU, RAM};
-    static final String[] LABELS = {"FPS", "1% low", "GPU (temperatura e uso)", "CPU (uso)", "Memória do PC"};
+    static final String[] LABELS = {"FPS", "1% low", "GPU (temperatura e uso)", "CPU (temperatura e uso)", "Memória do PC"};
 
     private final Activity act;
     private final SharedPreferences prefs;
@@ -119,7 +119,10 @@ final class GbHud {
         if (prefs.getBoolean(FPS, true)) item(sb, "FPS", fps < 0 ? "—" : String.valueOf(Math.round(fps)));
         if (prefs.getBoolean(LOW, true)) item(sb, "1%", low < 0 ? "—" : String.valueOf(Math.round(low)));
         if (prefs.getBoolean(GPU, true)) item(sb, "GPU", num(p, "gpuTemp", "°") + " " + num(p, "gpuUse", "%"));
-        if (prefs.getBoolean(CPU, true)) item(sb, "CPU", num(p, "cpuUse", "%"));
+        if (prefs.getBoolean(CPU, true)) {
+            int ct = p == null ? -1 : p.optInt("cpuTemp", -1); // only when LibreHardwareMonitor runs on the PC
+            item(sb, "CPU", (ct >= 0 ? ct + "° " : "") + num(p, "cpuUse", "%"));
+        }
         if (prefs.getBoolean(RAM, true)) {
             double used = p == null ? -1 : p.optDouble("ramUsedGB", -1);
             item(sb, "RAM", used < 0 ? "—" : String.format(java.util.Locale.ROOT, "%.1f GB", used));

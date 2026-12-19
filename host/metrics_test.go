@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -44,5 +45,21 @@ func TestParseNvidiaSmi(t *testing.T) {
 func TestIsShell(t *testing.T) {
 	if !isShell("Explorer.EXE") || !isShell("") || isShell("FC26.exe") || isShell("fritchii.exe") {
 		t.Fatal("isShell")
+	}
+}
+
+func TestCPUTempFromLHM(t *testing.T) {
+	var root lhmNode
+	json.Unmarshal([]byte(`{"Text":"Sensor","Children":[{"Text":"PC","Children":[
+	 {"Text":"AMD Ryzen 7 5700X","ImageURL":"images_icon/cpu.png","Children":[
+	  {"Text":"Clocks","Children":[{"Text":"Core #1","Value":"4600 MHz"}]},
+	  {"Text":"Temperatures","Children":[{"Text":"Core (Tctl/Tdie)","Value":"61,6 °C"},{"Text":"CCD1 (Tdie)","Value":"58,0 °C"}]}]},
+	 {"Text":"NVIDIA GeForce RTX 4060","ImageURL":"images_icon/nvidia.png","Children":[
+	  {"Text":"Temperatures","Children":[{"Text":"GPU Core","Value":"55,0 °C"}]}]}]}]}`), &root)
+	if v := cpuTempFrom(root); v != 62 {
+		t.Fatalf("got %d", v)
+	}
+	if cpuTempFrom(lhmNode{}) != -1 {
+		t.Fatal("empty tree")
 	}
 }

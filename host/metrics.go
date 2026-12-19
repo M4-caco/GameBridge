@@ -39,6 +39,12 @@ var (
 	lastMetrics = Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1}
 )
 
+func currentMetrics() Metrics {
+	metricsMu.Lock()
+	defer metricsMu.Unlock()
+	return lastMetrics
+}
+
 // metricsHandler answers GET /metrics for a phone that knows the token from the pairing QR.
 // shortcut: plain HTTP with a token (read-only, non-sensitive numbers); move to TLS if it ever carries control.
 func metricsHandler(token string) http.Handler {
@@ -85,4 +91,54 @@ func parseNvidiaSmi(out string) (temp, use int) {
 		temp, use = t, u
 	}
 	return
+}
+
+// lhmCPUTemp reads the CPU package temperature from LibreHardwareMonitor's web server
+// (http://localhost:8085/data.json, "Options > Remote Web Server" in that free app). Windows itself
+// has no API for CPU temperature; -1 when LibreHardwareMonitor isn't running.
+func lhmCPUTemp() int {
+	c := http.Client{Timeout: 400 * time.Millisecond}
+	resp, err := c.Get("http://127.0.0.1:8085/data.json")
+	if err != nil {
+		return -1
+	}
+	defer resp.Body.Close()
+	var root lhmNode
+	if json.NewDecoder(resp.Body).Decode(&root) != nil {
+		return -1
+	}
+	return cpuTempFrom(root)
+}
+
+type lhmNode struct {
+	Text     string    `json:"Text"`
+	Value    string    `json:"Value"`
+	ImageURL string    `json:"ImageURL"`
+	Children []lhmNode `json:"Children"`
+}
+
+// cpuTempFrom walks the sensor tree: the CPU node (cpu.png), its Temperatures group, and the
+// "Package"/"Tctl"/"Core (Tctl/Tdie)" sensor (falls back to the first temperature listed).
+func cpuTempFrom(n lhmNode) int {
+	var walk func(lhmNode, bool, bool) int
+	walk = func(n lhmNode, inCPU, inTemps bool) int {
+		inCPU = inCPU || strings.Contains(n.ImageURL, "cpu")
+		inTemps = inTemps || (inCPU && n.Text == "Temperatures")
+		if inTemps && len(n.Children) == 0 {
+			t := strings.ToLower(n.Text)
+			if strings.Contains(t, "package") || strings.Contains(t, "tctl") || strings.Contains(t, "tdie") {
+				var v float64
+				if _, err := fmt.Sscanf(strings.ReplaceAll(n.Value, ",", "."), "%f", &v); err == nil {
+					return int(v + 0.5)
+				}
+			}
+		}
+		for _, c := range n.Children {
+			if v := walk(c, inCPU, inTemps); v >= 0 {
+				return v
+			}
+		}
+		return -1
+	}
+	return walk(n, false, false)
 }
