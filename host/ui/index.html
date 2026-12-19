@@ -143,12 +143,36 @@
     padding: 12px 16px; border-radius: 6px; max-width: 420px; opacity: 0; transform: translateY(8px);
     transition: opacity .18s, transform .18s; pointer-events: none; z-index: 20; white-space: pre-line; }
   .toast.on { opacity: 1; transform: none; }
+
+  /* PRO2SIR glass look */
+  body { background: #0F0F0F; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle at 85% 90%, rgba(255,106,0,.18), transparent 40%), radial-gradient(circle at 20% 0%, rgba(255,255,255,.05), transparent 45%); }
+  .app { position: relative; z-index: 1; }
+  aside { background: rgba(20,20,20,.55); border-right: 1px solid rgba(255,255,255,.06); backdrop-filter: blur(20px); }
+  nav { padding: 0 12px; display: grid; gap: 4px; }
+  nav button { border-left: 0; border-radius: 12px; padding: 11px 14px; }
+  nav button:hover { background: rgba(255,255,255,.05); }
+  nav button.on { background: rgba(255,255,255,.08); box-shadow: inset 3px 0 0 var(--orange); }
+  .card { background: linear-gradient(145deg, rgba(48,48,48,.55), rgba(26,26,26,.6)); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 18px; backdrop-filter: blur(18px) saturate(130%); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  .row + .row { border-top-color: rgba(255,255,255,.06); }
+  .btn { border-radius: 12px; } .btn.ghost { background: rgba(255,255,255,.08); } .btn.ghost:hover { background: rgba(255,255,255,.14); }
+  .qrbox { background: rgba(255,255,255,.05); border-radius: 16px; }
+  .cover { border-radius: 12px; }
+  h3 { margin: 28px 0 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .next { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
+  .next .t { font-weight: 700; font-size: 16px; margin-top: 4px; } .next .d { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .search, .field input, .emu input { background: rgba(255,255,255,.06); border-radius: 12px; }
+  .toast { background: rgba(40,40,40,.9); backdrop-filter: blur(16px); border-radius: 12px; }
+  .overlay { background: #0F0F0F; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute">
   <symbol id="pad" viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 3v13h8V5H8Zm3 14.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z"/></symbol>
   <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7Z"/></symbol>
   <symbol id="lib" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></symbol>
   <symbol id="cog" viewBox="0 0 24 24"><path fill="currentColor" d="m19.4 13 .1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></symbol>
@@ -206,6 +230,7 @@
     <nav>
       <button data-page="home" class="on"><svg><use href="#home"/></svg>Início</button>
       <button data-page="library"><svg><use href="#lib"/></svg>Biblioteca</button>
+      <button data-page="phone"><svg><use href="#phone"/></svg>Celular</button>
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
@@ -229,17 +254,9 @@
         <div class="card tile"><div class="label">Celular</div><div class="val"><span class="dot" id="phoneDot"></span><span id="phoneVal">Não conectado agora</span></div><div class="hint" id="phoneHint">Pareie uma vez pelo QR code</div></div>
         <div class="card tile"><div class="label">Controle virtual</div><div class="val"><span class="dot" id="padDot"></span><span id="padVal">Aguardando</span></div><div class="hint" id="padHint">Aparece quando você joga pelo celular</div></div>
       </div>
-      <div class="card connect">
-        <div>
-          <div class="label">Conectar celular</div>
-          <h2>Pareie em segundos</h2>
-          <p>Gere o código, abra o app PRO2SIR no celular e toque no botão laranja de QR code. Só precisa fazer isso uma vez por celular.</p>
-          <button class="btn" id="pairBtn">Gerar QR code</button>
-        </div>
-        <div>
-          <div class="qrbox" id="qrBox">O QR code aparece aqui</div>
-          <div class="pin" id="pinLine"></div>
-        </div>
+      <div class="card next">
+        <div><div class="label">Próximo passo</div><div class="t">Pareie o celular pelo QR code</div><div class="d">Uma vez por celular. Depois é só abrir o app PRO2SIR e escolher o jogo.</div></div>
+        <button class="btn" data-goto="phone">Parear celular</button>
       </div>
     </section>
 
@@ -253,6 +270,28 @@
         <button class="btn" id="addBtn">Adicionar jogo (.exe)</button>
       </div>
       <div class="grid" id="games"></div>
+    </section>
+
+    <section class="page" id="phone">
+      <h1>Celular</h1>
+      <p class="sub">Pareamento, a barra de desempenho e o que o celular mostra durante o jogo.</p>
+      <div class="card connect">
+        <div>
+          <div class="label">Conectar celular</div>
+          <h2>Pareie em segundos</h2>
+          <p>Gere o código, abra o app PRO2SIR no celular e toque no botão laranja de QR code. Só precisa fazer isso uma vez por celular.</p>
+          <button class="btn" id="pairBtn">Gerar QR code</button>
+        </div>
+        <div>
+          <div class="qrbox" id="qrBox">O QR code aparece aqui</div>
+          <div class="pin" id="pinLine"></div>
+        </div>
+      </div>
+      <h3>Barra de desempenho no jogo</h3>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">FPS, 1% low, GPU e memória</div><div class="d">Funcionam sozinhos depois de parear pelo QR code. No celular: Configurações → Barra no jogo, ou no menu do jogo (Voltar, Guide ou segure Select).</div></div></div>
+        <div class="row"><div><div class="t">Temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa a temperatura da CPU sozinho. Instale o LibreHardwareMonitor (gratuito), abra como administrador e ligue <b>Options → Remote Web Server → Run</b>, <b>Start Minimized</b> e <b>Run On Windows Startup</b>. O PRO2SIR lê a temperatura dele.</div></div><button class="btn ghost small" data-open="lhm">Baixar</button></div>
+      </div>
     </section>
 
     <section class="page" id="control">
@@ -272,21 +311,33 @@
 
     <section class="page" id="settings">
       <h1>Configurações</h1>
-      <p class="sub">Conta do serviço de transmissão e opções avançadas.</p>
+      <p class="sub">Tudo o que o PRO2SIR faz no PC, separado por assunto.</p>
+      <h3>Geral</h3>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
+        <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">—</div></div><button class="btn ghost small" id="updBtn">Procurar atualização</button></div>
+      </div>
+      <h3>Transmissão</h3>
+      <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Conta do serviço de transmissão</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
         <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel avançado abre no navegador e pede o mesmo usuário e senha (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
+      </div>
+      <h3>Modo noite</h3>
+      <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Modo noite ao jogar pelo celular</div><div class="d">Quando o jogo começa no celular, o PRO2SIR apaga as luzes do PC (perfil do OpenRGB) e desliga o monitor. Quando você sai do jogo, tudo volta. <span id="rgbState"></span></div></div><label class="switch"><input type="checkbox" id="nightToggle" aria-label="Modo noite ao jogar pelo celular"><span></span></label></div>
         <div class="row"><div style="flex:1"><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap">
           <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Perfil do OpenRGB para apagar</span><input id="nightProfile" placeholder="Black"></label>
           <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Perfil para voltar depois (opcional)</span><input id="nightRestore" placeholder="ex.: Normal"></label>
         </div></div></div>
         <div class="row"><div><div class="t">Testar agora</div><div class="d">Apaga e acende sem precisar abrir um jogo. O monitor precisa ter DDC/CI ligado no menu dele.</div></div><div style="display:flex;gap:8px"><button class="btn ghost small" id="nightOn">Apagar</button><button class="btn ghost small" id="nightOff">Acender</button><button class="btn ghost small" id="pickRGB">Escolher OpenRGB.exe</button></div></div>
+      </div>
+      <h3>Emuladores</h3>
+      <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Emuladores</div><div class="d">Os jogos da pasta do emulador entram na biblioteca como se fossem nativos.</div></div><button class="btn ghost small" id="addEmu">Adicionar emulador</button></div>
         <div id="emus"></div>
-        <div class="row"><div><div class="t">Temperatura da CPU no celular</div><div class="d" id="cpuTempText">O Windows não informa a temperatura da CPU sozinho. Instale o LibreHardwareMonitor (gratuito), abra como administrador e ligue <b>Options → Remote Web Server → Run</b>, <b>Start Minimized</b> e <b>Run On Windows Startup</b>. O PRO2SIR lê a temperatura dele.</div></div><button class="btn ghost small" data-open="lhm">Baixar</button></div>
-        <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">—</div></div><button class="btn ghost small" id="updBtn">Procurar atualização</button></div>
+      </div>
+      <h3>Arquivos</h3>
+      <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">config.json com jogos e perfis de controle</div></div><button class="btn ghost small" data-open="config">Abrir pasta</button></div>
       </div>
     </section>
@@ -311,6 +362,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const setDot = (id, cls) => { $(id).className = "dot " + (cls || ""); };
 
 // navigation
+document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) document.querySelector('nav button[data-page="' + g.dataset.goto + '"]').click(); });
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === b.dataset.page));
