@@ -101,6 +101,14 @@ func syncNow(cfgPath string, c Config) (string, error) {
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func main() {
+	if exe, err := os.Executable(); err == nil && isSetupMode(exe, os.Args[1:]) {
+		fail(runSetup(os.Args[1:]))
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--uninstall" {
+		fail(uninstall())
+		return
+	}
 	path, err := configPath()
 	if err != nil {
 		fail(err)

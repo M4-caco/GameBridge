@@ -94,6 +94,8 @@ jobs:
           V="-X main.version=1.0.${{ github.run_number }}"
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui $V" -o ../dist/PRO2SIR.exe .
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$V" -o ../dist/PRO2SIR-cli.exe .
+          # the installer is the app itself: named *Setup* it shows the PRO2SIR installer (see setup.go)
+          cp ../dist/PRO2SIR.exe ../dist/PRO2SIR-Setup.exe
 
       - name: Upload EXE
         uses: actions/upload-artifact@v7
@@ -102,41 +104,9 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
-  installer:
-    name: Instalador Windows
-    needs: [host]
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: |
-            installer
-            host/assets
-            host/main.go
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: PRO2SIR-windows
-          path: dist
-
-      - name: Instalar Inno Setup
-        run: choco upgrade innosetup -y --no-progress
-
-      - name: Gerar instalador
-        shell: pwsh
-        run: |
-          $env:PRO2SIR_VERSION = "1.0.${{ github.run_number }}"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\PRO2SIR.iss
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: PRO2SIR-installer
-          path: dist/PRO2SIR-Setup.exe
-          if-no-files-found: error
-
   release:
     name: Publicar downloads
-    needs: [build, host, installer]
+    needs: [build, host]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

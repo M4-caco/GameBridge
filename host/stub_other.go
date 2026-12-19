@@ -37,3 +37,6 @@ func allowSunshineInFirewall() error                                     { retur
 func startDetached(string, ...string) error                              { return errWinOnly }
 func installVirtualSpeaker() error                                       { return errWinOnly }
 func sampleMetrics() Metrics                                             { return Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1} }
+func installSelf(installOptions) error                                   { return errWinOnly }
+func uninstall() error                                                   { return errWinOnly }
+func openSetupWindow(string)                                             {}

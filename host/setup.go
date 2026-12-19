@@ -1,0 +1,138 @@
+package main
+
+import (
+	"crypto/rand"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// The installer is PRO2SIR.exe itself: a copy named PRO2SIR-Setup.exe (or run with --install) installs
+// itself per user (no admin) into %LOCALAPPDATA%\Programs\PRO2SIR. With /VERYSILENT (used by the
+// automatic update) it installs without a window and reopens PRO2SIR in the tray.
+
+//go:embed ui/setup.html
+var setupHTML string
+
+func isSetupMode(exe string, args []string) bool {
+	for _, a := range args {
+		if a == "--install" {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(filepath.Base(exe)), "setup")
+}
+
+func isSilent(args []string) bool {
+	for _, a := range args {
+		switch strings.ToUpper(a) {
+		case "/VERYSILENT", "/SILENT", "--SILENT":
+			return true
+		}
+	}
+	return false
+}
+
+// installOptions are the choices on the installer's options page.
+type installOptions struct {
+	Autostart bool `json:"autostart"`
+	Desktop   bool `json:"desktop"`
+}
+
+// runSetup shows the PRO2SIR-styled installer window (or installs silently).
+func runSetup(args []string) error {
+	if isSilent(args) {
+		// update: keep the user's autostart choice; never add a desktop icon they removed
+		if err := installSelf(installOptions{Autostart: isAutostart()}); err != nil {
+			return err
+		}
+		return startDetached(installedExe(), "--minimized")
+	}
+	tok := make([]byte, 16)
+	rand.Read(tok)
+	token := hex.EncodeToString(tok)
+	done := make(chan struct{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" || r.URL.Query().Get("t") != token {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(strings.Replace(strings.Replace(setupHTML, "{{TOKEN}}", token, 1), "{{VERSION}}", version, 1)))
+	})
+	post := func(path string, h func(*http.Request) (any, error)) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.Header.Get("X-Setup-Token") != token {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			out, err := h(r)
+			w.Header().Set("Content-Type", "application/json")
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+			json.NewEncoder(w).Encode(out)
+		})
+	}
+	post("/install", func(r *http.Request) (any, error) {
+		var o installOptions
+		json.NewDecoder(r.Body).Decode(&o)
+		return map[string]bool{"ok": true}, installSelf(o)
+	})
+	post("/open", func(r *http.Request) (any, error) {
+		err := startDetached(installedExe())
+		go func() { time.Sleep(300 * time.Millisecond); close(done) }()
+		return map[string]bool{"ok": true}, err
+	})
+	post("/close", func(r *http.Request) (any, error) {
+		go func() { time.Sleep(300 * time.Millisecond); close(done) }()
+		return map[string]bool{"ok": true}, nil
+	})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	go (&http.Server{Handler: mux, ReadTimeout: 10 * time.Second}).Serve(ln)
+	openSetupWindow("http://" + ln.Addr().String() + "/?t=" + token)
+	select {
+	case <-done:
+	case <-time.After(30 * time.Minute): // window closed without finishing
+	}
+	return nil
+}
+
+func installDir() string {
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "PRO2SIR")
+}
+
+func installedExe() string { return filepath.Join(installDir(), "PRO2SIR.exe") }
+
+// copyWithRetry copies src to dst, retrying while the old PRO2SIR is still closing.
+func copyWithRetry(src, dst string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	tmp := dst + ".new"
+	if err := os.WriteFile(tmp, b, 0o755); err != nil {
+		return err
+	}
+	for i := 0; ; i++ {
+		os.Rename(dst, dst+".old") // a running exe can be renamed on Windows, not overwritten
+		if err = os.Rename(tmp, dst); err == nil || i == 40 {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	os.Remove(dst + ".old")
+	return err
+}

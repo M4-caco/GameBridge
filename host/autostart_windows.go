@@ -25,6 +25,9 @@ func setAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
+	if isSetupMode(exe, nil) { // the installer registers the installed copy, not itself
+		exe = installedExe()
+	}
 	return k.SetStringValue("PRO2SIR", `"`+exe+`" --minimized`)
 }
 
