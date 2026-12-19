@@ -40,3 +40,9 @@ func TestParseNvidiaSmi(t *testing.T) {
 		t.Fatal("garbage must be unknown")
 	}
 }
+
+func TestIsShell(t *testing.T) {
+	if !isShell("Explorer.EXE") || !isShell("") || isShell("FC26.exe") || isShell("fritchii.exe") {
+		t.Fatal("isShell")
+	}
+}

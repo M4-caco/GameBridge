@@ -61,13 +61,38 @@ final class GbLoading {
         return x * x * (3 - 2 * x);
     }
 
+    /**
+     * Stream is up: keep covering the screen until a game is in front on the PC (PRO2SIR there reports
+     * when the focused window is still the desktop), so the PC's desktop/wallpaper is never seen.
+     * Gives up after 60 s or if the PC doesn't answer; Back closes the cover without leaving the game.
+     */
+    void waitForGame(String metricsUrl, String token, boolean showDesktop) {
+        if (showDesktop || metricsUrl == null || token == null) {
+            hide();
+            return;
+        }
+        setStatus("Abrindo o jogo no PC…");
+        dialog.setOnCancelListener(d -> dismiss());
+        new Thread(() -> {
+            long until = System.currentTimeMillis() + 60_000;
+            int inFront = 0, failures = 0;
+            while (dialog.isShowing() && System.currentTimeMillis() < until && inFront < 2 && failures < 3) {
+                org.json.JSONObject m = GbHud.fetch(metricsUrl, token);
+                if (m == null) failures++;
+                else inFront = m.optBoolean("desktop", false) ? 0 : inFront + 1;
+                try { Thread.sleep(600); } catch (InterruptedException e) { break; }
+            }
+            root.post(this::hide);
+        }, "gb-wait-game").start();
+    }
+
     void setStatus(String s) {
         status.setText(s);
     }
 
     void hide() {
         if (!dialog.isShowing()) return;
-        root.animate().alpha(0f).setStartDelay(500).setDuration(350).withEndAction(this::dismiss);
+        root.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction(this::dismiss);
     }
 
     void dismiss() {

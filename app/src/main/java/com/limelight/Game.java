@@ -2484,7 +2484,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     spinner = null;
                 }
                 if (gbLoading != null) {
-                    gbLoading.hide();
+                    android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(Game.this);
+                    String uuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+                    gbLoading.waitForGame(GbHud.url(gp, getIntent().getStringExtra(EXTRA_HOST), uuid), GbHud.token(gp, uuid),
+                            "Desktop".equalsIgnoreCase(getIntent().getStringExtra(EXTRA_APP_NAME)));
                 }
 
                 connected = true;

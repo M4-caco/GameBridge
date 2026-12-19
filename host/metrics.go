@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,7 +23,16 @@ type Metrics struct {
 	CPUTemp  int     `json:"cpuTemp"`
 	RAMUsed  float64 `json:"ramUsedGB"`
 	RAMTotal float64 `json:"ramTotalGB"`
+	// Desktop is true while the focused window is the desktop/shell (no game in front yet); the phone
+	// keeps its loading screen up until a game shows, so the PC's desktop is never seen.
+	Desktop bool `json:"desktop"`
 }
+
+// shellExes are focused-window owners that mean "no game in front".
+var shellExes = map[string]bool{"": true, "explorer.exe": true, "searchhost.exe": true, "shellexperiencehost.exe": true,
+	"startmenuexperiencehost.exe": true, "lockapp.exe": true, "sunshine.exe": true, "pro2sir.exe": true, "msedge.exe": true}
+
+func isShell(exe string) bool { return shellExes[strings.ToLower(exe)] }
 
 var (
 	metricsMu   sync.Mutex
@@ -41,6 +51,7 @@ func metricsHandler(token string) http.Handler {
 		metricsMu.Lock()
 		m := lastMetrics
 		metricsMu.Unlock()
+		m.Desktop = isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})

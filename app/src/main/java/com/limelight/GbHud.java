@@ -43,9 +43,8 @@ final class GbHud {
     GbHud(Activity a, FrameLayout root, String host, String pcUuid) {
         act = a;
         prefs = PreferenceManager.getDefaultSharedPreferences(a);
-        token = prefs.getString("gb_mtok_" + pcUuid, null);
-        metricsUrl = host == null ? null : "http://" + (host.contains(":") ? "[" + host + "]" : host) + ":"
-                + prefs.getString("gb_mport_" + pcUuid, "47996") + "/metrics";
+        token = token(prefs, pcUuid);
+        metricsUrl = url(prefs, host, pcUuid);
 
         float dp = a.getResources().getDisplayMetrics().density;
         bar = new TextView(a);
@@ -65,6 +64,30 @@ final class GbHud {
         new Thread(this::pollPc, "gb-hud").start();
     }
 
+    static String token(SharedPreferences prefs, String pcUuid) {
+        return prefs.getString("gb_mtok_" + pcUuid, null);
+    }
+
+    static String url(SharedPreferences prefs, String host, String pcUuid) {
+        return host == null ? null : "http://" + (host.contains(":") ? "[" + host + "]" : host) + ":"
+                + prefs.getString("gb_mport_" + pcUuid, "47996") + "/metrics";
+    }
+
+    /** One request to PRO2SIR on the PC; null when it doesn't answer. */
+    static JSONObject fetch(String metricsUrl, String token) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(metricsUrl).openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(1500);
+            c.setRequestProperty("X-GB-Token", token);
+            try (Scanner s = new Scanner(c.getInputStream()).useDelimiter("\\A")) {
+                return new JSONObject(s.hasNext() ? s.next() : "{}");
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // Called once a second by the decoder with what the phone measured.
     void onStats(float fps, float onePercentLow) {
         this.fps = fps;
@@ -79,17 +102,7 @@ final class GbHud {
     private void pollPc() {
         while (running) {
             if (token != null && metricsUrl != null && prefs.getBoolean(ON, true)) {
-                try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(metricsUrl).openConnection();
-                    c.setConnectTimeout(1500);
-                    c.setReadTimeout(1500);
-                    c.setRequestProperty("X-GB-Token", token);
-                    try (Scanner s = new Scanner(c.getInputStream()).useDelimiter("\\A")) {
-                        pc = new JSONObject(s.hasNext() ? s.next() : "{}");
-                    }
-                } catch (Exception e) {
-                    pc = null;
-                }
+                pc = fetch(metricsUrl, token);
             }
             try {
                 Thread.sleep(2000);
