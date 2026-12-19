@@ -85,7 +85,7 @@ func updateNow(quit func()) (started bool, latest int, err error) {
 	return true, latest, nil
 }
 
-// autoUpdate checks 15 s after start and then every 30 minutes.
+// autoUpdate checks 15 s after start and then every 10 minutes (a tiny version.txt request).
 func autoUpdate(quit func()) {
 	if buildOf(version) == 0 {
 		return
@@ -98,6 +98,6 @@ func autoUpdate(quit func()) {
 			log.Printf("atualização: instalando o build %d", latest)
 			return
 		}
-		time.Sleep(30 * time.Minute)
+		time.Sleep(10 * time.Minute)
 	}
 }

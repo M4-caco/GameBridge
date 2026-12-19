@@ -376,7 +376,7 @@ async function refresh() {
   if (s.version) {
     const b = s.version.split(".").pop();
     $("#verFoot").textContent = "PRO2SIR build " + b;
-    $("#verText").textContent = "PRO2SIR " + s.version + " (build " + b + "). Ele também se atualiza sozinho a cada 30 minutos.";
+    $("#verText").textContent = "PRO2SIR " + s.version + " (build " + b + "). Ele também se atualiza sozinho a cada 10 minutos.";
   }
   renderEmus(s.emulators);
 }
