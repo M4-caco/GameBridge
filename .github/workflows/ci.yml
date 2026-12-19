@@ -43,7 +43,13 @@ jobs:
         env:
           KS: ${{ secrets.GB_DEBUG_KEYSTORE }}
         run: |
-          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "chave fixa em uso"; else echo "::warning::sem GB_DEBUG_KEYSTORE: o APK sai com chave aleatória"; fi
+          if [ -n "$KS" ]; then
+            echo "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/gb.keystore"
+            echo "GB_KEYSTORE=$RUNNER_TEMP/gb.keystore" >> "$GITHUB_ENV"
+            keytool -list -v -keystore "$RUNNER_TEMP/gb.keystore" -storepass android | grep -m1 "SHA256:"  # certificate fingerprint (public)
+          else
+            echo "::warning::sem GB_DEBUG_KEYSTORE: o APK sai com chave aleatória"
+          fi
 
       - name: Build GameBridge APK
         env:

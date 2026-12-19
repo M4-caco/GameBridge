@@ -175,8 +175,22 @@ android {
         }
     }
 
+    // PRO2SIR: CI signs every build with the same key (repo secret GB_DEBUG_KEYSTORE), so updates
+    // install over the previous version. Local builds keep the default debug key.
+    signingConfigs {
+        debug {
+            if (System.getenv("GB_KEYSTORE")) {
+                storeFile file(System.getenv("GB_KEYSTORE"))
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig signingConfigs.debug
             applicationIdSuffix ".debug"
             resValue "string", "app_label", "PRO2SIR"
             resValue "string", "app_label_root", "Moonlight (Root Debug)"
