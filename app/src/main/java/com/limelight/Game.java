@@ -120,6 +120,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private NvConnection conn;
     private SpinnerDialog spinner;
     private GbLoading gbLoading;
+    private GbHud gbHud;
+    private final android.os.Handler gbHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private KeyEvent gbSelectDown;     // Select held: short press goes to the PC, long press opens the bar menu
+    private boolean gbSelectMenuOpened;
+    private final Runnable gbSelectLong = () -> {
+        gbSelectMenuOpened = true;
+        if (gbHud != null) gbHud.showMenu();
+    };
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     private boolean connected = false;
@@ -272,6 +280,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         notificationOverlayView = findViewById(R.id.notificationOverlay);
 
         performanceOverlayView = findViewById(R.id.performanceOverlay);
+        gbHud = new GbHud(this, (android.widget.FrameLayout) performanceOverlayView.getParent(),
+                getIntent().getStringExtra(EXTRA_HOST), getIntent().getStringExtra(EXTRA_PC_UUID));
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this);
 
@@ -1063,6 +1073,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (gbLoading != null) {
             gbLoading.dismiss();
         }
+        if (gbHud != null) {
+            gbHud.stop();
+        }
 
         if (controllerHandler != null) {
             controllerHandler.destroy();
@@ -1354,6 +1367,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyDown(KeyEvent event) {
+        // PRO2SIR: hold Select (the button with two squares) to open the performance bar menu
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (event.getRepeatCount() == 0) {
+                gbSelectDown = event;
+                gbSelectMenuOpened = false;
+                gbHandler.postDelayed(gbSelectLong, 600);
+            }
+            return true;
+        }
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -1440,6 +1462,17 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && gbSelectDown != null) {
+            gbHandler.removeCallbacks(gbSelectLong);
+            KeyEvent down = gbSelectDown;
+            gbSelectDown = null;
+            if (!gbSelectMenuOpened && controllerHandler != null) {
+                // short press: send it to the game as a normal Select/View press
+                controllerHandler.handleButtonDown(down);
+                controllerHandler.handleButtonUp(event);
+            }
+            return true;
+        }
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -2707,6 +2740,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         else if ((visibility & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0) {
             hideSystemUi(2000);
         }
+    }
+
+    @Override
+    public void onGbStats(float fps, float onePercentLow) {
+        if (gbHud != null) gbHud.onStats(fps, onePercentLow);
     }
 
     @Override

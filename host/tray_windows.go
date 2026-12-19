@@ -50,6 +50,7 @@ func runTray(path string, minimized bool) error {
 		}
 	}()
 	go autoUpdate(ui.onQuit)
+	go serveMetrics(app.metricsToken())
 	if !minimized {
 		openAppWindow(ui.URL())
 	}

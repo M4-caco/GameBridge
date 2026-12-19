@@ -22,6 +22,7 @@ type Config struct {
 	Games            map[string]GameMeta `json:"games,omitempty"` // by Game.Key()
 	Emulators        []Emulator          `json:"emulators,omitempty"`
 	Night            Night               `json:"night"`
+	MetricsToken     string              `json:"metrics_token,omitempty"` // shared with the phone via the pairing QR
 }
 
 // Night mode: while playing on the phone, switch the PC's RGB to a dark OpenRGB profile and turn the monitor off.

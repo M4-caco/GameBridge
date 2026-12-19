@@ -91,7 +91,13 @@ public class GbSettingsActivity extends Activity {
                 !prefs.getBoolean(HOST_AUDIO, false), on -> prefs.edit().putBoolean(HOST_AUDIO, !on).apply());
         toggle("Mostrar FPS e atraso na tela", "Mostra no canto da tela os quadros por segundo e o atraso da rede durante o jogo.",
                 prefs.getBoolean(PERF, false), on -> prefs.edit().putBoolean(PERF, on).apply());
-        toggle("Mostrar jogos ocultos", "Mostra na lista os jogos que você escondeu (aparecem mais apagados).",
+        toggle("Barra de desempenho no jogo", "Uma faixa discreta no canto com FPS, 1% low, GPU, CPU e memória do PC. Durante o jogo, segure Select (o botão de dois quadrados) para escolher o que aparece.",
+                prefs.getBoolean(GbHud.ON, true), on -> prefs.edit().putBoolean(GbHud.ON, on).apply());
+        for (int i = 0; i < GbHud.KEYS.length; i++) {
+            final String key = GbHud.KEYS[i];
+            toggle("   " + GbHud.LABELS[i], "Mostrar na barra", prefs.getBoolean(key, true), on -> prefs.edit().putBoolean(key, on).apply());
+        }
+                toggle("Mostrar jogos ocultos", "Mostra na lista os jogos que você escondeu (aparecem mais apagados).",
                 prefs.getBoolean(SHOW_HIDDEN, false), on -> prefs.edit().putBoolean(SHOW_HIDDEN, on).apply());
 
         TextView adv = text("Configurações avançadas  ›", 15, true, 0xFFFF6A00);

@@ -63,14 +63,14 @@ func downloadSetup() (string, error) {
 	return p, f.Close()
 }
 
-// autoUpdate checks a minute after start and then every 6 hours. When a newer build exists it runs
+// autoUpdate checks 15 s after start and then every 30 minutes. When a newer build exists it runs
 // the installer silently (per-user install, no admin prompt) and exits; the installer reopens PRO2SIR.
 func autoUpdate(quit func()) {
 	cur := buildOf(version)
 	if cur == 0 {
 		return
 	}
-	time.Sleep(time.Minute)
+	time.Sleep(15 * time.Second)
 	for {
 		if n, err := latestBuild(); err != nil {
 			log.Printf("atualização: %v", err)
@@ -85,6 +85,6 @@ func autoUpdate(quit func()) {
 				return
 			}
 		}
-		time.Sleep(6 * time.Hour)
+		time.Sleep(30 * time.Minute)
 	}
 }

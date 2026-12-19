@@ -27,7 +27,7 @@ import java.net.InetAddress;
  * and pairs with the PIN in the link, so nothing has to be typed on either side.
  */
 public class PairLinkActivity extends Activity {
-    private String host, pin;
+    private String host, pin, mtok, mport;
     private int port;
     private SpinnerDialog spinner;
     private ComputerManagerService.ComputerManagerBinder binder;
@@ -51,6 +51,8 @@ public class PairLinkActivity extends Activity {
         try {
             host = u.getQueryParameter("host");
             pin = u.getQueryParameter("pin");
+            mtok = u.getQueryParameter("mtok");
+            mport = u.getQueryParameter("mport");
             String p = u.getQueryParameter("port");
             port = p == null ? NvHTTP.DEFAULT_HTTP_PORT : Integer.parseInt(p);
         } catch (Exception e) {
@@ -113,6 +115,11 @@ public class PairLinkActivity extends Activity {
                 Dialog.displayDialog(this, "Falha ao parear", err + "\n\nConfira:\n• O PRO2SIR está aberto no PC e mostrando o QR code (ele vale 2 minutos e serve uma vez)\n• O celular e o PC estão na mesma rede Wi-Fi\n• O PRO2SIR mostra “serviço de transmissão conectado” no PC", true);
                 return;
             } else {
+                if (mtok != null && mtok.matches("[A-Za-z0-9_-]{16,64}")) { // token for the in-game bar's PC numbers
+                    android.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
+                            .putString("gb_mtok_" + done.uuid, mtok)
+                            .putString("gb_mport_" + done.uuid, mport != null && mport.matches("\\d{2,5}") ? mport : "47996").apply();
+                }
                 Intent i = new Intent(this, AppView.class);
                 i.putExtra(AppView.NAME_EXTRA, done.name);
                 i.putExtra(AppView.UUID_EXTRA, done.uuid);

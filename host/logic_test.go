@@ -209,9 +209,9 @@ func TestConfigRoundTrip(t *testing.T) {
 }
 
 func TestPairLinkAndApproval(t *testing.T) {
-	link := pairLink("192.168.0.10", "0427")
+	link := pairLink("192.168.0.10", "0427", "tok123")
 	u, err := url.Parse(link)
-	if err != nil || u.Scheme != "gamebridge" || u.Host != "pair" || u.Query().Get("pin") != "0427" || u.Query().Get("host") != "192.168.0.10" {
+	if err != nil || u.Scheme != "gamebridge" || u.Host != "pair" || u.Query().Get("pin") != "0427" || u.Query().Get("host") != "192.168.0.10" || u.Query().Get("mtok") != "tok123" || u.Query().Get("mport") != metricsPort {
 		t.Fatalf("bad link %q", link)
 	}
 	if p := newPIN(); len(p) != 4 || strings.Trim(p, "0123456789") != "" {

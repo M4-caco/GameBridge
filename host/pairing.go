@@ -41,8 +41,8 @@ func newPIN() string {
 }
 
 // pairLink is what the QR code holds; the GameBridge Android app opens it (PairLinkActivity).
-func pairLink(ip, pin string) string {
-	q := url.Values{"host": {ip}, "port": {"47989"}, "pin": {pin}}
+func pairLink(ip, pin, metricsToken string) string {
+	q := url.Values{"host": {ip}, "port": {"47989"}, "pin": {pin}, "mtok": {metricsToken}, "mport": {metricsPort}}
 	return "gamebridge://pair?" + q.Encode()
 }
 
@@ -104,7 +104,7 @@ func startPairing(c Config, status func(string)) error {
 		return err
 	}
 	pin := newPIN()
-	page, err := writePairingPage(pairLink(ip, pin), pin, ip)
+	page, err := writePairingPage(pairLink(ip, pin, c.MetricsToken), pin, ip)
 	if err != nil {
 		return err
 	}

@@ -18,6 +18,7 @@ var (
 	xinput         = windows.NewLazySystemDLL("xinput1_4.dll")
 	xinputGetState = xinput.NewProc("XInputGetState")
 	user32         = windows.NewLazySystemDLL("user32.dll")
+	kernel32       = windows.NewLazySystemDLL("kernel32.dll")
 	sendInput      = user32.NewProc("SendInput")
 	getFgWindow    = user32.NewProc("GetForegroundWindow")
 )

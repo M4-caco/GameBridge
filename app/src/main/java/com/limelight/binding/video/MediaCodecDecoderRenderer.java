@@ -111,6 +111,20 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private long lastTimestampUs;
     private int lastFrameNumber;
+
+    // 1% low FPS: the frame rate of the slowest 1% of frame intervals (99th percentile interval).
+    private float gbOnePercentLow() {
+        if (gbIntervalCount < 50) return -1;
+        long[] copy = new long[gbIntervalCount];
+        System.arraycopy(gbIntervals, 0, copy, 0, gbIntervalCount);
+        java.util.Arrays.sort(copy);
+        long p99 = copy[Math.min(copy.length - 1, (int) (copy.length * 0.99))];
+        return p99 > 0 ? 1e9f / p99 : -1;
+    }
+    // PRO2SIR: arrival time between frames (ns), last ~5 s at 120 FPS, for the 1% low
+    private final long[] gbIntervals = new long[600];
+    private int gbIntervalCount, gbIntervalPos;
+    private long gbLastFrameNs;
     private long baseTimestampUs;
     private int refreshRate;
     private PreferenceConfiguration prefs;
@@ -1378,10 +1392,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             ppsBuffers.clear();
         }
 
+        if (lastFrameNumber != frameNumber) {
+            long now = System.nanoTime();
+            if (gbLastFrameNs != 0) {
+                gbIntervals[gbIntervalPos] = now - gbLastFrameNs;
+                gbIntervalPos = (gbIntervalPos + 1) % gbIntervals.length;
+                gbIntervalCount = Math.min(gbIntervalCount + 1, gbIntervals.length);
+            }
+            gbLastFrameNs = now;
+        }
         lastFrameNumber = frameNumber;
 
         // Flip stats windows roughly every second
         if (SystemClock.uptimeMillis() >= activeWindowVideoStats.measurementStartTimestamp + 1000) {
+            {
+                VideoStats w = new VideoStats();
+                w.add(lastWindowVideoStats);
+                w.add(activeWindowVideoStats);
+                perfListener.onGbStats(w.getFps().receivedFps, gbOnePercentLow());
+            }
             if (prefs.enablePerfOverlay) {
                 VideoStats lastTwo = new VideoStats();
                 lastTwo.add(lastWindowVideoStats);

@@ -387,7 +387,7 @@ func (a *App) StartPair() (PairInfo, error) {
 		return PairInfo{}, err
 	}
 	pin := newPIN()
-	png, err := qrcode.Encode(pairLink(ip, pin), qrcode.Medium, 512)
+	png, err := qrcode.Encode(pairLink(ip, pin, a.metricsToken()), qrcode.Medium, 512)
 	if err != nil {
 		return PairInfo{}, err
 	}
@@ -438,4 +438,14 @@ func randomSecret() string {
 	b := make([]byte, 18)
 	rand.Read(b)
 	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// metricsToken returns the secret the phone sends to read the PC's performance numbers, creating it once.
+func (a *App) metricsToken() string {
+	if t := a.Cfg().MetricsToken; t != "" {
+		return t
+	}
+	t := randomSecret()
+	a.update(func(c *Config) { c.MetricsToken = t })
+	return t
 }

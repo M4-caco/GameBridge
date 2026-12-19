@@ -36,3 +36,4 @@ func pickFolder(string) (string, bool)                                   { retur
 func allowSunshineInFirewall() error                                     { return errWinOnly }
 func startDetached(string, ...string) error                              { return errWinOnly }
 func installVirtualSpeaker() error                                       { return errWinOnly }
+func sampleMetrics() Metrics                                             { return Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1} }
