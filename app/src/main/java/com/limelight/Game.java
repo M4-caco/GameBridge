@@ -2759,92 +2759,64 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         gbShowGameMenu();
     }
 
-    private static final String[][] GB_QUALITY = {
-            {"1280x720", "60", "Econômica · 720p · 60 FPS"},
-            {"1920x1080", "60", "Alta · 1080p · 60 FPS"},
-            {"1920x1080", "90", "Alta · 1080p · 90 FPS"},
-            {"1920x1080", "120", "Máxima · 1080p · 120 FPS"},
-    };
+    static final String[] GB_RES = {"1280x720", "1920x1080"};
+    static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
+    static final String[] GB_FPS = {"60", "90", "120"};
 
-    /** In-game menu, made for the controller: D-pad moves, A picks, B closes. */
+    /** In-game menu in the PRO2SIR panel, made for the controller: D-pad moves, A picks, B closes. */
     private void gbShowGameMenu() {
         if (isFinishing()) return;
         android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
         String res = gp.getString("list_resolution", "1920x1080"), fps = gp.getString("list_fps", "120");
-        String quality = res + " · " + fps + " FPS";
-        for (String[] q : GB_QUALITY) if (q[0].equals(res) && q[1].equals(fps)) quality = q[2];
-        boolean hudOn = gp.getBoolean(GbHud.ON, true);
-        String[] items = {
-                "Continuar jogando",
-                "Barra de desempenho: " + (hudOn ? "ligada" : "desligada"),
-                "Escolher o que a barra mostra…",
-                "Qualidade: " + quality,
-                "Voltar ao menu (o jogo continua aberto no PC)",
-                "Fechar o jogo",
-        };
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(getIntent().getStringExtra(EXTRA_APP_NAME))
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 1:
-                            gp.edit().putBoolean(GbHud.ON, !hudOn).apply();
-                            if (gbHud != null) gbHud.refreshVisibility();
-                            break;
-                        case 2:
-                            if (gbHud != null) gbHud.showMenu();
-                            break;
-                        case 3:
-                            gbPickQuality(gp);
-                            break;
-                        case 4:
-                            finish();
-                            break;
-                        case 5:
-                            gbQuitGame();
-                            break;
-                    }
-                })
-                .show();
-    }
-
-    // The stream's resolution and FPS can't change while it runs: the choice applies to the next game.
-    private void gbPickQuality(android.content.SharedPreferences gp) {
-        String[] labels = new String[GB_QUALITY.length];
-        for (int i = 0; i < labels.length; i++) labels[i] = GB_QUALITY[i][2];
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Qualidade (vale na próxima vez que abrir um jogo)")
-                .setItems(labels, (d, i) -> {
-                    GbSettingsActivity.applyVideo(gp, GB_QUALITY[i][0], GB_QUALITY[i][1]);
-                    Toast.makeText(this, "Pronto: " + labels[i] + " na próxima partida", Toast.LENGTH_LONG).show();
-                })
-                .show();
+        GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
+        s.action("Continuar jogando", null, null);
+        s.header("Na tela");
+        s.toggle("Barra de desempenho", gp.getBoolean(GbHud.ON, true), on -> {
+            gp.edit().putBoolean(GbHud.ON, on).apply();
+            if (gbHud != null) gbHud.refreshVisibility();
+        });
+        for (int i = 0; i < GbHud.KEYS.length; i++) {
+            final String key = GbHud.KEYS[i];
+            s.toggle("   " + GbHud.LABELS[i], gp.getBoolean(key, true), on -> {
+                gp.edit().putBoolean(key, on).apply();
+                if (gbHud != null) gbHud.refreshVisibility();
+            });
+        }
+        s.header("Imagem (vale ao abrir o próximo jogo)");
+        s.sub("Resolução", res.startsWith("1280") ? "720p" : "1080p", () ->
+                GbSheet.choose(this, "Resolução", "Vale ao abrir o próximo jogo.", GB_RES_LABEL, res.startsWith("1280") ? 0 : 1,
+                        i -> { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); s.dismiss(); gbShowGameMenu(); }));
+        s.sub("Taxa de quadros", fps + " FPS", () -> {
+            String[] labels = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
+            GbSheet.choose(this, "Taxa de quadros", "Vale ao abrir o próximo jogo.", labels, java.util.Arrays.asList(GB_FPS).indexOf(fps),
+                    i -> { GbSettingsActivity.applyVideo(gp, null, GB_FPS[i]); s.dismiss(); gbShowGameMenu(); });
+        });
+        s.header("Sair");
+        s.action("Voltar aos jogos (este continua aberto no PC)", null, this::finish);
+        s.danger("Fechar o jogo", this::gbQuitGame);
+        s.show();
     }
 
     // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.
     private void gbQuitGame() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Fechar o jogo?")
-                .setMessage("O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.")
-                .setPositiveButton("Fechar o jogo", (d, w) -> {
-                    Toast.makeText(this, "Fechando o jogo…", Toast.LENGTH_SHORT).show();
-                    android.content.Intent in = getIntent();
-                    new Thread(() -> {
-                        try {
-                            X509Certificate cert = null;
-                            byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
-                            if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                                    .generateCertificate(new java.io.ByteArrayInputStream(der));
-                            new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
-                                    in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
-                                    PlatformBinding.getCryptoProvider(this)).quitApp();
-                        } catch (Exception e) {
-                            LimeLog.warning("PRO2SIR quit: " + e);
-                        }
-                    }).start();
-                    finish();
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
+        android.content.Intent in = getIntent();
+        GbSheet.confirm(this, "Fechar o jogo?", "O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.", "Fechar o jogo", () -> {
+            Toast.makeText(this, "Fechando o jogo…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                try {
+                    X509Certificate cert = null;
+                    byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
+                    if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                            .generateCertificate(new java.io.ByteArrayInputStream(der));
+                    new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
+                            in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
+                            PlatformBinding.getCryptoProvider(this)).quitApp();
+                } catch (Exception e) {
+                    LimeLog.warning("PRO2SIR quit: " + e);
+                }
+            }).start();
+            finish();
+        });
     }
 
     public void onGbStats(float fps, float onePercentLow) {

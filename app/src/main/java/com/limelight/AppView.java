@@ -533,8 +533,13 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     @Override
     public boolean onContextItemSelected(MenuItem item) {
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
-        final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
-        switch (item.getItemId()) {
+        return gbAction(item.getItemId(), (AppObject) appGridAdapter.getItem(info.position), info.targetView)
+                || super.onContextItemSelected(item);
+    }
+
+    // Shared by the long-press menu and the PRO2SIR options panel.
+    private boolean gbAction(int id, final AppObject app, View target) {
+        switch (id) {
             case START_WITH_QUIT:
                 // Display a confirmation dialog first
                 UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
@@ -606,7 +611,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case HIDE_APP_ID:
-                if (item.isChecked()) {
+                if (app.isHidden) {
                     // Transitioning hidden to shown
                     hiddenAppIds.remove(app.app.getAppId());
                 }
@@ -618,7 +623,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case CREATE_SHORTCUT_ID:
-                ImageView appImageView = info.targetView.findViewById(R.id.grid_image);
+                if (target == null) return false;
+                ImageView appImageView = target.findViewById(R.id.grid_image);
                 Bitmap appBits = ((BitmapDrawable)appImageView.getDrawable()).getBitmap();
                 shortcutHelper.createPinnedGameShortcut(computer, app.app, appBits, new Runnable() {
                     @Override
@@ -629,7 +635,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             default:
-                return super.onContextItemSelected(item);
+                return false;
         }
     }
 
@@ -922,12 +928,46 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         ServerHelper.doStart(this, d.app, computer, managerBinder);
     }
 
+    // Y / long press: PRO2SIR options panel for the selected game, grouped by what you want to do.
     private void gbOptions() {
         int pos = gbSel();
-        View c = gbList == null ? null : gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
-        if (c != null) {
-            openContextMenu(c);
+        if (appGridAdapter == null || pos < 0 || pos >= appGridAdapter.getCount()) return;
+        final AppObject app = (AppObject) appGridAdapter.getItem(pos);
+        String name = app.app.getAppName();
+        boolean running = lastRunningAppId != 0 && lastRunningAppId == app.app.getAppId();
+        GbSheet s = new GbSheet(this, name, running ? "Aberto no PC agora" : null);
+        s.header("Jogo");
+        if (running) {
+            s.action("Voltar ao jogo", null, () -> gbAction(START_OR_RESUME_ID, app, null));
+            s.danger("Fechar o jogo no PC", () -> gbAction(QUIT_ID, app, null));
+        } else if (lastRunningAppId != 0) {
+            s.action("Jogar (fecha o jogo aberto)", null, () -> gbAction(START_WITH_QUIT, app, null));
+        } else {
+            s.action("Jogar", null, () -> gbAction(START_OR_RESUME_ID, app, null));
         }
+        s.header("Personalizar");
+        boolean ownBg = GbArt.hasCustom(this, name, false), ownLogo = GbArt.hasCustom(this, name, true);
+        s.sub("Fundo", ownBg ? "Seu" : "Automático", () -> gbArtChoice(app, false));
+        s.sub("Logo", ownLogo ? "Sua" : "Automática", () -> gbArtChoice(app, true));
+        if (!running || app.isHidden) {
+            s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null));
+        }
+        s.header("PRO2SIR");
+        s.action("Configurações", null, () -> gbAction(GB_SETTINGS_ID, app, null));
+        s.action("Trocar de PC ou parear outro", null, () -> gbAction(GB_PICK_PC_ID, app, null));
+        s.show();
+    }
+
+    // Background and logo work the same way: your own image or the automatic one.
+    private void gbArtChoice(AppObject app, boolean logo) {
+        String what = logo ? "Logo" : "Fundo";
+        boolean own = GbArt.hasCustom(this, app.app.getAppName(), logo);
+        GbSheet s = new GbSheet(this, what + " de " + app.app.getAppName(),
+                logo ? "Uma imagem PNG com fundo transparente fica melhor." : "A imagem atrás do carrossel quando este jogo está selecionado.");
+        s.action("Escolher uma imagem do celular", null, () -> gbAction(logo ? GB_LOGO_ID : GB_BG_ID, app, null));
+        s.action((logo ? "Usar a automática" : "Usar o automático") + (own ? "" : "  ✓"), null,
+                () -> { if (own) gbAction(logo ? GB_LOGO_CLEAR_ID : GB_BG_CLEAR_ID, app, null); });
+        s.show();
     }
 
     @Override

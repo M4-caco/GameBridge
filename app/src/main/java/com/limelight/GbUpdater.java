@@ -84,12 +84,10 @@ final class GbUpdater {
     private static void offer(Activity a, int build) {
         if (a == null || a.isFinishing() || a.isDestroyed()) return; // stays pending for the next screen
         offered = true;
-        new AlertDialog.Builder(a)
-                .setTitle("Nova versão do PRO2SIR")
-                .setMessage("Tem uma versão nova do app (build " + build + "; você está na " + currentBuild() + "). Atualizar agora? Leva menos de um minuto.")
-                .setPositiveButton("Atualizar", (d, w) -> download(a))
-                .setNegativeButton("Depois", null)
-                .show();
+        GbSheet s = new GbSheet(a, "Nova versão do PRO2SIR", "Build " + build + " disponível (você está na " + currentBuild() + "). Leva menos de um minuto.");
+        s.action("Atualizar agora", null, () -> download(a));
+        s.action("Depois", null, null);
+        s.show();
     }
 
     private static void download(Activity a) {

@@ -151,26 +151,15 @@ final class GbHud {
         render();
     }
 
-    /** Menu opened by holding Select: choose what the bar shows. Works with the controller (D-pad + A). */
+    /** Choose what the bar shows (from Settings-like panel). */
     void showMenu() {
-        String[] items = new String[KEYS.length + 1];
-        boolean[] checked = new boolean[items.length];
-        items[0] = "Mostrar a barra";
-        checked[0] = prefs.getBoolean(ON, true);
+        GbSheet s = new GbSheet(act, "Barra de desempenho", token == null ? "Para ver GPU, CPU e memória do PC, pareie de novo pelo QR code." : null);
+        s.toggle("Mostrar a barra", prefs.getBoolean(ON, true), on -> { prefs.edit().putBoolean(ON, on).apply(); refreshVisibility(); });
+        s.header("O que aparece");
         for (int i = 0; i < KEYS.length; i++) {
-            items[i + 1] = LABELS[i];
-            checked[i + 1] = prefs.getBoolean(KEYS[i], true);
+            final String key = KEYS[i];
+            s.toggle(LABELS[i], prefs.getBoolean(key, true), on -> { prefs.edit().putBoolean(key, on).apply(); refreshVisibility(); });
         }
-        String note = token == null ? "\n\nPara ver GPU, CPU e memória do PC, pareie de novo pelo QR code." : "";
-        new AlertDialog.Builder(act)
-                .setTitle("Barra de desempenho")
-                .setMultiChoiceItems(items, checked, (d, which, on) -> {
-                    prefs.edit().putBoolean(which == 0 ? ON : KEYS[which - 1], on).apply();
-                    refreshVisibility();
-                })
-                .setPositiveButton("Fechar", null)
-                .setNeutralButton(token == null ? "Por que só o FPS?" : null, token == null ? (d, w) ->
-                        new AlertDialog.Builder(act).setMessage(note.trim()).setPositiveButton("OK", null).show() : null)
-                .show();
+        s.show();
     }
 }

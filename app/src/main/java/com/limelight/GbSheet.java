@@ -1,0 +1,270 @@
+package com.limelight;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * PRO2SIR side panel menu: slides in from the right over a dimmed screen, same dark gray / orange look
+ * as the games screen. Built for the controller: D-pad moves, A picks, B closes (touch works too).
+ * Used for every menu in the app instead of Android's generic dialogs.
+ */
+public final class GbSheet {
+    interface Toggle { void set(boolean on); }
+    interface Pick { void pick(int index); }
+
+    static final int ORANGE = 0xFFFF6A00, TEXT = 0xFFF2F2F2, DIM = 0xFF9E9E9E, PANEL = 0xFF1C1C1C, ROW_FOCUS = 0xFF333333, DANGER = 0xFFFF5A4F;
+
+    private final Activity act;
+    private final Dialog dialog;
+    private final LinearLayout list;
+    private final float dp;
+    private final List<View> rows = new ArrayList<>();
+    private int focusFirst; // row focused when the panel opens
+
+    GbSheet(Activity a, String title, String subtitle) {
+        act = a;
+        dp = a.getResources().getDisplayMetrics().density;
+        dialog = new Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(0x66000000);
+        root.setOnClickListener(v -> dialog.cancel()); // tap outside closes
+
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        // glass: translucent panel with a thin light edge over the blurred screen (blur on Android 12+)
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xB8262626, 0xCC141414});
+        bg.setCornerRadii(new float[]{px(22), px(22), 0, 0, 0, 0, px(22), px(22)});
+        bg.setStroke(Math.max(1, px(1)), 0x2EFFFFFF);
+        panel.setBackground(bg);
+        panel.setPadding(px(26), px(26), px(18), px(18));
+
+        TextView brand = text("", 11, false, DIM);
+        SpannableString b = new SpannableString("PRO2SIR");
+        b.setSpan(new ForegroundColorSpan(ORANGE), 3, 4, 0);
+        brand.setText(b);
+        brand.setLetterSpacing(0.15f);
+        brand.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(a, R.font.audiowide));
+        panel.addView(brand);
+        TextView t = text(title == null ? "" : title, 22, true, TEXT);
+        t.setPadding(0, px(6), 0, 0);
+        t.setMaxLines(2);
+        panel.addView(t);
+        if (subtitle != null) {
+            TextView s = text(subtitle, 13, false, DIM);
+            s.setPadding(0, px(4), 0, 0);
+            panel.addView(s);
+        }
+
+        list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, px(18), px(6), 0);
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(list);
+        panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        TextView hints = text("A  Escolher      B  Voltar", 11, true, 0x99FFFFFF);
+        hints.setPadding(0, px(12), 0, 0);
+        panel.addView(hints);
+
+        int width = Math.min(px(460), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.55f));
+        root.addView(panel, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
+        dialog.setContentView(root);
+        dialog.setCancelable(true);
+
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+            w.setWindowAnimations(android.R.style.Animation_Translucent);
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                w.getAttributes().setBlurBehindRadius(px(28));
+            } else {
+                root.setBackgroundColor(0xAA000000); // no blur: darker dim keeps the panel readable
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+        panel.setTranslationX(width);
+        dialog.setOnShowListener(d -> {
+            panel.animate().translationX(0).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            if (!rows.isEmpty()) rows.get(Math.min(focusFirst, rows.size() - 1)).requestFocus();
+        });
+    }
+
+    /** A row that runs something and closes the menu. */
+    GbSheet action(String label, String value, Runnable run) {
+        row(label, value, TEXT, v -> { dialog.dismiss(); if (run != null) run.run(); });
+        return this;
+    }
+
+    /** A row that opens another menu or picker (shows › and stays open underneath). */
+    GbSheet sub(String label, String value, Runnable open) {
+        row(label, (value == null ? "" : value + "  ") + "›", TEXT, v -> open.run());
+        return this;
+    }
+
+    /** A red row for things that close or lose something. */
+    GbSheet danger(String label, Runnable run) {
+        row(label, null, DANGER, v -> { dialog.dismiss(); run.run(); });
+        return this;
+    }
+
+    /** An on/off row; stays open so several can be changed in a row. */
+    GbSheet toggle(String label, boolean on, Toggle t) {
+        final boolean[] state = {on};
+        final TextView[] pill = new TextView[1];
+        LinearLayout r = row(label, null, TEXT, v -> {
+            state[0] = !state[0];
+            stylePill(pill[0], state[0]);
+            t.set(state[0]);
+        });
+        pill[0] = text("", 11, true, TEXT);
+        pill[0].setGravity(Gravity.CENTER);
+        pill[0].setMinWidth(px(64));
+        pill[0].setPadding(px(10), px(4), px(10), px(4));
+        stylePill(pill[0], on);
+        r.addView(pill[0]);
+        return this;
+    }
+
+    /** Section label between groups of rows. */
+    GbSheet header(String label) {
+        TextView h = text(label.toUpperCase(), 11, true, DIM);
+        h.setLetterSpacing(0.12f);
+        h.setPadding(px(12), px(16), 0, px(6));
+        list.addView(h);
+        return this;
+    }
+
+    GbSheet note(String s) {
+        TextView n = text(s, 12, false, DIM);
+        n.setPadding(px(12), px(2), px(12), px(8));
+        list.addView(n);
+        return this;
+    }
+
+    void show() {
+        if (!act.isFinishing()) dialog.show();
+    }
+
+    void dismiss() {
+        dialog.dismiss();
+    }
+
+    /** One-choice picker in the same style; the current value is marked. */
+    static void choose(Activity a, String title, String subtitle, String[] labels, int selected, Pick pick) {
+        GbSheet s = new GbSheet(a, title, subtitle);
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            s.action(labels[i], i == selected ? "✓" : null, () -> pick.pick(idx));
+        }
+        s.focusFirst = Math.max(0, selected);
+        s.show();
+    }
+
+    /** Yes/no question; the safe choice is focused first. */
+    public static void confirm(Activity a, String title, String message, String yes, Runnable onYes) {
+        confirm(a, title, message, yes, onYes, null);
+    }
+
+    public static void confirm(Activity a, String title, String message, String yes, Runnable onYes, Runnable onNo) {
+        GbSheet s = new GbSheet(a, title, message);
+        final boolean[] decided = {false};
+        s.action("Cancelar", null, null);
+        s.danger(yes, () -> { decided[0] = true; onYes.run(); });
+        s.dialog.setOnDismissListener(d -> { if (!decided[0] && onNo != null) onNo.run(); });
+        s.show();
+    }
+
+    private LinearLayout row(String label, String value, int color, View.OnClickListener click) {
+        LinearLayout r = new LinearLayout(act);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(px(52));
+        r.setPadding(px(14), px(6), px(14), px(6));
+        r.setFocusable(true);
+        r.setClickable(true);
+        r.setOnClickListener(click);
+
+        StateListDrawable sl = new StateListDrawable();
+        GradientDrawable on = new GradientDrawable();
+        on.setColor(0x33FFFFFF);
+        on.setCornerRadius(px(12));
+        sl.addState(new int[]{android.R.attr.state_focused}, on);
+        sl.addState(new int[]{android.R.attr.state_pressed}, on);
+        sl.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+        r.setBackground(sl);
+
+        // orange accent bar on the focused row (no border around it)
+        View accent = new View(act);
+        GradientDrawable ab = new GradientDrawable();
+        ab.setColor(ORANGE);
+        ab.setCornerRadius(px(2));
+        accent.setBackground(ab);
+        accent.setVisibility(View.INVISIBLE);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(px(4), px(22));
+        alp.rightMargin = px(12);
+        r.addView(accent, alp);
+        r.setOnFocusChangeListener((v, f) -> accent.setVisibility(f ? View.VISIBLE : View.INVISIBLE));
+
+        TextView l = text(label, 16, false, color);
+        r.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (value != null) {
+            TextView v = text(value, 14, false, DIM);
+            v.setPadding(px(10), 0, 0, 0);
+            r.addView(v);
+        }
+        list.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        rows.add(r);
+        return r;
+    }
+
+    private void stylePill(TextView p, boolean on) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(px(100));
+        g.setColor(on ? ORANGE : 0xFF3A3A3A);
+        p.setBackground(g);
+        p.setText(on ? "LIGADO" : "DESLIGADO");
+        p.setTextColor(on ? 0xFF111111 : DIM);
+    }
+
+    private TextView text(String s, int sp, boolean bold, int color) {
+        TextView t = new TextView(act);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private int px(int v) {
+        return Math.round(v * dp);
+    }
+}
