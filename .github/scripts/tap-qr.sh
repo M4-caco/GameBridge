@@ -36,7 +36,15 @@ state "tela de jogos"
 # Y on the selected game: PRO2SIR options panel
 adb shell input keyevent KEYCODE_BUTTON_Y; sleep 3
 adb exec-out screencap -p > shots/opcoes.png
-adb shell input keyevent KEYCODE_BACK; sleep 2
+# down to "Fundo", A: the submenu must open and take the controller
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+adb shell input keyevent KEYCODE_BUTTON_A; sleep 3
+adb exec-out screencap -p > shots/opcoes-fundo.png
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+adb exec-out screencap -p > shots/opcoes-fundo-2.png
+adb shell input keyevent KEYCODE_BUTTON_B; sleep 2
+adb exec-out screencap -p > shots/opcoes-volta.png
+adb shell input keyevent KEYCODE_BUTTON_B; sleep 2
 # Start screen in landscape, then the simple settings
 adb shell am start -S -n $PKG/com.limelight.PcView; sleep 6
 adb exec-out screencap -p > shots/inicio-novo.png

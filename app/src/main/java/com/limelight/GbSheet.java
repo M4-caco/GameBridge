@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PRO2SIR side panel menu: slides in from the right over a dimmed screen, same dark gray / orange look
+ * PRO2SIR menu: a centered glass card over the blurred screen, same dark gray / orange look
  * as the games screen. Built for the controller: D-pad moves, A picks, B closes (touch works too).
  * Used for every menu in the app instead of Android's generic dialogs.
  */
@@ -40,9 +40,13 @@ public final class GbSheet {
     private final float dp;
     private final List<View> rows = new ArrayList<>();
     private int focusFirst; // row focused when the panel opens
+    private final GbSheet parent; // menu this one was opened from (hidden meanwhile, back on B)
+    private static GbSheet opening; // set by sub() while it builds the next menu
 
     GbSheet(Activity a, String title, String subtitle) {
         act = a;
+        parent = opening;
+        opening = null;
         dp = a.getResources().getDisplayMetrics().density;
         dialog = new Dialog(a, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -56,7 +60,7 @@ public final class GbSheet {
         panel.setClickable(true);
         // glass: translucent panel with a thin light edge over the blurred screen (blur on Android 12+)
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xB8262626, 0xCC141414});
-        bg.setCornerRadii(new float[]{px(22), px(22), 0, 0, 0, 0, px(22), px(22)});
+        bg.setCornerRadius(px(24));
         bg.setStroke(Math.max(1, px(1)), 0x2EFFFFFF);
         panel.setBackground(bg);
         panel.setPadding(px(26), px(26), px(18), px(18));
@@ -84,16 +88,21 @@ public final class GbSheet {
         ScrollView sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(list);
-        panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        // wrap the rows, but shrink and scroll when they don't fit on screen
+        panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView hints = text("A  Escolher      B  Voltar", 11, true, 0x99FFFFFF);
         hints.setPadding(0, px(12), 0, 0);
         panel.addView(hints);
 
-        int width = Math.min(px(460), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.55f));
-        root.addView(panel, new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
+        int width = Math.min(px(520), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.6f));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        plp.topMargin = plp.bottomMargin = px(20);
+        root.addView(panel, plp);
         dialog.setContentView(root);
         dialog.setCancelable(true);
+        if (parent != null) dialog.setOnCancelListener(d -> parent.dialog.show());
+        dialog.setOnKeyListener((d, k, e) -> key(k, e));
 
         Window w = dialog.getWindow();
         if (w != null) {
@@ -112,28 +121,41 @@ public final class GbSheet {
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
-        panel.setTranslationX(width);
+        panel.setAlpha(0f);
+        panel.setScaleX(0.94f);
+        panel.setScaleY(0.94f);
         dialog.setOnShowListener(d -> {
-            panel.animate().translationX(0).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
             if (!rows.isEmpty()) rows.get(Math.min(focusFirst, rows.size() - 1)).requestFocus();
         });
     }
 
     /** A row that runs something and closes the menu. */
     GbSheet action(String label, String value, Runnable run) {
-        row(label, value, TEXT, v -> { dialog.dismiss(); if (run != null) run.run(); });
+        row(label, value, TEXT, v -> { close(); if (run != null) run.run(); });
         return this;
     }
 
     /** A row that opens another menu or picker (shows › and stays open underneath). */
     GbSheet sub(String label, String value, Runnable open) {
-        row(label, (value == null ? "" : value + "  ") + "›", TEXT, v -> open.run());
+        row(label, (value == null ? "" : value + "  ") + "›", TEXT, v -> {
+            dialog.hide();
+            opening = this;
+            try {
+                open.run();
+            } finally {
+                if (opening == this) { // nothing opened: come back
+                    opening = null;
+                    dialog.show();
+                }
+            }
+        });
         return this;
     }
 
     /** A red row for things that close or lose something. */
     GbSheet danger(String label, Runnable run) {
-        row(label, null, DANGER, v -> { dialog.dismiss(); run.run(); });
+        row(label, null, DANGER, v -> { close(); run.run(); });
         return this;
     }
 
@@ -177,6 +199,43 @@ public final class GbSheet {
 
     void dismiss() {
         dialog.dismiss();
+    }
+
+    // A choice was made: this menu and the ones it was opened from all go away.
+    private void close() {
+        dialog.dismiss();
+        if (parent != null) parent.close();
+    }
+
+    // Controller keys handled here, not left to Android's fallbacks, so every menu level behaves the same:
+    // A picks on release, B goes back, the D-pad always lands on a row.
+    private boolean key(int k, android.view.KeyEvent e) {
+        boolean up = e.getAction() == android.view.KeyEvent.ACTION_UP;
+        View f = dialog.getCurrentFocus();
+        boolean onRow = f != null && rows.contains(f);
+        switch (k) {
+            case android.view.KeyEvent.KEYCODE_BUTTON_A:
+            case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
+            case android.view.KeyEvent.KEYCODE_ENTER:
+                if (up && e.getRepeatCount() == 0 && !e.isCanceled()) {
+                    if (onRow) f.performClick();
+                    else if (!rows.isEmpty()) rows.get(0).requestFocus();
+                }
+                return true;
+            case android.view.KeyEvent.KEYCODE_BUTTON_B:
+            case android.view.KeyEvent.KEYCODE_ESCAPE:
+                if (up) dialog.cancel();
+                return true;
+            case android.view.KeyEvent.KEYCODE_DPAD_UP:
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                if (!onRow && !rows.isEmpty()) {
+                    if (!up) rows.get(0).requestFocus();
+                    return true;
+                }
+                return false;
+            default:
+                return false;
+        }
     }
 
     /** One-choice picker in the same style; the current value is marked. */
