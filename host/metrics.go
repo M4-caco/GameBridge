@@ -26,6 +26,8 @@ type Metrics struct {
 	// Desktop is true while the focused window is the desktop/shell (no game in front yet); the phone
 	// keeps its loading screen up until a game shows, so the PC's desktop is never seen.
 	Desktop bool `json:"desktop"`
+	// Tailscale address of this PC, so the phone can still find it away from home.
+	Tailscale string `json:"ts,omitempty"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -58,6 +60,7 @@ func metricsHandler(token string) http.Handler {
 		m := lastMetrics
 		metricsMu.Unlock()
 		m.Desktop = isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
+		m.Tailscale = tailscaleIP(net.InterfaceAddrs)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})
@@ -141,4 +144,19 @@ func cpuTempFrom(n lhmNode) int {
 		return -1
 	}
 	return walk(n, false, false)
+}
+
+// tailscaleIP returns this PC's IPv4 address in Tailscale's range (100.64.0.0/10), or "".
+func tailscaleIP(addrs func() ([]net.Addr, error)) string {
+	list, err := addrs()
+	if err != nil {
+		return ""
+	}
+	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
+	for _, a := range list {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && cgnat.Contains(n.IP) {
+			return n.IP.String()
+		}
+	}
+	return ""
 }

@@ -226,6 +226,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        // On mobile data (4G/5G, a hotspot, or Tailscale over them) stream lighter: 720p, 60 FPS, at most 10 Mbps
+        if (((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered()) {
+            if (prefConfig.width > 1280) {
+                prefConfig.height = prefConfig.height * 1280 / prefConfig.width;
+                prefConfig.width = 1280;
+            }
+            prefConfig.fps = Math.min(prefConfig.fps, 60);
+            prefConfig.bitrate = Math.min(prefConfig.bitrate, 10000);
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen

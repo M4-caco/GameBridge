@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -61,5 +62,25 @@ func TestCPUTempFromLHM(t *testing.T) {
 	}
 	if cpuTempFrom(lhmNode{}) != -1 {
 		t.Fatal("empty tree")
+	}
+}
+
+func TestTailscaleIP(t *testing.T) {
+	mk := func(cidrs ...string) func() ([]net.Addr, error) {
+		return func() ([]net.Addr, error) {
+			var out []net.Addr
+			for _, c := range cidrs {
+				ip, n, _ := net.ParseCIDR(c)
+				n.IP = ip
+				out = append(out, n)
+			}
+			return out, nil
+		}
+	}
+	if got := tailscaleIP(mk("192.168.0.10/24", "100.101.7.3/32")); got != "100.101.7.3" {
+		t.Fatalf("got %q", got)
+	}
+	if got := tailscaleIP(mk("192.168.0.10/24", "100.200.0.1/24")); got != "" { // 100.200 is outside 100.64/10
+		t.Fatalf("got %q", got)
 	}
 }

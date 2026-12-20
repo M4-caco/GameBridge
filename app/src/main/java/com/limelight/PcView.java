@@ -826,12 +826,52 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             ((android.widget.GridView) gbGrid).setNumColumns(Math.max(1, Math.min(4, pcGridAdapter.getCount())));
         }
 
+        gbRemote(details);
+
         if (gbAutoOpen && managerBinder != null && details.state == ComputerDetails.State.ONLINE
                 && details.pairState == PairState.PAIRED) {
             gbAutoOpen = false;
             doAppList(details, false, false);
             finish(); // back from the games screen leaves the app instead of returning here
         }
+    }
+
+    // Away from home the PC's LAN address stops answering. Try its Tailscale address (learned at home from
+    // PRO2SIR on the PC) and its name (Tailscale MagicDNS); once one answers, it is kept as the PC's manual
+    // address and polled together with the LAN one from then on.
+    private final java.util.Set<String> gbRemoteTried = new java.util.HashSet<>();
+
+    private void gbRemote(ComputerDetails d) {
+        final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
+        if (binder == null || d.uuid == null || d.serverCert == null) return; // only PCs paired with this phone
+        final android.content.SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
+        final String uuid = d.uuid;
+        if (d.state == ComputerDetails.State.ONLINE && d.activeAddress != null) {
+            final String host = d.activeAddress.address;
+            if (gbRemoteTried.add("learn")) new Thread(() -> {
+                String tok = GbHud.token(p, uuid);
+                org.json.JSONObject m = tok == null ? null : GbHud.fetch(GbHud.url(p, host, uuid), tok);
+                String ts = m == null ? "" : m.optString("ts");
+                if (!ts.isEmpty()) p.edit().putString("gb_ts_" + uuid, ts).apply();
+            }).start();
+            return;
+        }
+        if (d.state != ComputerDetails.State.OFFLINE || !gbRemoteTried.add("try")) return;
+        final java.util.List<String> hosts = new java.util.ArrayList<>();
+        String ts = p.getString("gb_ts_" + uuid, null);
+        if (ts != null) hosts.add(ts);
+        if (d.name != null && !d.name.trim().isEmpty()) hosts.add(d.name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
+        new Thread(() -> {
+            for (String h : hosts) {
+                ComputerDetails f = new ComputerDetails();
+                f.manualAddress = new ComputerDetails.AddressTuple(h, NvHTTP.DEFAULT_HTTP_PORT);
+                try {
+                    if (binder.addComputerBlocking(f)) return;
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }).start();
     }
 
     @Override
