@@ -28,6 +28,8 @@ type Metrics struct {
 	Desktop bool `json:"desktop"`
 	// Tailscale address of this PC, so the phone can still find it away from home.
 	Tailscale string `json:"ts,omitempty"`
+	// Screens on the PC (monitors plus the virtual one): the phone's "Trocar de tela" lists this many.
+	Displays int `json:"displays,omitempty"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -61,6 +63,7 @@ func metricsHandler(token string) http.Handler {
 		metricsMu.Unlock()
 		m.Desktop = isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
 		m.Tailscale = tailscaleIP(net.InterfaceAddrs)
+		m.Displays = displayCount()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})

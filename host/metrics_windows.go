@@ -13,6 +13,7 @@ import (
 var (
 	procGetSystemTimes       = kernel32.NewProc("GetSystemTimes")
 	procGlobalMemoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
+	procGetSystemMetrics     = user32.NewProc("GetSystemMetrics")
 	prevIdle, prevTotal      uint64
 )
 
@@ -53,6 +54,12 @@ func sampleMetrics() Metrics {
 	}
 	m.CPUTemp = lhmCPUTemp()
 	return m
+}
+
+// displayCount is how many screens Windows has right now (SM_CMONITORS), the virtual one included.
+func displayCount() int {
+	n, _, _ := procGetSystemMetrics.Call(80)
+	return int(n)
 }
 
 // NVIDIA's management library (installed with the driver in System32); no window, no extra process.

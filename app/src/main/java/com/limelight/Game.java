@@ -226,15 +226,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
-        // On mobile data (4G/5G, a hotspot, or Tailscale over them) stream lighter: 720p, 60 FPS, at most 10 Mbps
-        if (((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered()) {
-            if (prefConfig.width > 1280) {
-                prefConfig.height = prefConfig.height * 1280 / prefConfig.width;
-                prefConfig.width = 1280;
-            }
-            prefConfig.fps = Math.min(prefConfig.fps, 60);
-            prefConfig.bitrate = Math.min(prefConfig.bitrate, 10000);
-        }
+        gbApplyQuality(prefConfig, android.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(GB_QUALITY, "auto"),
+                ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen
@@ -512,17 +505,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
-        // Initialize touch contexts
-        for (int i = 0; i < touchContextMap.length; i++) {
-            if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
-            }
-            else {
-                touchContextMap[i] = new RelativeTouchContext(conn, i,
-                        REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
-                        streamView, prefConfig);
-            }
-        }
+        gbInitTouch();
 
         if (prefConfig.onscreenController) {
             // create virtual onscreen controller
@@ -2316,6 +2299,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void stopConnection() {
+        stopConnection(null);
+    }
+
+    // after: runs once the PC has been told the stream ended (used to reconnect with new image settings)
+    private void stopConnection(final Runnable after) {
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();
@@ -2333,6 +2321,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             new Thread() {
                 public void run() {
                     conn.stop();
+                    if (after != null) after.run();
                 }
             }.start();
         }
@@ -2771,35 +2760,131 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
     static final String[] GB_FPS = {"60", "90", "120"};
+    static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch";
+    static final String[] GB_Q = {"auto", "high", "medium", "low"};
+    static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
+
+    /**
+     * Quality of the stream (how much data it uses). Automática: as set on Wi-Fi; on mobile data (4G/5G, a hotspot,
+     * or Tailscale over them) 720p, 60 FPS, at most 10 Mbps. Média and Leve keep resolution and FPS with less data.
+     */
+    static void gbApplyQuality(PreferenceConfiguration c, String q, boolean metered) {
+        if (q.equals("medium")) c.bitrate = c.bitrate * 60 / 100;
+        else if (q.equals("low")) c.bitrate = c.bitrate * 35 / 100;
+        else if (!q.equals("high") && metered) {
+            if (c.width > 1280) {
+                c.height = c.height * 1280 / c.width;
+                c.width = 1280;
+            }
+            c.fps = Math.min(c.fps, 60);
+            c.bitrate = Math.min(c.bitrate, 10000);
+        }
+    }
+
+    // Direto (default): the PC clicks where you touch, so it lands on the screen you see. Touchpad: the finger
+    // moves the pointer like a laptop's, which can end up on a PC monitor that isn't the one being streamed.
+    private void gbInitTouch() {
+        for (int i = 0; i < touchContextMap.length; i++) {
+            if (touchContextMap[i] != null) touchContextMap[i].cancelTouch();
+            if (!prefConfig.touchscreenTrackpad) {
+                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
+            }
+            else {
+                touchContextMap[i] = new RelativeTouchContext(conn, i,
+                        REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
+                        streamView, prefConfig);
+            }
+        }
+    }
+
+    private int gbScreen = -1; // PC screen picked with "Trocar de tela" (0-based); -1 = the one the stream started on
+
+    // Apollo's own shortcut, Ctrl+Alt+Shift+F1…F12, picks which screen of the PC is streamed (it isn't passed to Windows).
+    private void gbSwitchScreen(int index) {
+        if (conn == null) return;
+        gbScreen = index;
+        final short ctrl = (short) 0x80A2, alt = (short) 0x80A4, shift = (short) 0x80A0, f = (short) (0x8000 | (0x70 + index));
+        final byte c = KeyboardPacket.MODIFIER_CTRL, ca = (byte) (c | KeyboardPacket.MODIFIER_ALT),
+                cas = (byte) (ca | KeyboardPacket.MODIFIER_SHIFT);
+        conn.sendKeyboardInput(ctrl, KeyboardPacket.KEY_DOWN, (byte) 0, (byte) 0);
+        conn.sendKeyboardInput(alt, KeyboardPacket.KEY_DOWN, c, (byte) 0);
+        conn.sendKeyboardInput(shift, KeyboardPacket.KEY_DOWN, ca, (byte) 0);
+        conn.sendKeyboardInput(f, KeyboardPacket.KEY_DOWN, cas, (byte) 0);
+        conn.sendKeyboardInput(f, KeyboardPacket.KEY_UP, cas, (byte) 0);
+        conn.sendKeyboardInput(shift, KeyboardPacket.KEY_UP, ca, (byte) 0);
+        conn.sendKeyboardInput(alt, KeyboardPacket.KEY_UP, c, (byte) 0);
+        conn.sendKeyboardInput(ctrl, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+    }
+
+    // Applies new image settings right away: ends this stream and opens it again (the game keeps running on the PC).
+    private void gbReconnect() {
+        Toast.makeText(this, "Aplicando… a imagem volta em instantes", Toast.LENGTH_SHORT).show();
+        final Intent again = new Intent(getIntent());
+        displayedFailureDialog = true; // a planned stop: no "connection ended" message
+        Runnable reopen = () -> runOnUiThread(() -> {
+            startActivity(again);
+            overridePendingTransition(0, 0);
+            finish();
+        });
+        if (connecting || connected) stopConnection(reopen);
+        else reopen.run();
+    }
 
     /** In-game menu in the PRO2SIR panel, made for the controller: D-pad moves, A picks, B closes. */
     private void gbShowGameMenu() {
         if (isFinishing()) return;
         android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
         String res = gp.getString("list_resolution", "1920x1080"), fps = gp.getString("list_fps", "120");
+        String q = gp.getString(GB_QUALITY, "auto");
+        int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
         GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
         s.action("Continuar jogando", null, null);
+
+        s.header("Tela do PC");
+        s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
+            int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
+            String[] screens = new String[n >= 2 ? Math.min(n, 12) : 3];
+            for (int i = 0; i < screens.length; i++) screens[i] = "Tela " + (i + 1);
+            GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",
+                    screens, Math.max(0, gbScreen), this::gbSwitchScreen);
+        });
+        s.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
+                GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
+                        new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
+                            gp.edit().putString(GB_TOUCH, i == 1 ? "trackpad" : "direct").apply();
+                            prefConfig.touchscreenTrackpad = i == 1;
+                            gbInitTouch();
+                        }));
+
         s.header("Na tela");
         s.toggle("Barra de desempenho", gp.getBoolean(GbHud.ON, true), on -> {
             gp.edit().putBoolean(GbHud.ON, on).apply();
             if (gbHud != null) gbHud.refreshVisibility();
         });
-        for (int i = 0; i < GbHud.KEYS.length; i++) {
-            final String key = GbHud.KEYS[i];
-            s.toggle("   " + GbHud.LABELS[i], gp.getBoolean(key, true), on -> {
-                gp.edit().putBoolean(key, on).apply();
-                if (gbHud != null) gbHud.refreshVisibility();
-            });
-        }
-        s.header("Imagem (vale ao abrir o próximo jogo)");
+        s.sub("O que aparece na barra", null, () -> {
+            GbSheet t = new GbSheet(this, "Barra de desempenho", "O que aparece");
+            for (int i = 0; i < GbHud.KEYS.length; i++) {
+                final String key = GbHud.KEYS[i];
+                t.toggle(GbHud.LABELS[i], gp.getBoolean(key, true), on -> {
+                    gp.edit().putBoolean(key, on).apply();
+                    if (gbHud != null) gbHud.refreshVisibility();
+                });
+            }
+            t.show();
+        });
+
+        s.header("Imagem (aplica na hora)");
         s.sub("Resolução", res.startsWith("1280") ? "720p" : "1080p", () ->
-                GbSheet.choose(this, "Resolução", "Vale ao abrir o próximo jogo.", GB_RES_LABEL, res.startsWith("1280") ? 0 : 1,
-                        i -> { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); s.dismiss(); gbShowGameMenu(); }));
+                GbSheet.choose(this, "Resolução", "A imagem reconecta em instantes; o jogo continua aberto.", GB_RES_LABEL, res.startsWith("1280") ? 0 : 1,
+                        i -> { if (!GB_RES[i].equals(res)) { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); gbReconnect(); } }));
         s.sub("Taxa de quadros", fps + " FPS", () -> {
             String[] labels = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
-            GbSheet.choose(this, "Taxa de quadros", "Vale ao abrir o próximo jogo.", labels, java.util.Arrays.asList(GB_FPS).indexOf(fps),
-                    i -> { GbSettingsActivity.applyVideo(gp, null, GB_FPS[i]); s.dismiss(); gbShowGameMenu(); });
+            GbSheet.choose(this, "Taxa de quadros", "A imagem reconecta em instantes; o jogo continua aberto.", labels, java.util.Arrays.asList(GB_FPS).indexOf(fps),
+                    i -> { if (!GB_FPS[i].equals(fps)) { GbSettingsActivity.applyVideo(gp, null, GB_FPS[i]); gbReconnect(); } });
         });
+        s.sub("Qualidade", GB_Q_LABEL[qi].replaceAll(" \\(.*", ""), () ->
+                GbSheet.choose(this, "Qualidade da transmissão", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
+                        GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } }));
         s.header("Sair");
         s.action("Voltar aos jogos (este continua aberto no PC)", null, this::finish);
         s.danger("Fechar o jogo", this::gbQuitGame);
@@ -2828,8 +2913,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         });
     }
 
-    public void onGbStats(float fps, float onePercentLow) {
-        if (gbHud != null) gbHud.onStats(fps, onePercentLow);
+    public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
+        if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs);
     }
 
     @Override

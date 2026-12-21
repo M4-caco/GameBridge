@@ -28,9 +28,11 @@ import java.util.Scanner;
  * Holding Select opens a menu to choose what is shown.
  */
 final class GbHud {
-    static final String ON = "gb_hud", FPS = "gb_hud_fps", LOW = "gb_hud_low", GPU = "gb_hud_gpu", CPU = "gb_hud_cpu", RAM = "gb_hud_ram";
-    static final String[] KEYS = {FPS, LOW, GPU, CPU, RAM};
-    static final String[] LABELS = {"FPS", "1% low", "GPU (temperatura e uso)", "CPU (temperatura e uso)", "Memória do PC"};
+    static final String ON = "gb_hud", FPS = "gb_hud_fps", LOW = "gb_hud_low", GPU = "gb_hud_gpu", CPU = "gb_hud_cpu", RAM = "gb_hud_ram",
+            PING = "gb_hud_ping", LAT = "gb_hud_lat";
+    static final String[] KEYS = {FPS, LOW, PING, LAT, GPU, CPU, RAM};
+    static final String[] LABELS = {"FPS", "1% low", "Ping (rede, ida e volta)", "Atraso total (estimado)", "GPU (temperatura e uso)",
+            "CPU (temperatura e uso)", "Memória do PC"};
 
     private final Activity act;
     private final SharedPreferences prefs;
@@ -39,6 +41,7 @@ final class GbHud {
     private volatile JSONObject pc;
     private volatile boolean running = true;
     private float fps = -1, low = -1;
+    private int ping = -1, lat = -1;
 
     GbHud(Activity a, FrameLayout root, String host, String pcUuid) {
         act = a;
@@ -89,10 +92,18 @@ final class GbHud {
     }
 
     // Called once a second by the decoder with what the phone measured.
-    void onStats(float fps, float onePercentLow) {
+    void onStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
         this.fps = fps;
         this.low = onePercentLow;
+        this.ping = pingMs;
+        this.lat = latencyMs;
         act.runOnUiThread(this::render);
+    }
+
+    /** How many screens the PC has (monitors plus the virtual one); 0 when PRO2SIR on the PC hasn't answered. */
+    int displays() {
+        JSONObject p = pc;
+        return p == null ? 0 : p.optInt("displays", 0);
     }
 
     void stop() {
@@ -101,7 +112,7 @@ final class GbHud {
 
     private void pollPc() {
         while (running) {
-            if (token != null && metricsUrl != null && prefs.getBoolean(ON, true)) {
+            if (token != null && metricsUrl != null) { // also when the bar is off: "Trocar de tela" uses it
                 pc = fetch(metricsUrl, token);
             }
             try {
@@ -118,6 +129,8 @@ final class GbHud {
         JSONObject p = pc;
         if (prefs.getBoolean(FPS, true)) item(sb, "FPS", fps < 0 ? "—" : String.valueOf(Math.round(fps)));
         if (prefs.getBoolean(LOW, true)) item(sb, "1%", low < 0 ? "—" : String.valueOf(Math.round(low)));
+        if (prefs.getBoolean(PING, true)) item(sb, "PING", ping < 0 ? "—" : ping + " ms");
+        if (prefs.getBoolean(LAT, true)) item(sb, "ATRASO", lat < 0 ? "—" : "~" + lat + " ms");
         if (prefs.getBoolean(GPU, true)) item(sb, "GPU", num(p, "gpuTemp", "°") + " " + num(p, "gpuUse", "%"));
         if (prefs.getBoolean(CPU, true)) {
             int ct = p == null ? -1 : p.optInt("cpuTemp", -1); // only when LibreHardwareMonitor runs on the PC

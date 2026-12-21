@@ -17,6 +17,7 @@ func unprotect(string) (string, error) { return "", errWinOnly }
 
 func readPad() (Pad, int, bool)                                          { return Pad{}, -1, false }
 func foregroundExe() string                                              { return "" }
+func displayCount() int                                                  { return 0 }
 func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }
 func pickExe() (string, bool)                                            { return "", false }
 func openAppWindow(string)                                               {}

@@ -1409,7 +1409,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 VideoStats w = new VideoStats();
                 w.add(lastWindowVideoStats);
                 w.add(activeWindowVideoStats);
-                perfListener.onGbStats(w.getFps().receivedFps, gbOnePercentLow());
+                long rttInfo = MoonBridge.getEstimatedRttInfo();
+                int ping = rttInfo == -1 ? -1 : (int) (rttInfo >> 32);
+                // Rough delay from the PC to this screen: PC capture + encode, half the round trip, phone decode
+                float dec = w.totalFramesReceived > 0 ? (float) w.decoderTimeMs / w.totalFramesReceived : 0;
+                float host = w.framesWithHostProcessingLatency > 0 ? w.totalHostProcessingLatency / 10f / w.framesWithHostProcessingLatency : 0;
+                perfListener.onGbStats(w.getFps().receivedFps, gbOnePercentLow(), ping, ping < 0 ? -1 : Math.round(host + ping / 2f + dec));
             }
             if (prefs.enablePerfOverlay) {
                 VideoStats lastTwo = new VideoStats();

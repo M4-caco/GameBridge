@@ -19,6 +19,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
     private final boolean enableAudioFx;
 
     private AudioTrack track;
+    // PRO2SIR: kept to try again when the phone refused every audio track at the start
+    private int gbChannelConfig, gbSampleRate, gbBufferSize;
+    private long gbNextRetryMs;
 
     public AndroidAudioRenderer(Context context, boolean enableAudioFx) {
         this.context = context;
@@ -101,85 +104,99 @@ public class AndroidAudioRenderer implements AudioRenderer {
         // We'll try the small buffer size first and if it fails,
         // use the recommended larger buffer size.
 
-        for (int i = 0; i < 4; i++) {
-            boolean lowLatency;
-            int bufferSize;
-
-            // We will try:
-            // 1) Small buffer, low latency mode
-            // 2) Large buffer, low latency mode
-            // 3) Small buffer, standard mode
-            // 4) Large buffer, standard mode
-
-            switch (i) {
-                case 0:
-                case 1:
-                    lowLatency = true;
-                    break;
-                case 2:
-                case 3:
-                    lowLatency = false;
-                    break;
-                default:
-                    // Unreachable
-                    throw new IllegalStateException();
-            }
-
-            switch (i) {
-                case 0:
-                case 2:
-                    bufferSize = bytesPerFrame * 2;
-                    break;
-
-                case 1:
-                case 3:
-                    // Try the larger buffer size
-                    bufferSize = Math.max(AudioTrack.getMinBufferSize(sampleRate,
-                            channelConfig,
-                            AudioFormat.ENCODING_PCM_16BIT),
-                            bytesPerFrame * 2);
-
-                    // Round to next frame
-                    bufferSize = (((bufferSize + (bytesPerFrame - 1)) / bytesPerFrame) * bytesPerFrame);
-                    break;
-                default:
-                    // Unreachable
-                    throw new IllegalStateException();
-            }
-
-            // Skip low latency options if hardware sample rate doesn't match the content
-            if (AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC) != sampleRate && lowLatency) {
-                continue;
-            }
-
-            // Skip low latency options when using audio effects, since low latency mode
-            // precludes the use of the audio effect pipeline (as of Android 13).
-            if (enableAudioFx && lowLatency) {
-                continue;
-            }
-
-            try {
-                track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency);
-                track.play();
-
-                // Successfully created working AudioTrack. We're done here.
-                LimeLog.info("Audio track configuration: "+bufferSize+" "+lowLatency);
-                break;
-            } catch (Exception e) {
-                // Try to release the AudioTrack if we got far enough
-                e.printStackTrace();
+        for (int round = 0; round < 3 && track == null; round++) {
+            if (round > 0) {
                 try {
-                    if (track != null) {
-                        track.release();
-                        track = null;
-                    }
-                } catch (Exception ignored) {}
+                    Thread.sleep(300); // the phone is often just switching speaker/headphones: give it a moment
+                } catch (InterruptedException e) {
+                    break;
+                }
             }
+            for (int i = 0; i < 4; i++) {
+                boolean lowLatency;
+                int bufferSize;
+
+                // We will try:
+                // 1) Small buffer, low latency mode
+                // 2) Large buffer, low latency mode
+                // 3) Small buffer, standard mode
+                // 4) Large buffer, standard mode
+
+                switch (i) {
+                    case 0:
+                    case 1:
+                        lowLatency = true;
+                        break;
+                    case 2:
+                    case 3:
+                        lowLatency = false;
+                        break;
+                    default:
+                        // Unreachable
+                        throw new IllegalStateException();
+                }
+
+                switch (i) {
+                    case 0:
+                    case 2:
+                        bufferSize = bytesPerFrame * 2;
+                        break;
+
+                    case 1:
+                    case 3:
+                        // Try the larger buffer size
+                        bufferSize = Math.max(AudioTrack.getMinBufferSize(sampleRate,
+                                channelConfig,
+                                AudioFormat.ENCODING_PCM_16BIT),
+                                bytesPerFrame * 2);
+
+                        // Round to next frame
+                        bufferSize = (((bufferSize + (bytesPerFrame - 1)) / bytesPerFrame) * bytesPerFrame);
+                        break;
+                    default:
+                        // Unreachable
+                        throw new IllegalStateException();
+                }
+
+                // Skip low latency options if hardware sample rate doesn't match the content
+                if (AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC) != sampleRate && lowLatency) {
+                    continue;
+                }
+
+                // Skip low latency options when using audio effects, since low latency mode
+                // precludes the use of the audio effect pipeline (as of Android 13).
+                if (enableAudioFx && lowLatency) {
+                    continue;
+                }
+
+                try {
+                    track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency);
+                    track.play();
+
+                    // Successfully created working AudioTrack. We're done here.
+                    LimeLog.info("Audio track configuration: "+bufferSize+" "+lowLatency);
+                    break;
+                } catch (Exception e) {
+                    // Try to release the AudioTrack if we got far enough
+                    e.printStackTrace();
+                    try {
+                        if (track != null) {
+                            track.release();
+                            track = null;
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+
         }
 
         if (track == null) {
-            // Couldn't create any audio track for playback
-            return -2;
+            // PRO2SIR: this used to end the stream with "error -2". Play the video without sound instead and
+            // keep trying to get an audio track every couple of seconds.
+            LimeLog.warning("No audio track yet; streaming without sound until one can be created");
+            gbChannelConfig = channelConfig;
+            gbSampleRate = sampleRate;
+            gbBufferSize = Math.max(AudioTrack.getMinBufferSize(sampleRate, channelConfig, AudioFormat.ENCODING_PCM_16BIT), bytesPerFrame * 2);
         }
 
         return 0;
@@ -187,6 +204,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void playDecodedAudio(short[] audioData) {
+        if (track == null && !gbRetryTrack()) {
+            return;
+        }
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
         if (MoonBridge.getPendingAudioDuration() < 40) {
             // This will block until the write is completed. That can cause a backlog
@@ -199,9 +219,27 @@ public class AndroidAudioRenderer implements AudioRenderer {
         }
     }
 
+    private boolean gbRetryTrack() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (gbSampleRate == 0 || now < gbNextRetryMs) return false;
+        gbNextRetryMs = now + 2000;
+        try {
+            track = createAudioTrack(gbChannelConfig, gbSampleRate, gbBufferSize, false);
+            track.play();
+            LimeLog.info("Audio track created after a retry");
+            return true;
+        } catch (Exception e) {
+            try {
+                if (track != null) track.release();
+            } catch (Exception ignored) {}
+            track = null;
+            return false;
+        }
+    }
+
     @Override
     public void start() {
-        if (enableAudioFx) {
+        if (enableAudioFx && track != null) {
             // Open an audio effect control session to allow equalizers to apply audio effects
             Intent i = new Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);
             i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, track.getAudioSessionId());
@@ -213,7 +251,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void stop() {
-        if (enableAudioFx) {
+        if (enableAudioFx && track != null) {
             // Close our audio effect control session when we're stopping
             Intent i = new Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
             i.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, track.getAudioSessionId());
@@ -224,6 +262,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void cleanup() {
+        if (track == null) return;
         // Immediately drop all pending data
         track.pause();
         track.flush();

@@ -135,7 +135,11 @@ public class GbSettingsActivity extends Activity {
                 String fps = prefs.getString(FPS, "120");
                 choice("Taxa de quadros", "Quantas imagens por segundo. 120 FPS aproveita a tela do seu celular; pede Wi-Fi 5 GHz e um PC que rode o jogo a 120.",
                         new String[]{"60 FPS", "90 FPS", "120 FPS"}, new String[]{"60", "90", "120"}, fps.equals("60") ? 0 : fps.equals("90") ? 1 : 2, v -> applyVideo(prefs, null, v));
-                note("A qualidade da transmissão (bitrate) se ajusta sozinha para a resolução e a taxa escolhidas. Vale a partir do próximo jogo que você abrir.");
+                String q = prefs.getString(Game.GB_QUALITY, "auto");
+                choice("Qualidade da transmissão", "Quanto de dados a imagem usa. Automática: a melhor no Wi-Fi e leve no 4G/5G. Leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
+                        new String[]{"Automática", "Alta", "Média", "Leve"}, Game.GB_Q, Math.max(0, java.util.Arrays.asList(Game.GB_Q).indexOf(q)),
+                        v -> prefs.edit().putString(Game.GB_QUALITY, v).apply());
+                note("Vale a partir do próximo jogo que você abrir. Durante o jogo, o menu do jogo (Voltar, Guide ou segure Select) muda isso na hora.");
                 break;
             }
             case 1: { // Desempenho
@@ -165,11 +169,17 @@ public class GbSettingsActivity extends Activity {
                 note("Fundo e logo de cada jogo: na tela de jogos, aperte Y no jogo → Personalizar.");
                 break;
             case 5: // Controles
+                String touch = prefs.getString(Game.GB_TOUCH, "direct");
+                choice("Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
+                        new String[]{"Direto", "Touchpad"}, new String[]{"direct", "trackpad"}, touch.equals("trackpad") ? 1 : 0,
+                        v -> prefs.edit().putString(Game.GB_TOUCH, v).apply());
+                section("Botões");
                 info("Trocar de jogo", "Setas, L1 e R1");
                 info("Jogar", "A");
                 info("Opções do jogo (fundo, logo, ocultar)", "Y");
                 info("Área de trabalho do PC", "X");
                 info("Menu durante o jogo", "Voltar, Guide ou segure Select");
+                info("Ver outra tela do PC", "Menu do jogo → Trocar de tela");
                 break;
             case 6: // Sobre
                 info("Versão do app", "build " + GbUpdater.currentBuild());
