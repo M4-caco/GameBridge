@@ -2843,6 +2843,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         s.header("Tela do PC");
         s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
             int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
+            if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
+                GbSheet only = new GbSheet(this, "Trocar de tela", "Só a tela do celular está ligada");
+                only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Para ver os monitores pelo celular, ligue “Deixar os monitores do PC ligados durante o jogo” no PRO2SIR do PC (Configurações → Transmissão).");
+                only.action("Entendi", null, null);
+                only.show();
+                return;
+            }
             String[] screens = new String[n >= 2 ? Math.min(n, 12) : 3];
             for (int i = 0; i < screens.length; i++) screens[i] = "Tela " + (i + 1);
             GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",

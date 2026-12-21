@@ -436,7 +436,21 @@ func (a *App) SetNight(auto bool, profile, restore string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.TuneStream(a.Cfg().Night)
+	_, err = s.TuneStream(a.Cfg().Night, a.Cfg().KeepMonitors)
+	return err
+}
+
+// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
+func (a *App) SetKeepMonitors(keep bool) error {
+	if err := a.update(func(c *Config) { c.KeepMonitors = keep }); err != nil {
+		return err
+	}
+	s, err := a.client()
+	if err != nil {
+		return err
+	}
+	c := a.Cfg()
+	_, err = s.TuneStream(c.Night, c.KeepMonitors)
 	return err
 }
 

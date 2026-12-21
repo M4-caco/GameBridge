@@ -115,7 +115,7 @@ func (u *UI) Handler() http.Handler {
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
-			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(),
+			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors,
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -159,6 +159,13 @@ func (u *UI) Handler() http.Handler {
 			return nil, err
 		}
 		return map[string]bool{"ok": true}, applyNight(u.app.path, u.app.Cfg().Night, in.On)
+	})
+	api("POST /api/screens", func(r *http.Request) (any, error) {
+		var in struct{ Keep bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.SetKeepMonitors(in.Keep)
 	})
 	api("POST /api/night/config", func(r *http.Request) (any, error) {
 		var in struct {

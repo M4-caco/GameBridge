@@ -16,10 +16,16 @@ var audioMissing atomic.Bool
 //   - host audio muted by routing it to a virtual device (Steam Streaming Speakers or VB-Cable).
 //
 // audioOK is false when no virtual device exists, so the sound keeps playing on the PC.
-func streamSettings(steamSpeakers, cable bool) (want map[string]string, audioOK bool) {
-	// ensure_primary: the virtual display becomes the main screen while streaming, so games open on it
-	// (the PC's monitor stays on as a second screen and comes back as main afterwards).
-	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled", "dd_configuration_option": "ensure_primary"}
+func streamSettings(steamSpeakers, cable, keepMonitors bool) (want map[string]string, audioOK bool) {
+	// ensure_only_display (default): while streaming the phone's virtual display is the PC's only screen, so every
+	// game opens on it, even ones that pick a monitor by number (Hogwarts Legacy's MonitorIdx). The monitors come
+	// back when the stream ends (the virtual display is removed then).
+	// ensure_primary (keepMonitors): monitors stay on as extra screens, reachable with "Trocar de tela" on the phone.
+	dd := "ensure_only_display"
+	if keepMonitors {
+		dd = "ensure_primary"
+	}
+	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled", "dd_configuration_option": dd}
 	switch {
 	case steamSpeakers: // the host's default virtual sink
 	case cable:
@@ -57,9 +63,9 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 
 // TuneStream makes sure the host uses the settings above (plus the night-mode commands);
 // restarts the host only when something changed.
-func (s *Sunshine) TuneStream(night Night) (audioOK bool, err error) {
+func (s *Sunshine) TuneStream(night Night, keepMonitors bool) (audioOK bool, err error) {
 	steam, cable := virtualAudioDevices()
-	want, audioOK := streamSettings(steam, cable)
+	want, audioOK := streamSettings(steam, cable, keepMonitors)
 	var cur map[string]any
 	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
 		return audioOK, err

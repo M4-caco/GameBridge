@@ -23,6 +23,7 @@ type Config struct {
 	Emulators        []Emulator          `json:"emulators,omitempty"`
 	Night            Night               `json:"night"`
 	MetricsToken     string              `json:"metrics_token,omitempty"` // shared with the phone via the pairing QR
+	KeepMonitors     bool                `json:"keep_monitors,omitempty"` // monitors stay on while streaming (default: only the phone's screen)
 }
 
 // Night mode: while playing on the phone, switch the PC's RGB to a dark OpenRGB profile and turn the monitor off.

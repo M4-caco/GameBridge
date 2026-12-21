@@ -320,6 +320,7 @@
       <h3>Transmissão</h3>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Conta do serviço de transmissão</div><div class="d" id="acct">—</div></div><button class="btn ghost small" id="relogin">Trocar</button></div>
+        <div class="row"><div><div class="t">Deixar os monitores do PC ligados durante o jogo</div><div class="d">Desligado (recomendado): enquanto você joga pelo celular, a tela do celular é a única do PC, então todo jogo abre nela; os monitores voltam quando você sai do jogo. Ligado: os monitores continuam ligados e dá para vê-los pelo celular em “Trocar de tela”, mas alguns jogos (como Hogwarts Legacy) podem abrir no monitor em vez do celular.</div></div><label class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Deixar os monitores do PC ligados durante o jogo"><span></span></label></div>
         <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Para ajustes avançados (codificador, áudio), o painel avançado abre no navegador e pede o mesmo usuário e senha (<span id="acctUser">—</span>).</div></div><button class="btn ghost small" data-open="sunshine">Painel avançado</button></div>
       </div>
       <h3>Modo noite</h3>
@@ -416,6 +417,7 @@ async function refresh() {
   if (document.activeElement !== $("#autoToggle")) $("#autoToggle").checked = s.autostart;
   if (s.night) {
     if (document.activeElement !== $("#nightToggle")) $("#nightToggle").checked = s.night.auto;
+    if (document.activeElement !== $("#keepMonToggle")) $("#keepMonToggle").checked = !!s.keepMonitors;
     if (document.activeElement !== $("#nightProfile")) $("#nightProfile").value = s.night.rgb_profile || "";
     if (document.activeElement !== $("#nightRestore")) $("#nightRestore").value = s.night.rgb_restore || "";
     $("#rgbState").textContent = s.openrgb ? "" : "OpenRGB não encontrado neste PC: use “Escolher OpenRGB.exe”.";
@@ -530,6 +532,7 @@ $("#updBtn").onclick = async () => {
   b.disabled = false; b.textContent = "Procurar atualização";
 };
 $("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(err => toast(err.message));
+$("#keepMonToggle").onchange = e => api("/api/screens", { Keep: e.target.checked }).then(() => toast(e.target.checked ? "Monitores ficam ligados durante o jogo (vale no próximo jogo)" : "Só a tela do celular durante o jogo (vale no próximo jogo)")).catch(err => toast(err.message));
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));
 $("#autoToggle").onchange = e => api("/api/autostart", { On: e.target.checked }).then(() => toast(e.target.checked ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows")).catch(err => toast(err.message));
