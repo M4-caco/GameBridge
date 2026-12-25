@@ -194,6 +194,14 @@ public final class GbSheet {
         return this;
     }
 
+    /** A line of text the caller keeps updating (e.g. download progress). */
+    TextView status(String s) {
+        TextView n = text(s, 15, true, TEXT);
+        n.setPadding(px(12), px(6), px(12), px(10));
+        list.addView(n);
+        return n;
+    }
+
     GbSheet note(String s) {
         TextView n = text(s, 12, false, DIM);
         n.setPadding(px(12), px(2), px(12), px(8));

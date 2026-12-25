@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
@@ -30,6 +31,7 @@ final class GbUpdater {
     private static boolean offered; // the offer is shown once per app run (unless asked from Settings)
     // The PC screen often hands over to the games screen right away: the offer goes to the latest screen.
     private static java.lang.ref.WeakReference<Activity> target;
+    private static File waitingApk; // downloaded, waiting for the "install unknown apps" permission
 
     static int currentBuild() {
         return BuildConfig.VERSION_CODE - 1000; // local builds (versionCode 315) are <= 0 and never update
@@ -39,6 +41,12 @@ final class GbUpdater {
     static void check(Activity a) {
         target = new java.lang.ref.WeakReference<>(a);
         if (currentBuild() <= 0) return;
+        if (waitingApk != null && canInstall(a)) { // back from the permission screen
+            File apk = waitingApk;
+            waitingApk = null;
+            install(a, apk);
+            return;
+        }
         if (pending > 0 && !offered) {
             offer(a, pending);
             return;
@@ -90,25 +98,75 @@ final class GbUpdater {
         s.show();
     }
 
+    // Shows the progress (15 MB can take a while on mobile data) and checks the file is complete before installing.
     private static void download(Activity a) {
-        Toast.makeText(a, "Baixando a atualização…", Toast.LENGTH_LONG).show();
+        final boolean[] cancelled = {false};
+        GbSheet s = new GbSheet(a, "Atualizando o PRO2SIR", "Baixando a nova versão. Pode continuar usando o celular.");
+        TextView st = s.status("Conectando…");
+        s.action("Cancelar", null, () -> cancelled[0] = true);
+        s.show();
         new Thread(() -> {
+            File apk = new File(new File(a.getCacheDir(), "update"), "PRO2SIR.apk");
             try {
-                File dir = new File(a.getCacheDir(), "update");
-                dir.mkdirs();
-                File apk = new File(dir, "PRO2SIR.apk");
-                try (InputStream in = open(BASE + "PRO2SIR.apk").getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                apk.getParentFile().mkdirs();
+                HttpURLConnection c = open(BASE + "PRO2SIR.apk");
+                long total = c.getContentLengthLong(), got = 0, shown = 0;
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
                     byte[] buf = new byte[64 * 1024];
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        if (cancelled[0]) return;
+                        out.write(buf, 0, n);
+                        got += n;
+                        if (got - shown > 256 * 1024 || got == total) {
+                            shown = got;
+                            final String txt = total > 0 ? (got * 100 / total) + "%  ·  " + (got >> 20) + " de " + (total >> 20) + " MB" : (got >> 20) + " MB";
+                            a.runOnUiThread(() -> st.setText(txt));
+                        }
+                    }
                 }
-                Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".gbupdate", apk);
-                Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                a.runOnUiThread(() -> a.startActivity(i));
+                if (total > 0 && got != total) throw new Exception("download incompleto (" + got + " de " + total + " bytes)");
+                a.runOnUiThread(() -> {
+                    s.dismiss();
+                    install(a, apk);
+                });
             } catch (Exception e) {
-                a.runOnUiThread(() -> Toast.makeText(a, "Não consegui baixar a atualização: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                apk.delete();
+                if (cancelled[0]) return;
+                a.runOnUiThread(() -> {
+                    s.dismiss();
+                    GbSheet f = new GbSheet(a, "Não consegui baixar", "Verifique a internet e tente de novo em Configurações → Sobre → Procurar atualização.");
+                    f.note(String.valueOf(e.getMessage()));
+                    f.action("Ok", null, null);
+                    f.show();
+                });
             }
         }).start();
+    }
+
+    private static boolean canInstall(Activity a) {
+        return android.os.Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls();
+    }
+
+    // Android only lets an app open its installer after you allow "install unknown apps" for it, once.
+    private static void install(Activity a, File apk) {
+        if (!canInstall(a)) {
+            waitingApk = apk;
+            GbSheet p = new GbSheet(a, "Falta uma permissão", "O Android precisa deixar o PRO2SIR instalar as próprias atualizações (só uma vez).");
+            p.note("Na próxima tela, ligue \u201cPermitir desta fonte\u201d (ou \u201cPermitir instalar apps\u201d) e volte para o PRO2SIR. A instalação continua sozinha.");
+            p.action("Abrir permissão", null, () -> a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + a.getPackageName()))));
+            p.action("Agora não", null, null);
+            p.show();
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(a, a.getPackageName() + ".gbupdate", apk);
+            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            a.startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(a, "O Android não abriu o instalador: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private static HttpURLConnection open(String url) throws Exception {
