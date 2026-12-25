@@ -115,7 +115,7 @@ func (u *UI) Handler() http.Handler {
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
-			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors,
+			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "remote": currentRemote(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })

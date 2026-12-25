@@ -19,6 +19,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
@@ -35,7 +36,8 @@ public class GbSettingsActivity extends Activity {
             PACING = "frame_pacing", HOST_AUDIO = "checkbox_host_audio";
     static final String SHOW_HIDDEN = "gb_show_hidden";
 
-    private static final String[] CATEGORIES = {"Imagem", "Desempenho", "Som", "Barra no jogo", "Biblioteca", "Controles", "Sobre"};
+    private static final String[] CATEGORIES = {"Imagem", "Desempenho", "Som", "Barra no jogo", "Biblioteca", "Controles", "Fora de casa", "Sobre"};
+    static final String REMOTE_ADDR = "gb_remote_addr"; // typed address of the home PC for playing away from home
 
     private SharedPreferences prefs;
     private LinearLayout nav, content;
@@ -181,7 +183,14 @@ public class GbSettingsActivity extends Activity {
                 info("Menu durante o jogo", "Voltar, Guide ou segure Select");
                 info("Ver outra tela do PC", "Menu do jogo → Trocar de tela");
                 break;
-            case 6: // Sobre
+            case 6: // Fora de casa
+                section("Jogar fora de casa");
+                note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");
+                field("Endereço da sua casa", "ex.: 189.45.10.22", prefs.getString(REMOTE_ADDR, ""),
+                        v -> prefs.edit().putString(REMOTE_ADDR, v).apply());
+                note("Depois de salvar, volte para a tela inicial: o app tenta esse endereço quando não acha o PC na rede.");
+                break;
+            case 7: // Sobre
                 info("Versão do app", "build " + GbUpdater.currentBuild());
                 button("Procurar atualização", () -> GbUpdater.checkNow(this));
                 button("Trocar de PC ou parear outro", () -> {
@@ -296,6 +305,36 @@ public class GbSettingsActivity extends Activity {
         r.addView(text(title, 15, false, GbSheet.TEXT), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.addView(text(value, 14, true, GbSheet.ORANGE));
         content.addView(r);
+    }
+
+    // A text field: A opens the keyboard; saved when you press Concluído or leave the field.
+    private void field(String title, String hint, String value, java.util.function.Consumer<String> save) {
+        TextView t = text(title, 15, true, GbSheet.TEXT);
+        t.setPadding(px(12), px(12), px(12), px(4));
+        content.addView(t);
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setSingleLine(true);
+        e.setText(value);
+        e.setHint(hint);
+        e.setHintTextColor(GbSheet.DIM);
+        e.setTextColor(GbSheet.TEXT);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        e.setPadding(px(14), px(12), px(14), px(12));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x22FFFFFF);
+        bg.setCornerRadius(px(12));
+        e.setBackground(bg);
+        Runnable store = () -> {
+            save.accept(e.getText().toString().trim());
+            Toast.makeText(this, "Endereço salvo", Toast.LENGTH_SHORT).show();
+        };
+        e.setOnEditorActionListener((v, action, ev) -> { store.run(); v.clearFocus(); return false; });
+        e.setOnFocusChangeListener((v, f) -> { if (!f && !e.getText().toString().trim().equals(value)) store.run(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = lp.rightMargin = px(12);
+        content.addView(e, lp);
     }
 
     private void button(String label, Runnable run) {

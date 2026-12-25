@@ -287,6 +287,10 @@
           <div class="pin" id="pinLine"></div>
         </div>
       </div>
+      <h3>Jogar fora de casa</h3>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">Conexão direta pela internet</div><div class="d" id="remoteText">Verificando a sua internet…</div></div></div>
+      </div>
       <h3>Barra de desempenho no jogo</h3>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">FPS, 1% low, GPU e memória</div><div class="d">Funcionam sozinhos depois de parear pelo QR code. No celular: Configurações → Barra no jogo, ou no menu do jogo (Voltar, Guide ou segure Select).</div></div></div>
@@ -428,6 +432,7 @@ async function refresh() {
   renderPair(s.pair);
   $("#fwWarn").style.display = s.streamBlocked ? "flex" : "none";
   $("#audioWarn").style.display = s.audioMissing ? "flex" : "none";
+  renderRemote(s.remote || {});
   if (s.cpuTempOK) $("#cpuTempText").textContent = "Funcionando: a temperatura da CPU aparece na barra do celular.";
   if (s.version) {
     const b = s.version.split(".").pop();
@@ -436,6 +441,17 @@ async function refresh() {
   }
   renderEmus(s.emulators);
 }
+// Away from home without a VPN: what the router/internet allow, and the address to type on the phone if needed.
+function renderRemote(r) {
+  let t;
+  if (!r.checked) t = "Verificando a sua internet…";
+  else if (r.cgnat) t = "A sua operadora compartilha o endereço de internet entre várias casas (CGNAT), então o celular não chega ao PC por IPv4 de fora de casa." + (r.ipv6 ? " Ainda dá pelo IPv6, se a rede do celular tiver IPv6: " + r.ipv6 + "." : " Peça um IP público à operadora ou use o Tailscale.");
+  else if (r.public && r.router) t = "Pronto: o roteador abriu as portas e o celular conecta sozinho fora de casa depois de abrir o app uma vez em casa. Se precisar digitar, o endereço é " + r.public + (r.ipv6 ? " (ou IPv6 " + r.ipv6 + ")" : "") + ".";
+  else if (r.public) t = "O roteador não respondeu ao UPnP, então não abriu as portas sozinho. Ligue o UPnP nas configurações do roteador, ou abra as portas TCP 47984, 47989, 48010 e UDP 47998-48000 para este PC." + (r.ipv6 ? " Pelo IPv6 pode funcionar direto: " + r.ipv6 + "." : "") + " Endereço de internet: " + r.public + ".";
+  else t = "Não deu para descobrir o endereço de internet deste PC agora. Tento de novo em alguns minutos.";
+  $("#remoteText").textContent = t;
+}
+
 function renderPair(p) {
   const box = $("#qrBox");
   if (!p || !p.pin) return;

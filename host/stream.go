@@ -25,7 +25,10 @@ func streamSettings(steamSpeakers, cable, keepMonitors bool) (want map[string]st
 	if keepMonitors {
 		dd = "ensure_primary"
 	}
-	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled", "dd_configuration_option": dd}
+	want = map[string]string{"headless_mode": "enabled", "system_tray": "disabled", "dd_configuration_option": dd,
+		// away from home without a VPN: the router opens the streaming ports (UPnP; the web panel stays LAN-only)
+		// and the service also listens on IPv6. Only phones already paired can stream.
+		"upnp": "enabled", "address_family": "both"}
 	switch {
 	case steamSpeakers: // the host's default virtual sink
 	case cable:

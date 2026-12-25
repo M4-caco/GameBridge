@@ -365,6 +365,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     @Override
     protected void onResume() {
         super.onResume();
+        gbRemoteTried.remove("try"); // back from settings maybe with a new address: try again
         GbUpdater.check(this);
 
         // Display a decoder crash notification if we've returned after a crash
@@ -836,9 +837,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
-    // Away from home the PC's LAN address stops answering. Try its Tailscale address (learned at home from
-    // PRO2SIR on the PC) and its name (Tailscale MagicDNS); once one answers, it is kept as the PC's manual
-    // address and polled together with the LAN one from then on.
+    // Away from home the PC's LAN address stops answering. Try the addresses learned at home from PRO2SIR on the
+    // PC (Tailscale, public IPv4 when the router opened the ports, IPv6), the one typed in Configurações → Fora de
+    // casa, and the PC's name (Tailscale MagicDNS); once one answers, it is kept as the PC's manual address and
+    // polled together with the LAN one from then on.
     private final java.util.Set<String> gbRemoteTried = new java.util.HashSet<>();
 
     private void gbRemote(ComputerDetails d) {
@@ -851,15 +853,25 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             if (gbRemoteTried.add("learn")) new Thread(() -> {
                 String tok = GbHud.token(p, uuid);
                 org.json.JSONObject m = tok == null ? null : GbHud.fetch(GbHud.url(p, host, uuid), tok);
-                String ts = m == null ? "" : m.optString("ts");
-                if (!ts.isEmpty()) p.edit().putString("gb_ts_" + uuid, ts).apply();
+                if (m == null) return;
+                android.content.SharedPreferences.Editor e = p.edit();
+                for (String k : new String[]{"ts", "wan", "v6"}) { // Tailscale, public IPv4 (no CGNAT), IPv6
+                    String v = m.optString(k);
+                    if (v.isEmpty()) e.remove("gb_" + k + "_" + uuid);
+                    else e.putString("gb_" + k + "_" + uuid, v);
+                }
+                e.apply();
             }).start();
             return;
         }
         if (d.state != ComputerDetails.State.OFFLINE || !gbRemoteTried.add("try")) return;
         final java.util.List<String> hosts = new java.util.ArrayList<>();
-        String ts = p.getString("gb_ts_" + uuid, null);
-        if (ts != null) hosts.add(ts);
+        for (String k : new String[]{"ts", "wan", "v6"}) {
+            String v = p.getString("gb_" + k + "_" + uuid, null);
+            if (v != null) hosts.add(v);
+        }
+        String typed = p.getString(GbSettingsActivity.REMOTE_ADDR, "");
+        if (!typed.isEmpty()) hosts.add(typed);
         if (d.name != null && !d.name.trim().isEmpty()) hosts.add(d.name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
         new Thread(() -> {
             for (String h : hosts) {
