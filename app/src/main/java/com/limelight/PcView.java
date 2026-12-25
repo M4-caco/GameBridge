@@ -844,6 +844,11 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     private final java.util.Set<String> gbRemoteTried = new java.util.HashSet<>();
 
     private void gbRemote(ComputerDetails d) {
+        gbRemote(d, false);
+    }
+
+    // report: show what each address answered (from "Tentar de novo"), so a failure says why
+    private void gbRemote(ComputerDetails d, boolean report) {
         final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
         if (binder == null || d.uuid == null || d.serverCert == null) return; // only PCs paired with this phone
         final android.content.SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
@@ -864,7 +869,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             }).start();
             return;
         }
-        if (d.state != ComputerDetails.State.OFFLINE || !gbRemoteTried.add("try")) return;
+        boolean down = d.state == ComputerDetails.State.OFFLINE || (report && d.state != ComputerDetails.State.ONLINE);
+        if (!down || !gbRemoteTried.add("try")) return;
         final java.util.List<String> hosts = new java.util.ArrayList<>();
         for (String k : new String[]{"ts", "wan", "v6"}) {
             String v = p.getString("gb_" + k + "_" + uuid, null);
@@ -873,16 +879,42 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         String typed = p.getString(GbSettingsActivity.REMOTE_ADDR, "");
         if (!typed.isEmpty()) hosts.add(typed);
         if (d.name != null && !d.name.trim().isEmpty()) hosts.add(d.name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
+        final java.security.cert.X509Certificate cert = d.serverCert;
         new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            boolean ok = false;
             for (String h : hosts) {
-                ComputerDetails f = new ComputerDetails();
-                f.manualAddress = new ComputerDetails.AddressTuple(h, NvHTTP.DEFAULT_HTTP_PORT);
+                String err = null;
                 try {
-                    if (binder.addComputerBlocking(f)) return;
-                } catch (InterruptedException e) {
-                    return;
+                    // the same check the app does, but keeping the error to show it
+                    new NvHTTP(new ComputerDetails.AddressTuple(h, NvHTTP.DEFAULT_HTTP_PORT), 0, binder.getUniqueId(), cert,
+                            PlatformBinding.getCryptoProvider(this)).getServerInfo(true);
+                } catch (Exception e) {
+                    err = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
                 }
+                if (err == null) {
+                    ComputerDetails f = new ComputerDetails();
+                    f.manualAddress = new ComputerDetails.AddressTuple(h, NvHTTP.DEFAULT_HTTP_PORT);
+                    try {
+                        ok = binder.addComputerBlocking(f);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (!ok) err = "o PC respondeu, mas a conexão segura (porta 47984) falhou";
+                }
+                log.append(h).append("\n   ").append(ok ? "conectou" : err).append("\n");
+                if (ok) break;
             }
+            if (!report) return;
+            final String text = hosts.isEmpty() ? "Nenhum endereço para tentar: digite o da sua casa em Configurações → Fora de casa." : log.toString();
+            final boolean found = ok;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                GbSheet r = new GbSheet(this, found ? "PC encontrado" : "Não conectou", found ? "Pela internet" : "O que cada endereço respondeu");
+                r.note(text);
+                r.action("Ok", null, null);
+                r.show();
+            });
         }).start();
     }
 
@@ -929,7 +961,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             s.action("Tentar de novo", null, () -> {
                 Toast.makeText(this, "Procurando o PC…", Toast.LENGTH_SHORT).show();
                 gbRemoteTried.remove("try");
-                gbRemote(d);
+                gbRemote(d, true);
             });
             s.action("Conectar de fora de casa", null, () -> startActivity(new Intent(this, GbSettingsActivity.class)));
             s.action("Ligar o PC pela rede (Wake-on-LAN)", null, () -> doWakeOnLan(d));
