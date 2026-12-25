@@ -436,7 +436,7 @@ func (a *App) SetNight(auto bool, profile, restore string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.TuneStream(a.Cfg().Night, a.Cfg().KeepMonitors)
+	_, err = s.TuneStream(a.Cfg().Night, a.Cfg().KeepMonitors, appliedPath(a.path))
 	return err
 }
 
@@ -450,7 +450,7 @@ func (a *App) SetKeepMonitors(keep bool) error {
 		return err
 	}
 	c := a.Cfg()
-	_, err = s.TuneStream(c.Night, c.KeepMonitors)
+	_, err = s.TuneStream(c.Night, c.KeepMonitors, appliedPath(a.path))
 	return err
 }
 

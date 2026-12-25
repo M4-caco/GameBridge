@@ -69,7 +69,8 @@ func (s *Sunshine) once(method, path string, body any, out any) error {
 	if err != nil {
 		return err
 	}
-	if body != nil {
+	if body != nil || method == "POST" {
+		// the service refuses POSTs without it, even with no body (/api/restart silently did nothing before)
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := s.http.Do(req)

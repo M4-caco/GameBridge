@@ -902,8 +902,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(pos);
                 if (computer.details.state == ComputerDetails.State.UNKNOWN ||
                     computer.details.state == ComputerDetails.State.OFFLINE) {
-                    // Open the context menu if a PC is offline or refreshing
-                    openContextMenu(arg1);
+                    gbPcMenu(computer);
                 } else if (computer.details.pairState != PairState.PAIRED) {
                     // Pair an unpaired machine by default
                     doPair(computer.details);
@@ -913,7 +912,44 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             }
         });
         UiHelper.applyStatusBarPadding(listView);
-        registerForContextMenu(listView);
+        listView.setOnItemLongClickListener((parent, view, pos, id) -> {
+            gbPcMenu((ComputerObject) pcGridAdapter.getItem(pos));
+            return true;
+        });
+    }
+
+    // PC options in our own menu (the old Android menu was generic and talked about NVIDIA GameStream).
+    private void gbPcMenu(final ComputerObject computer) {
+        final ComputerDetails d = computer.details;
+        boolean online = d.state == ComputerDetails.State.ONLINE;
+        GbSheet s = new GbSheet(this, d.name, !online ? (d.state == ComputerDetails.State.OFFLINE ? "PC não encontrado" : "Procurando o PC…")
+                : d.pairState == PairState.PAIRED ? "Pronto para jogar" : "Ainda não pareado");
+        if (!online) {
+            s.note("O PC precisa estar ligado, com o PRO2SIR aberto. Fora de casa o app tenta pela internet; se ainda não aprendeu o endereço, digite em Configurações → Fora de casa.");
+            s.action("Tentar de novo", null, () -> {
+                Toast.makeText(this, "Procurando o PC…", Toast.LENGTH_SHORT).show();
+                gbRemoteTried.remove("try");
+                gbRemote(d);
+            });
+            s.action("Conectar de fora de casa", null, () -> startActivity(new Intent(this, GbSettingsActivity.class)));
+            s.action("Ligar o PC pela rede (Wake-on-LAN)", null, () -> doWakeOnLan(d));
+        } else if (d.pairState != PairState.PAIRED) {
+            s.action("Parear", null, () -> doPair(d));
+        } else {
+            s.action("Abrir os jogos", null, () -> doAppList(d, false, false));
+            if (d.runningGameId != 0 && managerBinder != null) {
+                s.action("Voltar ao jogo", null, () -> ServerHelper.doStart(this, new NvApp("app", d.runningGameId, false), d, managerBinder));
+                s.danger("Fechar o jogo no PC", () -> UiHelper.displayQuitConfirmationDialog(this,
+                        () -> ServerHelper.doQuit(this, d, new NvApp("app", 0, false), managerBinder, null), null));
+            }
+        }
+        s.header("Mais");
+        s.action("Testar a conexão com a internet", null, () -> ServerHelper.doNetworkTest(this));
+        s.action("Ver detalhes", null, () -> Dialog.displayDialog(this, getResources().getString(R.string.title_details), d.toString(), false));
+        s.danger("Remover este PC", () -> UiHelper.displayDeletePcConfirmationDialog(this, d, () -> {
+            if (managerBinder != null) removeComputer(d);
+        }, null));
+        s.show();
     }
 
     public static class ComputerObject {

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 )
 
@@ -66,7 +69,9 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 
 // TuneStream makes sure the host uses the settings above (plus the night-mode commands);
 // restarts the host only when something changed.
-func (s *Sunshine) TuneStream(night Night, keepMonitors bool) (audioOK bool, err error) {
+// applied is a file remembering which of our settings the service was last restarted with, so settings
+// written but never loaded (e.g. a restart that failed) still get a restart on the next sync.
+func (s *Sunshine) TuneStream(night Night, keepMonitors bool, applied string) (audioOK bool, err error) {
 	steam, cable := virtualAudioDevices()
 	want, audioOK := streamSettings(steam, cable, keepMonitors)
 	var cur map[string]any
@@ -80,12 +85,23 @@ func (s *Sunshine) TuneStream(night Night, keepMonitors bool) (audioOK bool, err
 		}
 	}
 	next, changed := mergeConfig(cur, want)
-	if !changed {
+	wantJSON, _ := json.Marshal(want) // map keys come out sorted: stable
+	if old, _ := os.ReadFile(applied); !changed && string(old) == string(wantJSON) {
 		return audioOK, nil
 	}
-	if err := s.do("POST", "/api/config", next, nil); err != nil {
+	if changed {
+		if err := s.do("POST", "/api/config", next, nil); err != nil {
+			return audioOK, err
+		}
+	}
+	// the connection usually drops while the service restarts; only an HTTP refusal means it didn't
+	if err := s.do("POST", "/api/restart", nil, nil); err != nil && strings.Contains(err.Error(), "HTTP ") {
 		return audioOK, err
 	}
-	_ = s.do("POST", "/api/restart", nil, nil) // connection drops while the host restarts; that's expected
+	_ = os.WriteFile(applied, wantJSON, 0o600)
 	return audioOK, nil
+}
+
+func appliedPath(cfgPath string) string {
+	return filepath.Join(filepath.Dir(cfgPath), "stream-applied.json")
 }
