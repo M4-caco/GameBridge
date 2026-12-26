@@ -181,6 +181,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     };
 
     public static final String EXTRA_HOST = "Host";
+    public static final String EXTRA_GB_WATCH = "GbWatch"; // "Assistir": watch only, send no input
     public static final String EXTRA_PORT = "Port";
     public static final String EXTRA_HTTPS_PORT = "HttpsPort";
     public static final String EXTRA_APP_NAME = "AppName";
@@ -499,6 +500,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 new ComputerDetails.AddressTuple(host, port),
                 httpsPort, uniqueId, config,
                 PlatformBinding.getCryptoProvider(this), serverCert);
+        if (getIntent().getBooleanExtra(EXTRA_GB_WATCH, false)) {
+            conn.setWatchOnly();
+            Toast.makeText(this, "Assistindo: seus controles e toques não chegam ao jogo", Toast.LENGTH_LONG).show();
+        }
         controllerHandler = new ControllerHandler(this, conn, this, prefConfig);
         keyboardTranslator = new KeyboardTranslator();
 

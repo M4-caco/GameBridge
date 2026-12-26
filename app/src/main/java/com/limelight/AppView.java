@@ -939,6 +939,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         s.header("Jogo");
         if (running) {
             s.action("Voltar ao jogo", null, () -> gbAction(START_OR_RESUME_ID, app, null));
+            // someone else (a guest on another PC) may be playing it: watch without touching the game
+            s.action("Assistir (só ver, sem mexer no jogo)", null, () -> {
+                if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null || managerBinder == null) return;
+                startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true));
+            });
             s.danger("Fechar o jogo no PC", () -> gbAction(QUIT_ID, app, null));
         } else if (lastRunningAppId != 0) {
             s.action("Jogar (fecha o jogo aberto)", null, () -> gbAction(START_WITH_QUIT, app, null));

@@ -46,7 +46,8 @@ public class NvConnection {
     private String uniqueId;
     private ConnectionContext context;
     private static Semaphore connectionAllowed = new Semaphore(1);
-    private final boolean isMonkey;
+    // true: nothing is sent to the PC (UI test monkey, or PRO2SIR's "Assistir" watch-only mode)
+    private volatile boolean isMonkey;
     private final Context appContext;
 
     public NvConnection(Context appContext, ComputerDetails.AddressTuple host, int httpsPort, String uniqueId, StreamConfiguration config, LimelightCryptoProvider cryptoProvider, X509Certificate serverCert)
@@ -550,8 +551,14 @@ public class NvConnection {
         }
     }
 
+    /** PRO2SIR "Assistir": watch the stream without sending any input (no controller shows up on the PC either). */
+    public void setWatchOnly() {
+        isMonkey = true;
+    }
+
     public int sendControllerArrivalEvent(byte controllerNumber, short activeGamepadMask, byte type,
                                           int supportedButtonFlags, short capabilities) {
+        if (isMonkey) return 0;
         return MoonBridge.sendControllerArrivalEvent(controllerNumber, activeGamepadMask, type, supportedButtonFlags, capabilities);
     }
 

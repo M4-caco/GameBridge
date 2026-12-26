@@ -160,6 +160,35 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, applyNight(u.app.path, u.app.Cfg().Night, in.On)
 	})
+	api("GET /api/guests", func(r *http.Request) (any, error) {
+		s, err := u.app.client()
+		if err != nil {
+			return nil, err
+		}
+		return s.Guests()
+	})
+	api("POST /api/guests/pair", func(r *http.Request) (any, error) {
+		var in struct{ Pin, Name string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		s, err := u.app.client()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, s.PairGuest(in.Pin, in.Name)
+	})
+	api("POST /api/guests/remove", func(r *http.Request) (any, error) {
+		var in struct{ UUID string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		s, err := u.app.client()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, s.RemoveGuest(in.UUID)
+	})
 	api("POST /api/screens", func(r *http.Request) (any, error) {
 		var in struct{ Keep bool }
 		if err := body(r, &in); err != nil {

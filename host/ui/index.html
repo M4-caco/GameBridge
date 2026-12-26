@@ -287,6 +287,16 @@
           <div class="pin" id="pinLine"></div>
         </div>
       </div>
+      <h3>Convidados</h3>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">Deixar outra pessoa jogar no seu PC</div><div class="d">No PC dela, instale o Moonlight (moonlight-stream.org), adicione este PC e clique nele: aparece um PIN de 4 números. Digite o PIN aqui. O convidado só vê e abre os jogos, e joga só com controle: sem teclado, sem mouse, sem acesso ao resto do PC. Você assiste pelo celular: no jogo aberto, aperte Y → Assistir.</div></div></div>
+        <div class="row"><div style="flex:1"><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label class="field" style="flex:0 0 120px;margin:0"><span class="d">PIN</span><input id="guestPin" placeholder="1234" maxlength="4" inputmode="numeric"></label>
+          <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome</span><input id="guestName" placeholder="ex.: Ana"></label>
+          <button class="btn small" id="guestPairBtn">Parear convidado</button>
+        </div></div></div>
+        <div id="guestList"></div>
+      </div>
       <h3>Jogar fora de casa</h3>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Conexão direta pela internet</div><div class="d" id="remoteText">Verificando a sua internet…</div></div></div>
@@ -548,6 +558,26 @@ $("#updBtn").onclick = async () => {
   b.disabled = false; b.textContent = "Procurar atualização";
 };
 $("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(err => toast(err.message));
+// guests: someone else's PC (Moonlight) with controller-only access to the games
+const loadGuests = () => api("/api/guests").then(list => {
+  const box = $("#guestList");
+  box.textContent = "";
+  for (const g of list) {
+    const row = el("div", "row");
+    const txt = el("div");
+    txt.append(el("div", "t", g.name), el("div", "d", "Convidado: só jogos, só controle"));
+    const rm = el("button", "btn ghost small", "Remover");
+    rm.onclick = () => api("/api/guests/remove", { UUID: g.uuid }).then(() => { toast(g.name + " não acessa mais o PC"); loadGuests(); }).catch(err => toast(err.message));
+    row.append(txt, rm);
+    box.append(row);
+  }
+}).catch(() => {});
+$("#guestPairBtn").onclick = () => {
+  const pin = $("#guestPin").value.trim();
+  if (!/^\d{4}$/.test(pin)) return toast("Digite os 4 números do PIN que aparece no Moonlight");
+  api("/api/guests/pair", { Pin: pin, Name: $("#guestName").value }).then(() => { toast("Convidado pareado"); $("#guestPin").value = ""; loadGuests(); }).catch(err => toast(err.message));
+};
+loadGuests();
 $("#keepMonToggle").onchange = e => api("/api/screens", { Keep: e.target.checked }).then(() => toast(e.target.checked ? "Monitores ficam ligados durante o jogo (vale no próximo jogo)" : "Só a tela do celular durante o jogo (vale no próximo jogo)")).catch(err => toast(err.message));
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));
