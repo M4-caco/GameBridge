@@ -11,6 +11,8 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,6 +23,9 @@ type Sunshine struct {
 	base       string
 	user, pass string
 	http       *http.Client
+	loginMu    sync.Mutex
+	logins     atomic.Int32
+	changeMu   sync.Mutex // one change of games or settings at a time: two syncs at once would add a game twice
 }
 
 func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
@@ -33,7 +38,8 @@ func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
 		return nil, fmt.Errorf("por segurança, só é permitido o serviço de transmissão local (localhost), recebido %q", h)
 	}
 	// shortcut: Sunshine uses a self-signed cert, so verification is skipped; safe only because the host is pinned to loopback above.
-	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: nil}
+	// Idle connections are dropped early so we never write to one the service has already timed out.
+	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: nil, IdleConnTimeout: 3 * time.Second}
 	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // the host redirects to /welcome when no account exists
 	jar, _ := cookiejar.New(nil)
 	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect, Jar: jar}}, nil
@@ -42,9 +48,10 @@ func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
 // do calls the API; on 401 it logs in (the host keeps one session at a time, so the web panel
 // or another PRO2SIR window can invalidate ours) and retries once.
 func (s *Sunshine) do(method, path string, body any, out any) error {
+	seen := s.logins.Load()
 	err := s.once(method, path, body, out)
-	if err == errUnauthorized && path != "/api/login" {
-		if err = s.once("POST", "/api/login", map[string]string{"username": s.user, "password": s.pass}, nil); err == nil {
+	if err == errUnauthorized {
+		if err = s.login(seen); err == nil {
 			err = s.once(method, path, body, out)
 		}
 	}
@@ -55,6 +62,21 @@ func (s *Sunshine) do(method, path string, body any, out any) error {
 }
 
 var errUnauthorized = errors.New("401")
+
+// login opens a new session unless another call already did since the caller saw seen logins: a second one would
+// end the session that call is about to use.
+func (s *Sunshine) login(seen int32) error {
+	s.loginMu.Lock()
+	defer s.loginMu.Unlock()
+	if s.logins.Load() != seen {
+		return nil
+	}
+	if err := s.once("POST", "/api/login", map[string]string{"username": s.user, "password": s.pass}, nil); err != nil {
+		return err
+	}
+	s.logins.Add(1)
+	return nil
+}
 
 func (s *Sunshine) once(method, path string, body any, out any) error {
 	var rd io.Reader
@@ -127,6 +149,8 @@ func (s *Sunshine) apps() ([]map[string]any, error) {
 // games the user hid. It only touches apps whose names belong to scanned games (never "Desktop" etc.).
 // Apps are addressed by uuid; the list is re-read after each change.
 func (s *Sunshine) Sync(games []Game, hide []string) (res SyncResult, err error) {
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
 	find := func(apps []map[string]any, name string) int {
 		for i, a := range apps {
 			if a["name"] == name {

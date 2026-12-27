@@ -88,11 +88,7 @@ func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time
 
 // startPairing shows the QR page and approves the phone in the host; status receives progress text.
 func startPairing(c Config, status func(string)) error {
-	pass, err := unprotect(c.SunshinePassword)
-	if err != nil {
-		return err
-	}
-	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	s, err := clientFor(c)
 	if err != nil {
 		return err
 	}

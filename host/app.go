@@ -25,7 +25,9 @@ type App struct {
 	mapStop   chan struct{}
 	mapStatus string
 	pair      PairInfo
-	livePIN   string // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	sun       *Sunshine // client for the saved login; kept because a new one has to log in again
+	sunFor    [3]string // URL, user and encrypted password sun was made for
+	livePIN   string    // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.
@@ -63,13 +65,29 @@ func (a *App) update(f func(*Config)) error {
 	return SaveConfig(a.path, a.cfg)
 }
 
+// session returns the streaming service's client, with an empty password when none is saved yet.
+func (a *App) session() (*Sunshine, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := [3]string{a.cfg.SunshineURL, a.cfg.SunshineUser, a.cfg.SunshinePassword}
+	if a.sun != nil && a.sunFor == key {
+		return a.sun, nil
+	}
+	pass, perr := unprotect(key[2])
+	s, err := NewSunshine(key[0], key[1], pass)
+	if err == nil && perr == nil {
+		a.sun, a.sunFor = s, key
+	}
+	return s, err
+}
+
+// client is session for actions that need the saved login.
 func (a *App) client() (*Sunshine, error) {
-	c := a.Cfg()
-	pass, err := unprotect(c.SunshinePassword)
-	if err != nil {
+	s, err := a.session()
+	if err == nil && s.pass == "" {
 		return nil, errNeedLogin
 	}
-	return NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	return s, err
 }
 
 var errNeedLogin = errors.New("entre com o usuário e a senha do serviço de transmissão")
@@ -100,9 +118,8 @@ func (a *App) Login(user, pass string) error {
 // SunshineState is one of: ok, login, setup (no account yet), missing (not installed),
 // stopped (service off), starting (service on, not answering yet).
 func (a *App) SunshineState() (state, msg string) {
-	c := a.Cfg()
-	pass, _ := unprotect(c.SunshinePassword) // empty if not saved yet: Sunshine still tells us setup vs login
-	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	saved := a.Cfg().SunshinePassword
+	s, err := a.session() // even without a password: Sunshine still tells us setup vs login
 	if err != nil {
 		return "starting", err.Error()
 	}
@@ -116,12 +133,12 @@ func (a *App) SunshineState() (state, msg string) {
 		// never sees it. The phone pairs by QR; this login only protects the PC's local admin panel.
 		autoAccount.Lock()
 		defer autoAccount.Unlock()
-		if a.CreateAccount("pro2sir", randomSecret(), "") == nil {
+		if a.Cfg().SunshinePassword != saved || a.CreateAccount("pro2sir", randomSecret(), "") == nil { // saved: another poll just did it
 			return "ok", "serviço de transmissão conectado"
 		}
 		return "setup", "crie o usuário do serviço de transmissão"
 	case strings.Contains(err.Error(), "401"):
-		if pass == "" {
+		if s.pass == "" {
 			return "login", "entre com o usuário e a senha do serviço de transmissão"
 		}
 		return "login", "a senha do serviço de transmissão mudou; entre de novo"
@@ -162,10 +179,11 @@ func (a *App) CreateAccount(user, pass, confirm string) error {
 }
 
 func (a *App) Sync() (string, error) {
-	if _, err := a.client(); err != nil {
+	s, err := a.client()
+	if err != nil {
 		return "", err
 	}
-	return syncNow(a.path, a.Cfg())
+	return syncNow(a.path, a.Cfg(), s)
 }
 
 func (a *App) SetMapping(on bool) error {

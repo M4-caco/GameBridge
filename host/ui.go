@@ -325,9 +325,7 @@ func (u *UI) Handler() http.Handler {
 		if err := u.app.AddGame(in.Name, in.Exe); err != nil {
 			return nil, err
 		}
-		if _, err := u.app.client(); err == nil {
-			u.app.Sync() // show up on the phone right away; failures surface on the next status poll
-		}
+		u.app.Sync() // show up on the phone right away; failures surface on the next status poll
 		return map[string]bool{"ok": true}, nil
 	})
 	api("POST /api/games/hide", func(r *http.Request) (any, error) {
