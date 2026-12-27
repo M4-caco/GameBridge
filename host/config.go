@@ -27,6 +27,9 @@ type Config struct {
 	GuestOnly        bool                `json:"guest_only,omitempty"`    // this PC only plays on another one: no streaming service needed
 	GuestAddrs       []string            `json:"guest_addrs,omitempty"`   // library sharing: where the PC with the games is
 	GuestHostName    string              `json:"guest_host_name,omitempty"`
+	WebLinks         []WebLink           `json:"web_links,omitempty"` // playing from a web page: open invitations
+	WebDevices       []WebDevice         `json:"web_devices,omitempty"`
+	WebCert          string              `json:"web_cert_dpapi,omitempty"` // this PC's identity for the page (certificate and key)
 }
 
 // Night mode: while playing on the phone, switch the PC's RGB to a dark OpenRGB profile and turn the monitor off.

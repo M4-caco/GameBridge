@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PRO2SIR</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob: mediastream:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F0F0F">
+<meta name="description" content="Jogue os jogos do PC no celular, direto do navegador.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PRO2SIR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+<symbol id="logo" viewBox="20 20 68 68"><rect x="20" y="20" width="68" height="68" rx="13" fill="#1A1A1A"/><g transform="translate(54,54) scale(1.12) translate(-54,-54)"><path fill="#FF6A00" d="M30,36 h10 v36 h-10 a8,8 0 0 1 -8,-8 v-20 a8,8 0 0 1 8,-8 z"/><path fill="#FF6A00" d="M68,36 h10 a8,8 0 0 1 8,8 v20 a8,8 0 0 1 -8,8 h-10 z"/><path fill="#333333" d="M40,38 h28 v32 h-28 z"/><path fill="#262626" d="M42.5,40.5 h23 v27 h-23 z"/><path fill="#1A1A1A" d="M31,46 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0"/><path fill="#1A1A1A" d="M26.5,59.5 h9 v3 h-9 z M29.5,56.5 h3 v9 h-3 z"/><path fill="#1A1A1A" d="M77,42.6 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M73.4,46 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M80.6,46 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0 M77,49.4 m-1.9,0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0"/><path fill="#1A1A1A" d="M77,61 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0"/></g></symbol>
+<symbol id="wordmark" viewBox="0 0 1134 144"><path fill="currentColor" d="M158 61Q158 70 156 76Q154 84 150 89Q146 94 141 98Q136 102 131 104Q126 107 120 108Q115 109 110 109H51V83H110Q115 82 119 81Q123 79 126 76Q129 74 130 70Q132 66 132 61V49Q132 44 130 40Q128 36 126 33Q123 30 119 28Q115 27 110 27H51Q46 27 43 29Q41 32 41 37V144H15V37Q15 27 18 20Q22 13 27 9Q33 4 39 3Q46 1 51 1H110Q119 1 126 3Q133 5 138 9Q143 13 147 17Q151 22 153 28Q156 33 157 39Q158 44 158 49ZM336 49Q336 58 333 65Q331 72 327 77Q324 82 319 86Q314 90 308 92Q303 95 298 96Q292 97 287 97L342 144H302L247 97H229V71H287Q292 71 296 69Q300 67 303 65Q306 62 308 58Q310 54 310 49V32Q310 30 309 29Q308 28 308 27Q307 27 306 27Q305 27 304 27H218V144H192V14Q192 11 193 9Q194 6 196 4Q198 3 200 2Q203 1 205 1H304Q313 1 319 4Q325 7 328 12Q332 16 334 22Q336 27 336 32ZM524 86Q524 99 520 110Q515 121 507 129Q499 137 488 142Q477 146 464 146H429Q416 146 405 142Q394 137 386 129Q378 121 374 110Q369 99 369 86V59Q369 46 374 35Q378 24 386 16Q394 8 405 3Q416 -1 429 -1H464Q477 -1 488 3Q499 8 507 16Q515 24 520 35Q524 46 524 59ZM498 59Q498 51 496 45Q493 38 489 34Q484 30 478 27Q472 25 464 25H429Q422 25 415 27Q409 30 404 34Q400 38 398 45Q395 51 395 59V86Q395 94 398 100Q400 106 404 111Q409 115 415 118Q422 120 429 120H464Q472 120 478 118Q484 115 489 111Q493 106 496 100Q498 94 498 86ZM866 102Q866 110 864 116Q862 122 859 126Q855 131 851 134Q847 138 842 140Q838 142 833 143Q828 144 824 144H724V118H824Q831 118 836 114Q840 109 840 102Q840 98 839 95Q838 92 835 90Q833 88 830 87Q828 85 824 85H764Q758 85 750 83Q743 81 737 76Q731 71 727 63Q722 55 722 43Q722 31 727 23Q731 15 737 10Q743 5 750 3Q758 1 764 1H853V27H764Q757 27 753 31Q748 36 748 43Q748 50 753 55Q757 59 764 59H824H824Q828 59 833 60Q838 61 842 64Q847 66 851 69Q855 72 859 77Q862 82 864 88Q866 94 866 102ZM926 144H900V1H926ZM1111 49Q1111 58 1109 65Q1107 72 1103 77Q1099 82 1094 86Q1090 90 1084 92Q1079 95 1073 96Q1068 97 1063 97L1117 144H1077L1023 97H1004V71H1063Q1068 71 1072 69Q1076 67 1079 65Q1082 62 1084 58Q1085 54 1085 49V32Q1085 30 1085 29Q1084 28 1083 27Q1082 27 1081 27Q1080 27 1080 27H994V144H968V14Q968 11 969 9Q970 6 972 4Q973 3 976 2Q978 1 981 1H1080Q1088 1 1094 4Q1100 7 1104 12Q1108 16 1110 22Q1111 27 1111 32Z"/><path fill="#FF6A00" d="M689 144H557V96Q557 92 558 88Q559 84 561 80Q563 76 565 72Q568 68 572 65Q576 63 582 61Q587 59 594 59H652Q658 59 660 57Q663 54 663 49V37Q663 32 660 29Q658 27 652 27H569V1H652Q659 1 664 2Q670 4 674 7Q678 10 681 13Q684 17 685 21Q687 25 688 29Q689 34 689 37V49Q689 59 685 66Q682 73 676 77Q671 82 664 83Q658 85 652 85H594Q590 85 589 86Q587 87 586 89Q585 90 584 92Q584 94 583 96V118H689Z"/></symbol>
+</svg>
+<header>
+  <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+  <svg class="word" role="img" aria-label="PRO2SIR"><use href="#wordmark"/></svg>
+  <span id="pc" role="status"></span>
+</header>
+
+<main>
+  <section id="wait" class="card center" role="status">
+    <div class="spin" aria-hidden="true"></div>
+    <h1 id="waitTitle">Conectando ao PC…</h1>
+  </section>
+
+  <section id="help" class="card center" hidden>
+    <h1 id="helpTitle"></h1>
+    <p id="helpText"></p>
+    <ul id="helpList"></ul>
+    <button class="btn" id="retry">Tentar de novo</button>
+    <form id="paste">
+      <label for="link">Recebeu um link? Cole aqui.</label>
+      <div class="line"><input id="link" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…"><button class="btn ghost">Abrir</button></div>
+    </form>
+  </section>
+
+  <section id="library" hidden>
+    <div class="bar">
+      <h1>Jogos</h1>
+      <span id="padState" role="status"></span>
+      <label>Imagem <select id="quality"><option value="full">Tela inteira</option><option value="1080">1080p</option><option value="720">720p (internet lenta)</option></select></label>
+      <button class="btn ghost" id="iconBtn">Pôr na Tela de Início</button>
+    </div>
+    <div id="games"></div>
+    <p id="none" hidden>Nenhum jogo para mostrar ainda. No PC, abra o PRO2SIR → Biblioteca.</p>
+  </section>
+</main>
+
+<section id="stage" hidden>
+  <video id="video" playsinline autoplay muted disableremoteplayback></video>
+  <div id="over">
+    <h1 id="overTitle"></h1>
+    <p id="overText"></p>
+    <div class="btns"><button class="btn" id="full">Jogar em tela cheia</button><button class="btn ghost" id="leave">Sair do jogo</button></div>
+  </div>
+</section>
+
+<dialog id="ask"><form method="dialog"><h1 id="askTitle"></h1><p id="askText"></p><div class="btns"><button class="btn" value="ok" id="askOk"></button><button class="btn ghost" value="">Voltar</button></div></form></dialog>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+// PRO2SIR on the phone. This page has no secrets and no server: it talks straight to the PC over WebRTC.
+// The link's part after "#" never leaves the phone; it says where the PC is, which certificate it must show, and
+// carries a secret that works once. From then on the phone has a key of its own.
+const $ = s => document.querySelector(s);
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const sha256 = async b => new Uint8Array(await crypto.subtle.digest("SHA-256", b));
+const colons = fp => hex(fp).toUpperCase().match(/../g).join(":");
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, msg));
+}
+
+// ---- what the phone remembers: one entry for each PC, by its certificate
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open("pro2sir", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("pcs", { keyPath: "id" });
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const inDB = async (mode, f) => { const s = (await db).transaction("pcs", mode).objectStore("pcs"); return new Promise((ok, no) => { const r = f(s); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+const remember = pc => inDB("readwrite", s => s.put({ ...pc, used: Date.now() }));
+const forget = pc => inDB("readwrite", s => s.delete(pc.id));
+const lastPC = async () => (await inDB("readonly", s => s.getAll())).sort((a, b) => b.used - a.used)[0];
+
+// ---- the link (encodeLink in host/web.go)
+function readLink(text) {
+  try {
+    const b = unb64(text.slice(text.indexOf("#") + 1).trim());
+    if (b[0] !== 1 || b.length < 56) return null;
+    const link = { port: b[1] << 8 | b[2], fp: b.slice(3, 35), secret: b.slice(35, 51), addrs: [] };
+    for (let i = 51; i < b.length;) {
+      const n = b[i] === 4 ? 4 : 16, ip = b.slice(i + 1, i + 1 + n);
+      if (ip.length !== n) return null;
+      link.addrs.push(n === 4 ? ip.join(".") : hex(ip).match(/.{4}/g).join(":"));
+      i += 1 + n;
+    }
+    return link;
+  } catch { return null; }
+}
+
+// ---- the connection
+class Refused extends Error {}
+class Unreachable extends Error {}
+
+let conn = null; // the live connection
+class Connection {
+  // open connects as id (a link or this phone's key), known to the PC by its knock.
+  async open({ fp, port, addrs, id, knock }) {
+    const pc = this.pc = new RTCPeerConnection({ bundlePolicy: "max-bundle" });
+    this.ctl = pc.createDataChannel("control", { negotiated: true, id: 0 });
+    this.pad = pc.createDataChannel("pad", { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+    this.pad.binaryType = this.ctl.binaryType = "arraybuffer";
+    this.waiting = new Map(); this.closed = false; this.fp = fp;
+    this.ctl.onmessage = e => this.hear(e.data);
+    await pc.setLocalDescription();
+    const mine = /a=fingerprint:sha-256 ([0-9A-F:]+)/i.exec(pc.localDescription.sdp)[1];
+    this.myFP = Uint8Array.from(mine.split(":"), x => parseInt(x, 16));
+    const name = id + "/" + hex(crypto.getRandomValues(new Uint8Array(8)));
+    const challenge = this.next("challenge");
+    // the PC's half, written here: only a PC with this very certificate can finish the handshake
+    await pc.setRemoteDescription({ type: "answer", sdp: ["v=0", "o=- 1 1 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "a=ice-lite",
+      "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", "a=mid:" + /a=mid:(\S+)/.exec(pc.localDescription.sdp)[1],
+      "a=ice-ufrag:" + name, "a=ice-pwd:" + knock, "a=fingerprint:sha-256 " + colons(fp), "a=setup:passive", "a=sctp-port:5000", "a=max-message-size:65536",
+      ...addrs.map((a, i) => `a=candidate:${i + 1} 1 udp ${2130706431 - i * 256} ${a} ${port} typ host`), "a=end-of-candidates", ""].join("\r\n") });
+    const c = await Promise.race([challenge, wait(9000)]);
+    if (!c) { this.close(); throw new Unreachable(); }
+    pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(pc.connectionState)) this.lost(); };
+    this.ctl.onclose = () => this.lost();
+    return unb64(c.challenge);
+  }
+  lost() { if (this.closed) return; this.close(); if (conn === this) onLost(); }
+  close() { this.closed = true; this.pc.close(); for (const w of this.waiting.values()) w.no(new Unreachable()); this.waiting.clear(); }
+  send(o) { if (this.ctl.readyState === "open") this.ctl.send(JSON.stringify(o)); }
+  next(t) { return new Promise((ok, no) => this.waiting.set(t, { ok, no })); }
+  ask(o, answer = o.t) { const p = this.next(answer); this.send(o); return p; }
+  hear(data) {
+    if (typeof data !== "string") { // a piece of a cover
+      const c = this.cover; if (!c) return;
+      c.parts.push(data); c.left -= data.byteLength;
+      if (c.left <= 0) { this.cover = null; this.waiting.get("cover")?.ok(new Blob(c.parts)); }
+      return;
+    }
+    const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
+    if (m.t === "ended") return onEnded(m.msg);
+    if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
+    const w = this.waiting.get(t); this.waiting.delete(t);
+    if (!w) return;
+    if (m.t === "refused") w.no(new Refused(m.msg)); else if (m.t === "error") w.no(new Error(m.msg)); else w.ok(m.t === "cover" ? null : m);
+  }
+  // transcript in host/web.go: ties the proof to this connection alone
+  async transcript(challenge, pub) { return join(utf8("PRO2SIR web 1\0"), challenge, this.fp, this.myFP, await sha256(pub)); }
+}
+
+const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, msg));
+
+async function enterWithLink(link) {
+  const c = new Connection(), id = hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
+  const knock = b64(await hmac(link.secret, utf8("knock"))).replace(/=+$/, "");
+  const challenge = await c.open({ ...link, id, knock });
+  const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]); // can't be copied out of this phone
+  const pub = new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey)), msg = await c.transcript(challenge, pub);
+  const w = await c.ask({ t: "hello", hello: { id, pub: b64(pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(keys.privateKey, msg)) } }, "welcome");
+  const pc = { id: hex(link.fp), fp: link.fp, port: link.port, addrs: w.addrs, key: keys.privateKey, pub, keyID: w.key, knock: w.knock, link: id };
+  await remember(pc);
+  return ready(c, w, pc);
+}
+
+async function enterAgain(pc) {
+  const c = new Connection();
+  const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock });
+  const w = await c.ask({ t: "hello", hello: { id: pc.keyID, sig: b64(await sign(pc.key, await c.transcript(challenge, pc.pub))) } }, "welcome");
+  if (w.addrs.length) pc.addrs = w.addrs; // the PC's address may have changed since
+  await remember(pc);
+  return ready(c, w, pc);
+}
+
+// ready also prepares picture and sound, so a game opens faster.
+async function ready(c, welcome, pc) {
+  c.known = pc; c.welcome = welcome;
+  c.media = new MediaStream();
+  c.pc.ontrack = e => {
+    if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
+    if ("playoutDelayHint" in e.receiver) e.receiver.playoutDelayHint = 0;
+    c.media.addTrack(e.track);
+  };
+  c.pc.addTransceiver("video", { direction: "recvonly" }); c.pc.addTransceiver("audio", { direction: "recvonly" });
+  await c.pc.setLocalDescription();
+  const a = await c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp });
+  await c.pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
+  conn = c;
+}
+
+// ---- screens
+const show = id => ["wait", "help", "library"].forEach(s => $("#" + s).hidden = s !== id);
+const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
+function help(title, text, list = [], retry) {
+  $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
+  $("#helpList").replaceChildren(...list.map(t => el("li", t))); $("#helpList").hidden = !list.length;
+  $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
+}
+let toastT;
+const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
+
+async function start() {
+  const link = location.hash.length > 1 ? readLink(location.hash) : null;
+  waiting("Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
+  try {
+    if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", "Abra este link no Safari, com o iPhone atualizado.");
+    let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
+    const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
+    if (link && known?.link !== linkID) await enterWithLink(link); // a link that wasn't used on this phone yet
+    else if (known) await enterAgain(known);
+    else return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
+  } catch (e) {
+    if (e instanceof Refused) return help("Este celular não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
+    if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
+    if (!navigator.onLine) return help("Este celular está sem internet", "Ligue o Wi-Fi ou os dados móveis.", [], start);
+    return help("Não consegui chegar ao PC", "", [
+      "O PC precisa estar ligado, com o PRO2SIR aberto.",
+      "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
+      "Fora de casa, a internet dos dois lados precisa deixar os aparelhos se falarem direto. Teste com outra rede, por exemplo os dados móveis.",
+      link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : "Se o dono do PC removeu este celular, peça um link novo."], start);
+  }
+  $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
+  await library();
+}
+
+const covers = new Map();
+async function library() {
+  show("library");
+  const c = conn, { games } = await c.ask({ t: "games" });
+  $("#none").hidden = games.length > 0;
+  const tiles = games.map(g => {
+    const b = el("button"), cover = el("div", g.name.trim()[0]?.toUpperCase());
+    b.className = "game"; cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
+    b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", "Aberto agora"));
+    b.onclick = () => play(g);
+    return { g, b, cover };
+  });
+  $("#games").replaceChildren(...tiles.map(t => t.b));
+  for (const { g, cover } of tiles) { // one at a time, so a tap on a game never waits behind pictures
+    if (!g.cover) continue;
+    if (!covers.has(g.id)) { while (game && !c.closed) await wait(500); if (c.closed) return; covers.set(g.id, await c.ask({ t: "cover", id: g.id }).then(b => b && URL.createObjectURL(b), () => null)); }
+    if (covers.get(g.id)) { const i = el("img"); i.alt = ""; i.src = covers.get(g.id); cover.replaceChildren(i); }
+  }
+}
+
+const ask = (title, text, ok) => new Promise(done => {
+  const d = $("#ask"); $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askOk").textContent = ok;
+  d.returnValue = ""; d.onclose = () => done(d.returnValue === "ok"); d.showModal();
+});
+
+// ---- the game
+const video = $("#video"), stage = $("#stage");
+let game = null, lock = null;
+
+// The iPhone lets only a <video> fill the screen, only from a tap, and only once it has a picture. So the video always
+// has one: a black "opening" card, which gives way to the game's own picture without leaving full screen.
+const card = document.createElement("canvas"); card.width = 1280; card.height = 592;
+const cardStream = card.captureStream ? card.captureStream(10) : null;
+function drawCard(text) {
+  const g = card.getContext("2d"); g.fillStyle = "#0F0F0F"; g.fillRect(0, 0, 1280, 592);
+  g.fillStyle = "#FF6A00"; g.fillRect(600, 360, 80, 6);
+  g.fillStyle = "#F2F2F2"; g.font = "700 44px -apple-system, system-ui, sans-serif"; g.textAlign = "center"; g.fillText(text, 640, 310, 1200);
+}
+let cardT;
+function showCard(text) {
+  clearInterval(cardT); drawCard(text); cardT = setInterval(() => drawCard(text), 200); // a still canvas sends no pictures
+  if (video.srcObject !== cardStream) video.srcObject = cardStream;
+  video.play().catch(() => {});
+}
+
+const inFull = () => !!(document.fullscreenElement || video.webkitDisplayingFullscreen);
+async function goFull() {
+  try {
+    if (inFull()) return;
+    if (document.fullscreenEnabled) { await stage.requestFullscreen({ navigationUI: "hide" }); screen.orientation?.lock?.("landscape").catch(() => {}); }
+    else video.webkitEnterFullscreen();
+  } catch (e) { console.warn("tela cheia:", e); }
+  overlay();
+}
+function overlay() {
+  const live = !game || inFull() || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
+  stage.classList.toggle("live", live);
+  $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
+}
+
+function size() {
+  const w = Math.max(screen.width, screen.height) * devicePixelRatio, h = Math.min(screen.width, screen.height) * devicePixelRatio;
+  const q = $("#quality").value, near = conn.welcome.near;
+  let k = q === "720" ? 720 / h : q === "1080" || !near ? 1080 / h : 1;
+  k = Math.min(k, 1, 3840 / w);
+  const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
+  return { w: W, h: H, fps: 60, kbps: Math.round(W * H * 60 * (near ? 0.13 : 0.06) / 1000) };
+}
+
+async function play(g, force) {
+  const c = conn;
+  if (!c || c.closed) return start();
+  game = { id: g.id, name: g.name, live: false }; stage.hidden = false;
+  video.muted = false; video.play().catch(() => {});
+  goFull(); showCard("Abrindo " + g.name + "…"); overlay();
+  navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
+  try {
+    c.send({ t: "play", Play: { game: g.id, force: !!force, ...size() } });
+    await c.next("playing");
+  } catch (e) {
+    leave(true);
+    if (e.message.startsWith("busy:")) { if (await ask("Fechar o jogo que está aberto?", `${e.message.slice(5)} está aberto no PC. O que não foi salvo nele se perde.`, "Fechar e abrir " + g.name)) play(g, true); return; }
+    if (!(e instanceof Unreachable)) toast(e.message);
+    return;
+  }
+  const seen = c.pc.getReceivers().find(r => r.track.kind === "video");
+  for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) { // the first real picture
+    const n = [...(await seen.getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
+    if (game === mine && n > (c.before || 0)) {
+      clearInterval(cardT); video.srcObject = c.media; video.play().catch(() => {});
+      game.live = true; overlay();
+    }
+  }
+}
+
+async function leave(quiet) {
+  if (!game) return;
+  game = null; clearInterval(cardT);
+  if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  stage.hidden = true; lock?.release().catch(() => {}); lock = null;
+  sendPads(true);
+  if (!conn || conn.closed) return;
+  if (!quiet) conn.send({ t: "stop" });
+  conn.before = [...(await conn.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video")?.framesDecoded || 0;
+  showCard("PRO2SIR");
+  if (!quiet) library().catch(() => {});
+}
+function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
+function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
+
+$("#full").onclick = goFull; $("#leave").onclick = () => leave();
+video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
+for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
+document.addEventListener("fullscreenchange", overlay);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (game) { video.play().catch(() => {}); navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {}); }
+});
+
+// ---- controllers. A timer, not requestAnimationFrame: that one stops while the iPhone's own player is on screen.
+let seq = 0, lastPads = "", lastSent = 0, exitAt = 0, nav = {};
+const pads = () => [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected).slice(0, 4);
+function sendPads(none) {
+  const list = none ? [] : pads(), v = new DataView(new ArrayBuffer(2 + 15 * list.length));
+  const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
+  list.forEach((p, i) => {
+    const at = 2 + 15 * i; let bits = 0;
+    p.buttons.forEach((b, n) => { if (n < 17 && b.pressed) bits |= 1 << n; });
+    v.setUint8(at, i); v.setUint32(at + 1, bits >>> 0);
+    v.setUint8(at + 5, Math.round((p.buttons[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((p.buttons[7]?.value || 0) * 255));
+    [0, 1, 2, 3].forEach(n => v.setInt16(at + 7 + 2 * n, axis(p.axes[n])));
+  });
+  const now = performance.now(), sig = new Uint8Array(v.buffer, 2).join();
+  if (sig === lastPads && now - lastSent < 50 && !none) return; // again now and then: packets may get lost
+  lastPads = sig; lastSent = now; seq = seq + 1 & 0xffff; v.setUint16(0, seq);
+  if (conn?.pad.readyState === "open") conn.pad.send(v.buffer);
+}
+setInterval(() => {
+  const p = pads()[0];
+  if (game) {
+    sendPads();
+    const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed); // LB + RB + Select + Start
+    if (!out) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; leave(); }
+    return;
+  }
+  if (p) navigate(p);
+}, 4);
+function navigate(p) {
+  const x = p.axes[0] || 0, y = p.axes[1] || 0, on = { a: p.buttons[0]?.pressed, up: p.buttons[12]?.pressed || y < -.6, down: p.buttons[13]?.pressed || y > .6, left: p.buttons[14]?.pressed || x < -.6, right: p.buttons[15]?.pressed || x > .6 };
+  const now = performance.now();
+  for (const k in on) {
+    if (!on[k]) { nav[k] = 0; continue; }
+    if (nav[k] && (k === "a" || now < nav[k])) continue;
+    nav[k] = now + (nav[k] ? 130 : 350);
+    if (k === "a") document.activeElement?.click?.(); else move(k);
+  }
+}
+function move(dir) {
+  const all = [...document.querySelectorAll("button, select, input")].filter(e => e.offsetParent && (!$("#ask").open || $("#ask").contains(e)));
+  const now = document.activeElement, from = all.includes(now) ? now.getBoundingClientRect() : null;
+  if (!from) return ($(".game") || all[0])?.focus();
+  const v = dir === "up" || dir === "down", sign = dir === "up" || dir === "left" ? -1 : 1;
+  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], [fx, fy] = mid(from);
+  let best = null, bestD = Infinity;
+  for (const e of all) {
+    const [ex, ey] = mid(e.getBoundingClientRect()), ahead = (v ? ey - fy : ex - fx) * sign, side = Math.abs(v ? ex - fx : ey - fy);
+    if (ahead > 8 && ahead + side * 3 < bestD) { best = e; bestD = ahead + side * 3; }
+  }
+  best?.focus(); best?.scrollIntoView({ block: "nearest" });
+}
+const padText = () => $("#padState").textContent = pads().length ? "Controle conectado" : "Ligue o controle por Bluetooth e aperte um botão";
+addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
+
+// ---- the rest
+$("#paste").onsubmit = e => {
+  e.preventDefault();
+  const text = $("#link").value;
+  if (!readLink(text)) return toast("Isto não é um link do PRO2SIR.");
+  history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); start();
+};
+// The Home Screen icon has storage of its own on the iPhone, so it needs a link of its own: it goes in the address the icon keeps.
+$("#iconBtn").hidden = matchMedia("(display-mode: standalone)").matches || navigator.standalone !== false;
+$("#iconBtn").onclick = async () => {
+  try {
+    const { url } = await conn.ask({ t: "icon" });
+    history.replaceState(null, "", url.slice(url.indexOf("#")));
+    await ask("Falta um passo", "Toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”. Abra pelo ícone nos próximos 10 minutos: depois disso ele conecta sozinho sempre.", "Entendi");
+  } catch (e) { toast(e.message || "Não deu certo agora."); }
+};
+addEventListener("hashchange", () => { conn?.close(); conn = null; start(); });
+$("#quality").value = localStorage.getItem("quality") || "full";
+$("#quality").onchange = () => localStorage.setItem("quality", $("#quality").value);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+navigator.storage?.persist?.();
+showCard("PRO2SIR");
+start();
