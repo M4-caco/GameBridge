@@ -79,7 +79,7 @@ Decisões técnicas:
 1. No PC: PRO2SIR → Celular → **iPhone** → **Conectar iPhone**. Aponte a câmera do iPhone para o QR code: ele abre o **Moonlight** (gratuito) na App Store. Instale.
 2. Com o iPhone no Wi-Fi de casa, abra o Moonlight e toque em **Permitir** quando ele pedir acesso à rede local.
 3. Toque no seu PC. Aparece um número de 4 dígitos: digite no PRO2SIR e clique em **Conectar**. Se o PC não aparecer, toque em **Add Host Manually** e digite o endereço mostrado no PRO2SIR.
-4. No Moonlight, toque na engrenagem e, em **Resolution**, escolha **Full** (a tela inteira do iPhone). **1080p** também serve, mas deixa faixas pretas dos lados, porque a tela do iPhone é mais larga.
+4. No Moonlight, toque em **Settings** e, em **Resolution**, escolha **Full** (a tela inteira do iPhone). **1080p** também serve, mas deixa faixas pretas dos lados, porque a tela do iPhone é mais larga.
 5. Toque no PC e escolha o jogo. Ele abre deitado e em tela cheia. Para sair: deslize a partir da borda esquerda, ou segure Select + Start + LB + RB no controle.
 
 Isso é feito uma vez só. O iPhone recebe os mesmos jogos e as mesmas permissões do celular Android do dono. O iPhone de outra pessoa entra como convidado: Outro PC → Deixar alguém jogar aqui → **Convidar um iPhone, Mac, Linux ou TV**.
