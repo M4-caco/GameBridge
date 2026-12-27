@@ -199,8 +199,8 @@ func pairedErr(addr string) error {
 	if err != nil {
 		return err
 	}
-	var i hostInfo
-	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo", &i); err != nil {
+	var i hostInfo // the service only says "paired" when asked with an id (any)
+	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo?uniqueid=0123456789ABCDEF", &i); err != nil {
 		return err
 	}
 	if i.Paired != "1" {
