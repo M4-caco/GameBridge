@@ -61,7 +61,7 @@ func needs(guestOnly bool, p pcParts) []Need {
 			gpu.Desc += fmt.Sprintf(", driver de %02s/%s", d[0], d[2])
 		}
 	}
-	remote := Need{"remote", "Jogar em outro PC", "Abre os jogos do outro PC neste aqui (Moonlight, gratuito).", moonlightReady(), "install"}
+	remote := Need{"remote", "Jogar em outro PC", "Abre os jogos do outro PC neste aqui.", moonlightReady(), "install"}
 	if guestOnly {
 		return []Need{remote, gpu, win}
 	}

@@ -356,6 +356,8 @@ func (a *App) GuestPlay(game string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go cmd.Wait()
+	done := make(chan struct{})
+	go func() { cmd.Wait(); close(done) }()
+	go brandProcess(uint32(cmd.Process.Pid), game, done)
 	return nil
 }

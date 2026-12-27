@@ -87,3 +87,23 @@ func TestWindowIdentity(t *testing.T) {
 	}
 	t.Fatalf("window not recognised as PRO2SIR: id %q icon %#x", id, icon)
 }
+
+// The program that shows another PC's game must appear as PRO2SIR, with the game's name.
+func TestBrandProcess(t *testing.T) {
+	cmd := exec.Command("charmap.exe")
+	if err := cmd.Start(); err != nil {
+		t.Skip(err)
+	}
+	defer cmd.Process.Kill()
+	done := make(chan struct{})
+	defer close(done)
+	go brandProcess(uint32(cmd.Process.Pid), "Jogo Teste", done)
+	name, _ := windows.UTF16PtrFromString("Jogo Teste")
+	for i := 0; i < 40; i++ {
+		time.Sleep(250 * time.Millisecond)
+		if hwnd, _, _ := findWindow.Call(0, uintptr(unsafe.Pointer(name))); hwnd != 0 {
+			return
+		}
+	}
+	t.Fatal("the window kept its own name")
+}

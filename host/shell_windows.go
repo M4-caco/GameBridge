@@ -46,6 +46,7 @@ var (
 	propertyStoreOfWindow = windows.NewLazySystemDLL("shell32.dll").NewProc("SHGetPropertyStoreForWindow")
 	findWindow            = user32.NewProc("FindWindowW")
 	sendMessage           = user32.NewProc("SendMessageW")
+	setWindowText         = user32.NewProc("SetWindowTextW")
 	extractIcons          = user32.NewProc("PrivateExtractIconsW")
 )
 
@@ -131,6 +132,32 @@ func brandWindow(title string) {
 			return
 		}
 		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+// brandProcess makes every window of the program that shows another PC's game look like PRO2SIR, with the game's name.
+// That program opens more than one while it connects, so this goes on until it closes.
+func brandProcess(pid uint32, title string, done <-chan struct{}) {
+	name, _ := windows.UTF16PtrFromString(title)
+	branded := map[windows.HWND]bool{}
+	each := syscall.NewCallback(func(hwnd windows.HWND, _ uintptr) uintptr {
+		var owner uint32
+		if windows.GetWindowThreadProcessId(hwnd, &owner); owner == pid && windows.IsWindowVisible(hwnd) {
+			if !branded[hwnd] {
+				branded[hwnd] = true
+				setWindowIdentity(uintptr(hwnd), installedExe())
+			}
+			setWindowText.Call(uintptr(hwnd), uintptr(unsafe.Pointer(name)))
+		}
+		return 1
+	})
+	for {
+		windows.EnumWindows(each, nil)
+		select {
+		case <-done:
+			return
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
 }
 

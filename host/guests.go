@@ -30,12 +30,12 @@ func (s *Sunshine) PairPIN(pin, name string) error {
 		return err
 	}
 	if !accepted {
-		return errors.New("nenhum aparelho está esperando esse número: no Moonlight, toque de novo neste PC e digite aqui o número novo")
+		return errors.New("nenhum aparelho está esperando esse número: no aparelho, toque de novo neste PC e digite aqui o número novo")
 	}
 	if !s.newClient(before, s.acceptWait) { // a wrong PIN is accepted too: only the list tells
 		// shortcut: only for the App Store's 9.0.2; a later one with its own uniqueid needs one more try after a wrong PIN
 		clearPairing("localhost", sharedUID)
-		return errors.New("o número não bateu: no Moonlight, toque de novo neste PC e digite aqui o número novo")
+		return errors.New("o número não bateu: no aparelho, toque de novo neste PC e digite aqui o número novo")
 	}
 	return s.TrustClients()
 }
