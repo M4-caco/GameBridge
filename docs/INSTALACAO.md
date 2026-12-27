@@ -60,3 +60,16 @@ Em `profiles`, `process` é o nome do executável do jogo (veja "Janela ativa" n
 ## Me envie o resultado
 
 O que funcionou ou falhou em cada passo, a saída de `gamebridge-cli scan` / `sync` / `pad`, e a latência que o Moonlight mostra. É com isso que eu sigo para as fases 3 e 4.
+
+## Jogar no PC de outra pessoa (convidado)
+
+1. No PC com os jogos: PRO2SIR → Celular → Convidados → **Criar código** → **Copiar mensagem** e mande para a pessoa.
+2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar a mensagem inteira em **Outro PC**.
+
+Decisões técnicas:
+
+- O código (`PRO2SIR-` + base32) leva os endereços do PC (rede local, IPv6 fixo, IPv4 público quando não há CGNAT), o PIN de uso único e uma soma de verificação. Vale 10 minutos; criar outro código ou QR cancela o anterior.
+- Nada passa por servidor nosso. Entre casas diferentes é preciso IPv6 nas duas pontas ou portas abertas no roteador (UPnP).
+- O convidado recebe só as permissões de listar, ver, abrir jogos e usar controle (`permGuest`).
+- O PC convidado usa o Moonlight portátil oficial, baixado para a pasta do PRO2SIR; o pareamento roda sem janela e a lista de jogos é lida direto do serviço, com o certificado fixado.
+- O job **Teste real** do CI instala o serviço num Windows, pareia, lista, abre um jogo, remove o convidado e pareia de novo.
