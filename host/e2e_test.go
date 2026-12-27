@@ -3,6 +3,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,8 @@ func TestGuestPairingForReal(t *testing.T) {
 	start := time.Now()
 	name, err := guest.GuestConnect("Instale o PRO2SIR e cole: " + code)
 	if err != nil {
+		b, _ := os.ReadFile(filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini"))
+		t.Logf("%.900q", b) // throwaway keys of a CI machine
 		t.Fatal(err)
 	}
 	t.Logf("paired with %s in %s ", name, time.Since(start).Round(time.Second))

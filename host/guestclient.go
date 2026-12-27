@@ -191,13 +191,22 @@ func guestHTTP() (*http.Client, error) {
 	}}}, nil
 }
 
-func guestPaired(addr string) bool {
+func guestPaired(addr string) bool { return pairedErr(addr) == nil }
+
+// pairedErr is nil when the PC at addr accepts this one, else why not.
+func pairedErr(addr string) error {
 	cl, err := guestHTTP()
 	if err != nil {
-		return false
+		return err
 	}
 	var i hostInfo
-	return getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo", &i) == nil && i.Paired == "1"
+	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo", &i); err != nil {
+		return err
+	}
+	if i.Paired != "1" {
+		return errors.New("não pareado")
+	}
+	return nil
 }
 
 // moonlightHost is an address as Moonlight matches it: with the port, and IPv6 in brackets.
@@ -206,22 +215,13 @@ func moonlightHost(addr string) string { return net.JoinHostPort(addr, hostHTTPP
 // pairWith runs Moonlight's pairing and closes it as soon as the other PC confirms, so its own
 // "paired, click OK" window never needs a click.
 func pairWith(addr, pin string) error {
-	if pairRun(addr, pin, true, 25*time.Second) == nil {
-		return nil
-	}
-	return pairRun(addr, pin, false, 90*time.Second) // some PCs only pair with the window showing
-}
-
-func pairRun(addr, pin string, hidden bool, limit time.Duration) error {
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
 	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	if hidden {
-		hideWindow(cmd)
-	}
+	hideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -238,7 +238,7 @@ func pairRun(addr, pin string, hidden bool, limit time.Duration) error {
 			if guestPaired(addr) {
 				return nil
 			}
-			log.Printf("pareamento (janela escondida: %v): %s", hidden, out.Bytes()[max(0, out.Len()-6000):])
+			log.Printf("pareamento: %v\n%s", pairedErr(addr), out.Bytes()[max(0, out.Len()-6000):])
 			return errors.New("o pareamento não terminou: peça um código novo (vale 10 minutos) e tente de novo")
 		case <-time.After(500 * time.Millisecond):
 		}
