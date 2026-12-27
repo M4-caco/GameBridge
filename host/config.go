@@ -24,7 +24,8 @@ type Config struct {
 	Night            Night               `json:"night"`
 	MetricsToken     string              `json:"metrics_token,omitempty"` // shared with the phone via the pairing QR
 	KeepMonitors     bool                `json:"keep_monitors,omitempty"` // monitors stay on while streaming (default: only the phone's screen)
-	GuestHost        string              `json:"guest_host,omitempty"`    // library sharing: the PC this one plays on (as Moonlight writes its address)
+	GuestOnly        bool                `json:"guest_only,omitempty"`    // this PC only plays on another one: no streaming service needed
+	GuestAddrs       []string            `json:"guest_addrs,omitempty"`   // library sharing: where the PC with the games is
 	GuestHostName    string              `json:"guest_host_name,omitempty"`
 }
 

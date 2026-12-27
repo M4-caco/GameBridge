@@ -36,6 +36,10 @@
   .opt .t{font-weight:600}.opt .d{color:var(--dim);font-size:13px;margin-top:2px}
   .sw{margin-left:auto;width:46px;height:26px;border-radius:99px;background:#444;position:relative;transition:.2s;flex:none}
   .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#ddd;transition:.2s}
+  .roles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px}
+  .role{text-align:left;padding:20px;border-radius:18px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.08);color:var(--text);font-weight:400}
+  .role:hover{background:rgba(255,255,255,.09)}.role[aria-pressed=true]{border-color:var(--orange);background:rgba(255,106,0,.10)}
+  .role svg{width:34px;height:34px;color:var(--orange)}.role .t{font-weight:700;font-size:17px;margin-top:10px}.role .d{color:var(--dim);font-size:13px;line-height:1.45;margin-top:4px}
   .opt.on .sw{background:var(--orange)}.opt.on .sw:after{left:23px;background:#111}
   .bar{margin-top:40px;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
   .bar i{display:block;height:100%;width:30%;border-radius:99px;background:linear-gradient(90deg,#ff8a3d,var(--orange));animation:run 1.2s ease-in-out infinite}
@@ -56,30 +60,40 @@
     <h1>Seu PC, no seu controle.</h1>
     <p class="lead">O PRO2SIR transmite os jogos do PC para o celular preso no controle, com a sua biblioteca organizada e tudo pronto para jogar. Leva menos de um minuto para instalar.</p>
     <div class="art"><div class="phone"></div><div class="grip"></div><div class="grip r"></div></div>
-    <div class="foot"><button class="ghost" data-close>Cancelar</button><button class="primary" data-go="s2">Continuar</button></div>
+    <div class="foot"><button class="ghost" data-close>Cancelar</button><button class="primary" data-go="sr">Continuar</button></div>
+  </section>
+
+  <section class="step" id="sr">
+    <h1>Para que serve este PC?</h1>
+    <p class="lead">O PRO2SIR baixa e instala sozinho tudo o que ele precisar.</p>
+    <div class="roles">
+      <button class="role" data-role="host"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm3 12h8v2H8v-2Z"/></svg><div class="t">Tem os jogos</div><div class="d">Os jogos rodam aqui e aparecem no celular ou em outro PC.</div></button>
+      <button class="role" data-role="guest"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg><div class="t">Vai jogar em outro PC</div><div class="d">Usa os jogos e a placa de vídeo de outra pessoa. Só precisa do código dela.</div></button>
+    </div>
+    <div class="foot"><button class="ghost" data-go="s1">Voltar</button><button class="primary" data-go="s2">Continuar</button></div>
   </section>
 
   <section class="step" id="s2">
     <h1>Como você prefere?</h1>
-    <p class="lead">Dá para mudar depois nas Configurações do PRO2SIR. Não precisa de permissão de administrador.</p>
+    <p class="lead">Dá para mudar depois nas Configurações do PRO2SIR.<span id="uac"> O Windows vai pedir permissão uma vez para instalar o serviço de transmissão.</span></p>
     <div class="opts">
       <div class="opt on" data-opt="autostart"><div><div class="t">Abrir com o Windows</div><div class="d">Fica na bandeja, pronto para o celular conectar.</div></div><div class="sw"></div></div>
       <div class="opt on" data-opt="desktop"><div><div class="t">Atalho na área de trabalho</div><div class="d">Além do atalho no menu Iniciar.</div></div><div class="sw"></div></div>
     </div>
     <div class="err" id="err"></div>
-    <div class="foot"><button class="ghost" data-go="s1">Voltar</button><button class="primary" id="install">Instalar</button></div>
+    <div class="foot"><button class="ghost" data-go="sr">Voltar</button><button class="primary" id="install">Instalar</button></div>
   </section>
 
   <section class="step" id="s3">
     <h1>Instalando…</h1>
-    <p class="lead">Copiando o PRO2SIR e criando os atalhos.</p>
+    <p class="lead" id="stepText">Copiando o PRO2SIR e criando os atalhos.</p>
     <div class="bar"><i></i></div>
   </section>
 
   <section class="step" id="s4">
     <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h1>Pronto!</h1>
-    <p class="lead">Abra o PRO2SIR, siga os dois passos da primeira vez e pareie o celular pelo QR code. Daqui em diante ele se atualiza sozinho.</p>
+    <p class="lead" id="doneText"></p>
     <div class="foot"><button class="ghost" data-close>Fechar</button><button class="primary" id="open">Abrir o PRO2SIR</button></div>
   </section>
 </main>
@@ -91,11 +105,22 @@ const go = id => { document.querySelectorAll(".step").forEach(s => s.classList.t
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll(".opt").forEach(o => o.onclick = () => o.classList.toggle("on"));
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = async () => { await post("/close").catch(()=>{}); window.close(); });
+let role = "{{ROLE}}";
+const pick = r => { role = r; document.querySelectorAll(".role").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === r)); $("#uac").hidden = r === "guest"; };
+document.querySelectorAll(".role").forEach(b => b.onclick = () => pick(b.dataset.role));
+pick(role);
 $("#install").onclick = async () => {
   const opt = k => document.querySelector('[data-opt="'+k+'"]').classList.contains("on");
   go("s3");
-  try { await post("/install", {autostart: opt("autostart"), desktop: opt("desktop")}); go("s4"); }
-  catch (e) { go("s2"); $("#err").textContent = e.message; }
+  const poll = setInterval(() => post("/step").then(r => { if (r.step) $("#stepText").textContent = r.step; }).catch(() => {}), 700);
+  try {
+    const r = await post("/install", {autostart: opt("autostart"), desktop: opt("desktop"), guest: role === "guest"});
+    $("#doneText").textContent = r.warning ? "O PRO2SIR está instalado, mas uma parte não baixou agora (" + r.warning + "). Ele tenta de novo quando você conectar."
+      : role === "guest" ? "Abra o PRO2SIR e cole o código que a outra pessoa mandou. Daqui em diante ele se atualiza sozinho."
+      : "Se a janela de instalação do serviço ainda estiver aberta, espere ela fechar. Depois é só parear o celular pelo QR code ou criar um código para outro PC.";
+    go("s4");
+  } catch (e) { go("s2"); $("#err").textContent = e.message; }
+  clearInterval(poll);
 };
 $("#open").onclick = async () => { await post("/open").catch(()=>{}); window.close(); };
 document.addEventListener("keydown", e => { if (e.key === "Enter") { const b = document.querySelector(".step.on .primary"); b && b.click(); } });

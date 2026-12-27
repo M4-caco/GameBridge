@@ -2,7 +2,10 @@
 
 package main
 
-import "errors"
+import (
+	"errors"
+	"os/exec"
+)
 
 // Non-Windows stubs so the platform-neutral logic builds and tests anywhere.
 var errWinOnly = errors.New("PRO2SIR (PC) roda apenas no Windows")
@@ -23,7 +26,9 @@ func pickExe() (string, bool)                                            { retur
 func openAppWindow(string)                                               {}
 func sunshineService() (bool, bool)                                      { return false, false }
 func startSunshine() error                                               { return errWinOnly }
-func installSunshine() error                                             { return errWinOnly }
+func installHostParts(bool, bool) error                                  { return errWinOnly }
+func hideWindow(*exec.Cmd)                                               {}
+func stableIPv6() string                                                 { return "" }
 func pickImage() (string, bool)                                          { return "", false }
 func installedApps() []InstalledApp                                      { return nil }
 func virtualAudioDevices() (bool, bool)                                  { return false, false }
@@ -36,7 +41,6 @@ func isAutostart() bool                                                  { retur
 func pickFolder(string) (string, bool)                                   { return "", false }
 func allowSunshineInFirewall() error                                     { return errWinOnly }
 func startDetached(string, ...string) error                              { return errWinOnly }
-func installVirtualSpeaker() error                                       { return errWinOnly }
 func sampleMetrics() Metrics                                             { return Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1} }
 func installSelf(installOptions) error                                   { return errWinOnly }
 func uninstall() error                                                   { return errWinOnly }

@@ -1,35 +1,76 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestInviteRoundTrip(t *testing.T) {
-	in := Invite{Name: "Vagabundo", Addrs: inviteAddrs("192.168.0.10", Remote{IPv6: "2804::1", Public: "200.1.2.3", Router: "200.1.2.3"}), Pin: "0427"}
-	if len(in.Addrs) != 3 || in.Addrs[0] != "192.168.0.10" {
-		t.Fatalf("addrs %v", in.Addrs)
-	}
+	in := Invite{Addrs: inviteAddrs("192.168.0.10", Remote{IPv6: "2804:d55::1", Public: "200.1.2.3", Router: "200.1.2.3"}), Pin: "0427"}
 	code := encodeInvite(in)
-	got, err := decodeInvite("  " + code[:20] + "\n" + code[20:] + " ") // wrapped by a chat app
-	if err != nil || got.Pin != "0427" || got.Name != "Vagabundo" || len(got.Addrs) != 3 {
+	if len(code) > 60 {
+		t.Fatalf("code too long: %d", len(code))
+	}
+	// the whole chat message, wrapped, in lower case, with the installer link and text after the code
+	msg := "Instale https://x/PRO2SIR-Setup.exe e cole:\n" + strings.ToLower(code[:20]) + "\n" + code[20:] + "\nate mais"
+	got, err := decodeInvite(msg)
+	if err != nil || got.Pin != "0427" || strings.Join(got.Addrs, " ") != "192.168.0.10 2804:d55::1 200.1.2.3" {
 		t.Fatalf("got %+v %v", got, err)
 	}
-	if _, err := decodeInvite("PRO2SIR-bGl4bw"); err == nil {
-		t.Fatal("garbage must be rejected")
+	for _, addrs := range [][]string{{"192.168.0.10"}, {"2804::1"}, {"200.1.2.3"}, {"192.168.0.10", "2804::1"}} {
+		got, err := decodeInvite(encodeInvite(Invite{Addrs: addrs, Pin: "9999"}))
+		if err != nil || got.Pin != "9999" || strings.Join(got.Addrs, " ") != strings.Join(addrs, " ") {
+			t.Fatalf("%v: got %+v %v", addrs, got, err)
+		}
+	}
+	bad := []byte(code)
+	bad[15] ^= 1
+	for _, s := range []string{"", "PRO2SIR-", "PRO2SIR-Setup.exe", code[:len(code)-3], string(bad)} {
+		if i, err := decodeInvite(s); err == nil {
+			t.Fatalf("%q must be rejected, got %+v", s, i)
+		}
 	}
 	if a := inviteAddrs("", Remote{Public: "100.70.0.1", Router: "100.70.0.1", CGNAT: true}); len(a) != 0 {
 		t.Fatalf("CGNAT public address must not be offered: %v", a)
 	}
 }
 
-func TestParseMoonlightList(t *testing.T) {
-	out := "Name, ID, HDR Support, App Collection Game, Hidden, Direct Launch, Boxart URL\n" +
-		"\"Hogwarts Legacy\",1,false,false,false,false,\"file:///a.png\"\n" +
-		"\"Escondido\",2,false,false,true,false,\"\"\n" +
-		"\"Jogo, com vírgula \"\"x\"\"\",3,false,false,false,false,\"\"\n"
-	got := parseMoonlightList(out)
-	if len(got) != 2 || got[0] != "Hogwarts Legacy" || got[1] != `Jogo, com vírgula "x"` {
-		t.Fatalf("got %q", got)
+func TestMoonlightSettings(t *testing.T) {
+	ini := "[General]\ncertificate=\"@ByteArray(-----BEGIN CERTIFICATE-----\\nAAA\\n-----END CERTIFICATE-----\\n)\"\nkey=\"@ByteArray(KEY)\"\n\n" +
+		"[hosts]\n1\\srvcert=@ByteArray()\n2\\srvcert=\"@ByteArray(SRV\\n2)\"\nsize=2\n"
+	if c := iniBytes(ini, "certificate"); len(c) != 1 || c[0] != "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----\n" {
+		t.Fatalf("certificate %q", c)
 	}
-	if moonlightHost("2804::1") != "[2804::1]" || moonlightHost("192.168.0.2") != "192.168.0.2" {
+	if c := iniBytes(ini, "srvcert"); len(c) != 2 || c[1] != "SRV\n2" {
+		t.Fatalf("srvcert %q", c)
+	}
+	// Moonlight only recognizes an IPv6 host written with brackets and port
+	if moonlightHost("2804::1") != "[2804::1]:47989" || moonlightHost("192.168.0.2") != "192.168.0.2:47989" {
 		t.Fatal("moonlightHost")
 	}
+}
+
+func TestInstallerRole(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.json")
+	c := defaultConfig()
+	c.SunshineUser = "keep"
+	if err := SaveConfig(p, c); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveRole(p, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadConfig(p)
+	if err != nil || !got.GuestOnly || got.SunshineUser != "keep" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if n := needs(true); len(n) != 1 || n[0].ID != "remote" {
+		t.Fatalf("guest needs %v", n)
+	}
+	if n := needs(false); len(n) != 3 {
+		t.Fatalf("host needs %v", n)
+	}
+	os.Remove(p)
 }

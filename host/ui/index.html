@@ -292,15 +292,15 @@
       </div>
       <h3>Convidados</h3>
       <div class="card" style="padding:0">
-        <div class="row"><div><div class="t">Deixar outra pessoa jogar no seu PC</div><div class="d">No PC dela, instale o Moonlight (moonlight-stream.org), adicione este PC e clique nele: aparece um PIN de 4 números. Digite o PIN aqui. O convidado só vê e abre os jogos, e joga só com controle: sem teclado, sem mouse, sem acesso ao resto do PC. Você assiste pelo celular: no jogo aberto, aperte Y → Assistir.</div></div></div>
-        <div class="row"><div style="flex:1"><div class="t">Mais fácil: criar um convite</div><div class="d">Mande o código para a outra pessoa (WhatsApp, por exemplo). No PC dela, ela instala o PRO2SIR, abre “Outro PC” e cola o código: o resto é automático. Vale por 10 minutos.</div>
+        <div class="row"><div><div class="t">Deixar outra pessoa jogar no seu PC</div><div class="d">Crie um código e mande para a pessoa. No PC dela, ela instala o PRO2SIR, escolhe “Vai jogar em outro PC” e cola a mensagem: o resto é automático. O convidado só vê e abre os jogos, e joga só com controle: sem teclado, sem mouse, sem acesso ao resto do PC. Você assiste pelo celular: no jogo aberto, aperte Y → Assistir.</div></div></div>
+        <div class="row"><div style="flex:1"><div class="t">Criar código</div><div class="d">Vale por 10 minutos e serve para um PC. A mensagem já vai com o link do instalador.</div>
           <div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
             <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome de quem vai jogar</span><input id="inviteName" placeholder="ex.: Ana"></label>
-            <button class="btn small" id="inviteBtn">Criar convite</button>
+            <button class="btn small" id="inviteBtn">Criar código</button>
           </div>
-          <div id="inviteBox" style="display:none;margin-top:10px"><textarea id="inviteOut" rows="3" readonly style="width:100%"></textarea><button class="btn ghost small" id="inviteCopy" style="margin-top:6px">Copiar</button></div>
+          <div id="inviteBox" style="display:none;margin-top:10px"><textarea id="inviteOut" rows="4" readonly style="width:100%"></textarea><button class="btn ghost small" id="inviteCopy" style="margin-top:6px">Copiar mensagem</button></div>
         </div></div>
-        <div class="row"><div style="flex:1"><div class="t">Ou pelo PIN do Moonlight</div><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="row"><div style="flex:1"><div class="t">Outro aparelho, pelo PIN</div><div class="d">Para Mac, Linux ou TV com o app Moonlight: digite aqui o PIN de 4 números que aparece nele.</div><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="field" style="flex:0 0 120px;margin:0"><span class="d">PIN</span><input id="guestPin" placeholder="1234" maxlength="4" inputmode="numeric"></label>
           <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome</span><input id="guestName" placeholder="ex.: Ana"></label>
           <button class="btn small" id="guestPairBtn">Parear convidado</button>
@@ -337,7 +337,7 @@
       <h1>Jogar em outro PC</h1>
       <p class="sub">Use os jogos e a placa de vídeo de outro PC, como o compartilhamento de biblioteca da Steam. O jogo roda lá e aparece aqui.</p>
       <div class="card" style="padding:0">
-        <div class="row"><div style="flex:1"><div class="t">1. Cole o convite</div><div class="d">No PC com os jogos, o dono abre o PRO2SIR em Celular → Convidados → Criar convite e te manda o código (vale 10 minutos). Na primeira vez o PRO2SIR baixa sozinho o que precisa (Moonlight, gratuito). No fim do pareamento aparece uma janelinha do Moonlight: clique em OK.</div>
+        <div class="row"><div style="flex:1"><div class="t">1. Cole o código</div><div class="d">Peça o código para quem tem os jogos: no PRO2SIR dela, em Celular → Convidados → Criar código. Cole aqui a mensagem inteira e o PRO2SIR conecta sozinho.</div>
           <label class="field" style="margin:10px 0 0"><textarea id="inviteIn" rows="3" placeholder="PRO2SIR-…" style="width:100%;resize:vertical"></textarea></label>
           <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn small" id="guestConnectBtn">Conectar</button><span class="d" id="guestState"></span></div>
         </div></div>
@@ -356,6 +356,12 @@
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Abrir com o Windows</div><div class="d">O PRO2SIR inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><label class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></label></div>
         <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">—</div></div><button class="btn ghost small" id="updBtn">Procurar atualização</button></div>
+      </div>
+      <h3>Arquivos necessários</h3>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="t">Instalar tudo o que falta</div><div class="d" id="needsText">Verificando…</div></div><button class="btn small" id="needsBtn" disabled>Instalar</button></div>
+        <div id="needsList"></div>
+        <div class="row"><div><div class="t">Este PC só joga em outro PC</div><div class="d">Ligue se os jogos ficam no PC de outra pessoa: este aqui não precisa do serviço de transmissão.</div></div><label class="switch"><input type="checkbox" id="roleToggle" aria-label="Este PC só joga em outro PC"><span></span></label></div>
       </div>
       <h3>Transmissão</h3>
       <div class="card" style="padding:0">
@@ -441,13 +447,14 @@ formSubmit($("#setupForm"), $("#sBtn"), $("#sErr"), "/api/setup", () => ({ User:
 $("#relogin").onclick = () => { forceLogin = true; ovShown = ""; showOverlay("login"); };
 
 // status polling
-let countdown;
+let countdown, landed = false;
 async function refresh() {
   let s; try { s = await api("/api/status"); } catch { return; }
   if (!$("#lUser").value) $("#lUser").value = s.user || "admin";
   // a PC used only to play on another PC (library sharing) doesn't need the streaming service
-  const guestOnly = (() => { try { return localStorage.gbGuestOnly === "1"; } catch { return false; } })();
-  showOverlay(forceLogin ? "login" : s.sunshine === "ok" || (guestOnly && s.sunshine === "missing") ? "" : s.sunshine, s.sunshineMsg);
+  showOverlay(forceLogin ? "login" : s.sunshine === "ok" || s.guestOnly ? "" : s.sunshine, s.sunshineMsg);
+  if (s.guestOnly && !landed) document.querySelector('nav button[data-page="guest"]').click(); // that's all this PC is for
+  landed = true;
   setDot("#sunDot", s.sunshine === "ok" ? "ok" : "warn");
   $("#sunVal").textContent = s.sunshine === "ok" ? "Pronto para jogar" : "Configuração pendente";
   $("#sunHint").textContent = s.sunshine === "ok" ? "Streaming disponível" : s.sunshineMsg;
@@ -459,6 +466,7 @@ async function refresh() {
   if (document.activeElement !== $("#autoToggle")) $("#autoToggle").checked = s.autostart;
   if (s.night) {
     if (document.activeElement !== $("#nightToggle")) $("#nightToggle").checked = s.night.auto;
+    if (document.activeElement !== $("#roleToggle")) $("#roleToggle").checked = !!s.guestOnly;
     if (document.activeElement !== $("#keepMonToggle")) $("#keepMonToggle").checked = !!s.keepMonitors;
     if (document.activeElement !== $("#nightProfile")) $("#nightProfile").value = s.night.rgb_profile || "";
     if (document.activeElement !== $("#nightRestore")) $("#nightRestore").value = s.night.rgb_restore || "";
@@ -607,9 +615,10 @@ $("#guestPairBtn").onclick = () => {
 };
 loadGuests();
 $("#inviteBtn").onclick = () => api("/api/invite", { Name: $("#inviteName").value }).then(r => {
-  $("#inviteOut").value = r.code; $("#inviteBox").style.display = "block"; toast("Convite criado: vale por 10 minutos");
+  $("#inviteOut").value = "Para jogar no meu PC:\n1. Instale o PRO2SIR: https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe\n2. Abra \"Outro PC\" e cole esta mensagem inteira.\n" + r.code;
+  $("#inviteBox").style.display = "block"; toast("Código criado: vale por 10 minutos");
 }).catch(err => toast(err.message));
-$("#inviteCopy").onclick = () => { $("#inviteOut").select(); navigator.clipboard.writeText($("#inviteOut").value).then(() => toast("Convite copiado")).catch(() => document.execCommand("copy")); };
+$("#inviteCopy").onclick = () => { $("#inviteOut").select(); navigator.clipboard.writeText($("#inviteOut").value).then(() => toast("Mensagem copiada")).catch(() => document.execCommand("copy")); };
 
 // this PC as the guest: play the games of the PC that sent the invite
 const loadGuestGames = () => api("/api/guest/games").then(r => {
@@ -624,18 +633,45 @@ const loadGuestGames = () => api("/api/guest/games").then(r => {
     row.append(play);
     box.append(row);
   }
-  if (!(r.games || []).length) box.append(el("div", "row", r.host ? "Nenhum jogo encontrado." : "Conecte com um convite para ver os jogos."));
+  if (!(r.games || []).length) box.append(el("div", "row", r.host ? "Nenhum jogo encontrado." : "Cole o código para ver os jogos."));
 }).catch(err => { $("#guestGames").textContent = ""; $("#guestGames").append(el("div", "row", err.message)); });
 $("#guestConnectBtn").onclick = () => {
-  $("#guestState").textContent = "Conectando… (na primeira vez baixa o Moonlight; no fim, clique em OK na janela dele)";
+  $("#guestState").textContent = "Conectando…";
   $("#guestConnectBtn").disabled = true;
+  const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step && $("#guestConnectBtn").disabled) $("#guestState").textContent = r.step; }).catch(() => {}), 700);
   api("/api/guest/connect", { Code: $("#inviteIn").value }).then(r => {
     $("#guestState").textContent = "Conectado a " + r.name; $("#inviteIn").value = ""; loadGuestGames();
-  }).catch(err => { $("#guestState").textContent = err.message; }).finally(() => { $("#guestConnectBtn").disabled = false; });
+  }).catch(err => { $("#guestState").textContent = err.message; }).finally(() => { clearInterval(poll); $("#guestConnectBtn").disabled = false; });
 };
+$("#inviteIn").addEventListener("paste", () => setTimeout(() => { if (!$("#guestConnectBtn").disabled) $("#guestConnectBtn").click(); }));
 $("#guestReload").onclick = loadGuestGames;
+// everything PRO2SIR needs on this PC, one button
+const loadNeeds = () => api("/api/needs").then(list => {
+  const box = $("#needsList"); box.textContent = "";
+  for (const n of list) {
+    const row = el("div", "row"), txt = el("div");
+    txt.append(el("div", "t", n.name), el("div", "d", n.desc));
+    row.append(txt, el("span", "d", n.ok ? "Instalado" : "Falta"));
+    box.append(row);
+  }
+  const missing = list.filter(n => !n.ok).length;
+  if (!needsBusy) {
+    $("#needsText").textContent = missing ? "O PRO2SIR baixa e instala tudo. O Windows pode pedir permissão uma vez." : "Está tudo instalado neste PC.";
+    $("#needsBtn").disabled = !missing;
+  }
+}).catch(() => {});
+let needsBusy = false;
+$("#needsBtn").onclick = () => {
+  needsBusy = true; $("#needsBtn").disabled = true;
+  const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step) $("#needsText").textContent = r.step; }).catch(() => {}), 700);
+  api("/api/needs", {}).then(() => toast("Instalação feita aqui. Se abriu uma janela do Windows, espere ela fechar.")).catch(err => toast(err.message))
+    .finally(() => { clearInterval(poll); needsBusy = false; loadNeeds(); });
+};
+$("#roleToggle").onchange = e => api("/api/role", { Guest: e.target.checked }).then(() => { refresh(); loadNeeds(); }).catch(err => toast(err.message));
+document.querySelector('nav button[data-page="settings"]').addEventListener("click", loadNeeds);
+setInterval(() => { if ($("#settings").classList.contains("on")) loadNeeds(); }, 5000);
 $("#guestOnlyBtn").onclick = () => {
-  try { localStorage.gbGuestOnly = "1"; } catch {}
+  api("/api/role", { Guest: true }).then(refresh);
   showOverlay("");
   document.querySelector('nav button[data-page="guest"]').click();
 };

@@ -104,6 +104,27 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
+  e2e:
+    name: Teste real (Windows, dois PCs em um)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: host
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+      - name: Testes no Windows
+        run: go test .
+      - name: Instalar o serviço, parear com código e listar os jogos
+        run: go test -tags e2e -run ForReal -v -timeout 20m .
+      - name: Registro do serviço
+        if: failure()
+        shell: pwsh
+        run: Get-Content 'C:\Program Files\Apollo\config\sunshine.log' -Tail 80 -ErrorAction SilentlyContinue
+
   release:
     name: Publicar downloads
     needs: [build, host]

@@ -43,6 +43,17 @@ func isSilent(args []string) bool {
 type installOptions struct {
 	Autostart bool `json:"autostart"`
 	Desktop   bool `json:"desktop"`
+	Guest     bool `json:"guest"` // this PC will only play the games of another PC
+}
+
+// saveRole records what this PC is for, keeping every other setting of a previous install.
+func saveRole(cfgPath string, guest bool) error {
+	c, err := LoadConfig(cfgPath)
+	if err != nil {
+		return err
+	}
+	c.GuestOnly = guest
+	return SaveConfig(cfgPath, c)
 }
 
 // runSetup shows the PRO2SIR-styled installer window (or installs silently).
@@ -65,7 +76,15 @@ func runSetup(args []string) error {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write([]byte(strings.Replace(strings.Replace(setupHTML, "{{TOKEN}}", token, 1), "{{VERSION}}", version, 1)))
+		role := "host" // reinstalling: start on what this PC already was
+		if cfg, err := configPath(); err == nil {
+			if _, err := os.Stat(cfg); err == nil {
+				if c, err := LoadConfig(cfg); err == nil && c.GuestOnly {
+					role = "guest"
+				}
+			}
+		}
+		w.Write([]byte(strings.NewReplacer("{{TOKEN}}", token, "{{VERSION}}", version, "{{ROLE}}", role).Replace(setupHTML)))
 	})
 	post := func(path string, h func(*http.Request) (any, error)) {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
@@ -86,8 +105,23 @@ func runSetup(args []string) error {
 	post("/install", func(r *http.Request) (any, error) {
 		var o installOptions
 		json.NewDecoder(r.Body).Decode(&o)
-		return map[string]bool{"ok": true}, installSelf(o)
+		setStep("Copiando o PRO2SIR…")
+		if err := installSelf(o); err != nil {
+			return nil, err
+		}
+		cfg, err := configPath()
+		if err == nil {
+			err = saveRole(cfg, o.Guest)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if err := installNeeds(o.Guest); err != nil { // PRO2SIR itself is installed: it can finish this later
+			return map[string]string{"warning": err.Error()}, nil
+		}
+		return map[string]bool{"ok": true}, nil
 	})
+	post("/step", func(r *http.Request) (any, error) { return map[string]string{"step": step()}, nil })
 	post("/open", func(r *http.Request) (any, error) {
 		err := startDetached(installedExe())
 		go func() { time.Sleep(300 * time.Millisecond); close(done) }()

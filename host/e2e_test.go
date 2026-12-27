@@ -1,0 +1,106 @@
+//go:build e2e
+
+package main
+
+import (
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Real pairing on Windows: the streaming service and Moonlight are the real ones, nothing is faked.
+// The CI job "Teste real" installs the service and runs this with -tags e2e.
+func TestGuestPairingForReal(t *testing.T) {
+	host, err := NewApp(filepath.Join(t.TempDir(), "host.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installed, _ := sunshineService(); !installed {
+		if err := installHostParts(true, false); err != nil { // PRO2SIR's own installer step
+			t.Fatal(err)
+		}
+	}
+	state, msg := "", ""
+	for i := 0; i < 150 && state != "ok"; i++ {
+		state, msg = host.SunshineState()
+		time.Sleep(2 * time.Second)
+	}
+	if state != "ok" {
+		t.Fatalf("service: %s %s", state, msg)
+	}
+	code, err := host.CreateInvite("Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("code:", code)
+
+	guest, _ := NewApp(filepath.Join(t.TempDir(), "guest.json"))
+	if err := ensureMoonlight(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { // is any Moonlight window visible while pairing?
+		for {
+			out, _ := exec.Command("powershell", "-NoProfile", "-Command", "Get-Process Moonlight -ErrorAction SilentlyContinue | % { \"window=$($_.MainWindowHandle) '$($_.MainWindowTitle)'\" }").Output()
+			if s := strings.TrimSpace(string(out)); s != "" {
+				println(s)
+			}
+			time.Sleep(300 * time.Millisecond)
+		}
+	}()
+	start := time.Now()
+	name, err := guest.GuestConnect("Instale o PRO2SIR e cole: " + code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("paired with %s in %s ", name, time.Since(start).Round(time.Second))
+
+	time.Sleep(5 * time.Second) // permissions are applied right after pairing
+	s, _ := host.client()
+	var r struct {
+		Clients []map[string]any `json:"named_certs"`
+	}
+	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Clients) != 1 || r.Clients[0]["name"] != "Convidado: Ana" || int(r.Clients[0]["perm"].(float64)) != permGuest {
+		t.Fatalf("guest must be controller + games only: %v", r.Clients)
+	}
+	if err := s.do("POST", "/api/apps", map[string]any{"name": "Jogo Teste", "cmd": "notepad.exe", "index": -1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	games, err := guest.GuestGames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("games: %q", games)
+	found := false
+	for _, g := range games {
+		found = found || g == "Jogo Teste"
+	}
+	if !found {
+		t.Fatal("the new game must show up for the guest")
+	}
+
+	// a second code on an already paired PC just reconnects
+	code, _ = host.CreateInvite("Ana")
+	if _, err := guest.GuestConnect(code); err != nil {
+		t.Fatal(err)
+	}
+	// removed by the owner: no more access, and a new code pairs again
+	g, _ := s.Guests()
+	if len(g) != 1 {
+		t.Fatalf("guests %v", g)
+	}
+	if err := s.RemoveGuest(g[0].UUID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := guest.GuestGames(); err == nil {
+		t.Fatal("a removed guest must lose access")
+	}
+	code, _ = host.CreateInvite("Ana")
+	if _, err := guest.GuestConnect(code); err != nil {
+		t.Fatal("pairing again:", err)
+	}
+}

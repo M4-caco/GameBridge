@@ -4,63 +4,90 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"encoding/json"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
-// The other PC's side of library sharing: Moonlight (portable, in PRO2SIR's own folder) does the streaming.
+// The other PC's side of library sharing. Moonlight (portable, in PRO2SIR's own folder) pairs and streams;
+// everything else (finding the PC, checking the pairing, listing games) talks to that PC directly.
 
 func moonlightDir() string { return filepath.Join(installDir(), "Moonlight") }
 func moonlightExe() string { return filepath.Join(moonlightDir(), "Moonlight.exe") }
+func moonlightReady() bool { _, err := os.Stat(moonlightExe()); return err == nil }
+
+// guestStep is what is happening now, for the window's progress text.
+var guestStep atomic.Value
+
+func setStep(s string) { guestStep.Store(s) }
+func step() string     { s, _ := guestStep.Load().(string); return s }
+
+type progressReader struct {
+	r          io.Reader
+	got, total int64
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.got += int64(n)
+	if p.total > 0 {
+		setStep(fmt.Sprintf("Baixando o que falta… %d%% de %d MB", p.got*100/p.total, p.total>>20))
+	}
+	return n, err
+}
 
 // ensureMoonlight downloads the latest portable Moonlight from its GitHub releases when it isn't there yet.
 func ensureMoonlight() error {
-	if _, err := os.Stat(moonlightExe()); err == nil {
+	if moonlightReady() {
 		return nil
 	}
-	cl := &http.Client{Timeout: 10 * time.Minute}
-	resp, err := cl.Get("https://api.github.com/repos/moonlight-stream/moonlight-qt/releases/latest")
+	setStep("Baixando o que falta…")
+	cl := &http.Client{Timeout: 15 * time.Minute}
+	// the "latest" page redirects to .../tag/v6.1.0; unlike GitHub's API it has no hourly limit per address
+	const releases = "https://github.com/moonlight-stream/moonlight-qt/releases/"
+	resp, err := cl.Head(releases + "latest")
 	if err != nil {
-		return fmt.Errorf("não consegui falar com o GitHub para baixar o Moonlight: %w", err)
+		return fmt.Errorf("sem internet para baixar o que falta: %w", err)
 	}
-	var rel struct {
-		Assets []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
-	}
-	err = json.NewDecoder(resp.Body).Decode(&rel)
 	resp.Body.Close()
+	tag := path.Base(resp.Request.URL.Path)
+	if !strings.HasPrefix(tag, "v") {
+		return errors.New("o download não está disponível agora; tente de novo em alguns minutos")
+	}
+	resp, err = cl.Get(releases + "download/" + tag + "/MoonlightPortable-x64-" + tag[1:] + ".zip")
 	if err != nil {
 		return err
 	}
-	url := ""
-	for _, a := range rel.Assets {
-		if strings.HasPrefix(a.Name, "MoonlightPortable-x64-") && strings.HasSuffix(a.Name, ".zip") {
-			url = a.URL
-		}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("download: HTTP %d", resp.StatusCode)
 	}
-	if url == "" {
-		return errors.New("não achei o Moonlight portátil no GitHub")
-	}
-	resp, err = cl.Get(url)
+	data, err := io.ReadAll(&progressReader{r: resp.Body, total: resp.ContentLength})
 	if err != nil {
+		return fmt.Errorf("o download parou no meio: %w", err)
+	}
+	setStep("Instalando o que falta…")
+	tmp := moonlightDir() + ".new" // so an interrupted install never looks finished
+	os.RemoveAll(tmp)
+	if err := unzipTo(data, tmp); err != nil {
 		return err
 	}
-	data, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if err != nil {
-		return err
-	}
-	return unzipTo(data, moonlightDir())
+	os.RemoveAll(moonlightDir())
+	return os.Rename(tmp, moonlightDir())
 }
 
 func unzipTo(data []byte, dir string) error {
@@ -85,7 +112,9 @@ func unzipTo(data []byte, dir string) error {
 		out, err := os.Create(dst)
 		if err == nil {
 			_, err = io.Copy(out, rc)
-			out.Close()
+			if cerr := out.Close(); err == nil {
+				err = cerr
+			}
 		}
 		rc.Close()
 		if err != nil {
@@ -95,21 +124,119 @@ func unzipTo(data []byte, dir string) error {
 	return nil
 }
 
-// moonlight runs a Moonlight command from its folder (portable.dat there keeps its pairing data in that folder).
-func moonlight(timeout time.Duration, args ...string) (out, errOut string, err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, moonlightExe(), args...)
-	cmd.Dir = moonlightDir()
-	var o, e bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &o, &e
-	err = cmd.Run()
-	return o.String(), e.String(), err
+const hostHTTPPort, hostHTTPSPort = "47989", "47984"
+
+type hostInfo struct {
+	Name   string `xml:"hostname"`
+	Paired string `xml:"PairStatus"`
 }
 
-// GuestConnect pairs this PC with the one that made the invite and remembers the address that worked.
-// Moonlight shows a small window while pairing; it ends with an OK to click.
+func getXML(cl *http.Client, url string, out any) error {
+	resp, err := cl.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	return xml.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
+}
+
+// findHost returns the first address that answers, and that PC's name.
+func findHost(addrs []string) (addr, name string) {
+	cl := &http.Client{Timeout: 5 * time.Second}
+	for _, a := range addrs {
+		var i hostInfo
+		if getXML(cl, "http://"+net.JoinHostPort(a, hostHTTPPort)+"/serverinfo", &i) == nil && i.Name != "" {
+			return a, i.Name
+		}
+	}
+	return "", ""
+}
+
+// iniBytes reads the QByteArray values of a key (in any section or array) from Moonlight's settings file.
+func iniBytes(ini, key string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`(?m)^(?:.*\\)?`+key+`="?@ByteArray\((.*?)\)"?\s*$`).FindAllStringSubmatch(ini, -1) {
+		out = append(out, strings.ReplaceAll(m[1], `\n`, "\n"))
+	}
+	return out
+}
+
+// guestHTTP is an HTTPS client that identifies as this PC's Moonlight and only accepts PCs it has paired with.
+func guestHTTP() (*http.Client, error) {
+	b, err := os.ReadFile(filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini"))
+	if err != nil {
+		return nil, err
+	}
+	certs, keys := iniBytes(string(b), "certificate"), iniBytes(string(b), "key")
+	if len(certs) == 0 || len(keys) == 0 {
+		return nil, errors.New("sem identidade ainda")
+	}
+	me, err := tls.X509KeyPair([]byte(certs[0]), []byte(keys[0]))
+	if err != nil {
+		return nil, err
+	}
+	known := iniBytes(string(b), "srvcert")
+	return &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &me, nil },
+		InsecureSkipVerify:   true, // self-signed by design: checked against the pinned certificates below
+		VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
+			for _, k := range known {
+				if p, _ := pem.Decode([]byte(k)); p != nil && len(raw) > 0 && bytes.Equal(p.Bytes, raw[0]) {
+					return nil
+				}
+			}
+			return errors.New("PC desconhecido")
+		},
+	}}}, nil
+}
+
+func guestPaired(addr string) bool {
+	cl, err := guestHTTP()
+	if err != nil {
+		return false
+	}
+	var i hostInfo
+	return getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo", &i) == nil && i.Paired == "1"
+}
+
+// moonlightHost is an address as Moonlight matches it: with the port, and IPv6 in brackets.
+func moonlightHost(addr string) string { return net.JoinHostPort(addr, hostHTTPPort) }
+
+// pairWith runs Moonlight's pairing and closes it as soon as the other PC confirms, so its own
+// "paired, click OK" window never needs a click.
+func pairWith(addr, pin string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
+	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
+	var log bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &log, &log
+	hideWindow(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	exited := make(chan struct{})
+	go func() { cmd.Wait(); close(exited) }()
+	defer func() { cancel(); <-exited }()
+	for {
+		if guestPaired(addr) {
+			time.Sleep(time.Second) // let it finish writing its settings
+			return nil
+		}
+		select {
+		case <-exited:
+			if guestPaired(addr) {
+				return nil
+			}
+			return errors.New("o pareamento não terminou: peça um código novo (vale 10 minutos) e tente de novo")
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// GuestConnect does everything from a pasted code: downloads what is missing, finds the PC and pairs with it.
 func (a *App) GuestConnect(code string) (string, error) {
+	defer setStep("")
 	inv, err := decodeInvite(code)
 	if err != nil {
 		return "", err
@@ -117,50 +244,62 @@ func (a *App) GuestConnect(code string) (string, error) {
 	if err := ensureMoonlight(); err != nil {
 		return "", err
 	}
-	tried := []string{}
-	for _, addr := range inv.Addrs {
-		h := moonlightHost(addr)
-		_, e, err := moonlight(25*time.Second, "list", h)
-		if err == nil {
-			return a.saveGuestHost(h, inv.Name)
-		}
-		if strings.Contains(e, "Failed to connect") || errors.Is(err, context.DeadlineExceeded) {
-			tried = append(tried, addr)
-			continue
-		}
-		// reachable but not paired yet
-		moonlight(5*time.Minute, "pair", h, "--pin", inv.Pin)
-		if _, _, err := moonlight(25*time.Second, "list", h); err == nil {
-			return a.saveGuestHost(h, inv.Name)
-		}
-		return "", errors.New("o pareamento não terminou: peça um convite novo (vale 10 minutos) e tente de novo")
+	setStep("Procurando o outro PC…")
+	addr, name := findHost(inv.Addrs)
+	if addr == "" {
+		return "", errors.New("não consegui chegar ao outro PC. Ele precisa estar ligado com o PRO2SIR aberto. Se vocês estão em casas diferentes, veja no PC dos jogos a página Celular → Jogar fora de casa")
 	}
-	return "", fmt.Errorf("não consegui chegar ao PC %s (tentei %s). Ele precisa estar ligado com o PRO2SIR aberto; de outra casa, veja a página Celular → Jogar fora de casa no PC dele", inv.Name, strings.Join(tried, ", "))
+	if !guestPaired(addr) {
+		setStep("Pareando com " + name + "…")
+		if err := pairWith(addr, inv.Pin); err != nil {
+			return "", err
+		}
+	}
+	return name, a.update(func(c *Config) { c.GuestAddrs, c.GuestHostName = inv.Addrs, name })
 }
 
-func (a *App) saveGuestHost(h, name string) (string, error) {
-	return name, a.update(func(c *Config) { c.GuestHost, c.GuestHostName = h, name })
-}
+var errGuestOffline = errors.New("o outro PC não respondeu agora. Ele precisa estar ligado com o PRO2SIR aberto; se o endereço dele mudou, peça um código novo")
 
 func (a *App) GuestGames() ([]string, error) {
-	h := a.Cfg().GuestHost
-	if h == "" {
-		return nil, errors.New("ainda não conectado a nenhum PC")
+	addr, _ := findHost(a.Cfg().GuestAddrs)
+	if addr == "" {
+		return nil, errGuestOffline
 	}
-	out, e, err := moonlight(30*time.Second, "list", h, "--csv")
+	cl, err := guestHTTP()
 	if err != nil {
-		return nil, fmt.Errorf("o PC %s não respondeu agora (%s)", a.Cfg().GuestHostName, strings.TrimSpace(e))
+		return nil, err
 	}
-	return parseMoonlightList(out), nil
+	var list struct {
+		Apps []struct {
+			Title string `xml:"AppTitle"`
+		} `xml:"App"`
+	}
+	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/applist", &list); err != nil {
+		return nil, errors.New("o outro PC não reconheceu este: peça um código novo")
+	}
+	names := []string{}
+	for _, g := range list.Apps {
+		if t := strings.ToLower(g.Title); t != "" && t != "desktop" && t != "virtual desktop" { // games only
+			names = append(names, g.Title)
+		}
+	}
+	return names, nil
 }
 
-// GuestPlay opens the game full screen in Moonlight; it runs on the other PC's graphics card.
+// GuestPlay opens the game full screen; it runs on the other PC's graphics card.
 func (a *App) GuestPlay(game string) error {
-	h := a.Cfg().GuestHost
-	if h == "" {
-		return errors.New("ainda não conectado a nenhum PC")
+	addr, _ := findHost(a.Cfg().GuestAddrs)
+	if addr == "" {
+		return errGuestOffline
 	}
-	cmd := exec.Command(moonlightExe(), "stream", h, game, "--display-mode", "fullscreen")
+	if err := ensureMoonlight(); err != nil {
+		return err
+	}
+	cmd := exec.Command(moonlightExe(), "stream", moonlightHost(addr), game, "--display-mode", "fullscreen")
 	cmd.Dir = moonlightDir()
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }

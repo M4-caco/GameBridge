@@ -48,7 +48,10 @@ func currentRemote() Remote {
 // watchRemote measures now and every 10 minutes (the public address can change).
 func watchRemote() {
 	for {
-		r := Remote{Checked: time.Now().Format(time.RFC3339), IPv6: globalIPv6(net.InterfaceAddrs)}
+		r := Remote{Checked: time.Now().Format(time.RFC3339), IPv6: stableIPv6()}
+		if r.IPv6 == "" {
+			r.IPv6 = globalIPv6(net.InterfaceAddrs)
+		}
 		r.Public, _ = stunPublicIPv4("stun.moonlight-stream.org:3478")
 		r.Router, _ = upnpExternalIP()
 		r.CGNAT = isCGNAT(r.Router, r.Public)
@@ -69,8 +72,7 @@ func isCGNAT(router, public string) bool {
 	return ip.IsPrivate() || shared.Contains(ip) || (public != "" && router != public)
 }
 
-// globalIPv6 picks a public IPv6 of this PC. shortcut: may pick a temporary (privacy) address that rotates
-// daily; the phone relearns it at home, upgrade to the stable address if that becomes a problem.
+// globalIPv6 picks any public IPv6 of this PC (fallback for stableIPv6; may be a temporary one).
 func globalIPv6(addrs func() ([]net.Addr, error)) string {
 	list, err := addrs()
 	if err != nil {

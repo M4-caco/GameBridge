@@ -43,37 +43,64 @@ func startSunshine() error {
 	return shellExec("runas", "sc.exe", "start "+sunshineServiceName, windows.SW_HIDE)
 }
 
-// installSunshine installs the streaming host: switches off the old Sunshine service if present
-// (it uses the same ports; it stays installed, just disabled), downloads the latest Apollo
-// release from its official GitHub page and runs its installer silently (it also installs the
-// virtual display driver, firewall rules and the service). One UAC prompt, progress in a window.
-func installSunshine() error {
-	script := `$ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'PRO2SIR - instalando o serviço de transmissão'
-try {
-  Write-Host 'PRO2SIR: instalando o serviço de transmissão...' -ForegroundColor DarkYellow
+// serviceSteps installs the streaming host: switches off the old Sunshine service if present (it uses the same
+// ports; it stays installed, just disabled), downloads the latest Apollo release from its official GitHub page
+// and runs its installer silently (it also installs the virtual display driver, firewall rules and the service).
+const serviceSteps = `
+  Write-Host 'Serviço de transmissão: baixando...'
   if (Get-Service SunshineService -ErrorAction SilentlyContinue) {
     Stop-Service SunshineService -Force -ErrorAction SilentlyContinue
     Set-Service SunshineService -StartupType Disabled
   }
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   $rel = Invoke-RestMethod 'https://api.github.com/repos/ClassicOldSong/Apollo/releases/latest' -Headers @{ 'User-Agent' = 'PRO2SIR' }
   $asset = $rel.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*debug*' } | Select-Object -First 1
   if (-not $asset) { throw 'instalador não encontrado na página oficial' }
   $file = Join-Path $env:TEMP $asset.name
-  Write-Host 'Baixando...'
   Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
-  Write-Host 'Instalando (inclui a tela virtual)...'
+  Write-Host 'Serviço de transmissão: instalando (inclui a tela virtual)...'
   Start-Process $file -ArgumentList '/S' -Wait
   Remove-Item $file -ErrorAction SilentlyContinue
-  Write-Host ''
-  Write-Host 'Pronto! Pode fechar esta janela e voltar ao PRO2SIR.' -ForegroundColor Green
+`
+
+// audioSteps installs VB-Cable (free virtual audio device) from its official site, silently, so the game's
+// sound goes only to whoever is playing. Windows needs a restart afterwards to use it.
+const audioSteps = `
+  Write-Host 'Alto-falante virtual: baixando...'
+  $dir = Join-Path $env:TEMP 'pro2sir-vbcable'
+  Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+  New-Item $dir -ItemType Directory | Out-Null
+  $zip = Join-Path $dir 'vbcable.zip'
+  Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip' -OutFile $zip -UseBasicParsing
+  Expand-Archive $zip -DestinationPath $dir
+  Write-Host 'Alto-falante virtual: instalando...'
+  Start-Process (Join-Path $dir 'VBCABLE_Setup_x64.exe') -ArgumentList '-i','-h' -Wait
+  Write-Host 'O som só no celular começa a valer depois de reiniciar o PC.' -ForegroundColor DarkYellow
+`
+
+// installHostParts runs the chosen steps in one elevated window (one UAC prompt) that closes itself when done.
+func installHostParts(service, audio bool) error {
+	steps := ""
+	if service {
+		steps += serviceSteps
+	}
+	if audio {
+		steps += audioSteps
+	}
+	script := `$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$Host.UI.RawUI.WindowTitle = 'PRO2SIR - instalando o que falta'
+try {
+  Write-Host 'PRO2SIR: instalando o que falta neste PC. Não feche esta janela.' -ForegroundColor DarkYellow
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+` + steps + `
+  Write-Host 'Pronto! Esta janela fecha sozinha.' -ForegroundColor Green
+  Start-Sleep 5
 } catch {
   Write-Host ('Não deu certo: ' + $_.Exception.Message) -ForegroundColor Red
+  Read-Host 'Aperte Enter para fechar'
 }
-Read-Host 'Aperte Enter para fechar'
 `
-	p := filepath.Join(os.TempDir(), "pro2sir-instalar-servico.ps1")
+	p := filepath.Join(os.TempDir(), "pro2sir-instalar.ps1")
 	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, script...), 0o600); err != nil { // BOM: PowerShell 5 reads UTF-8 accents
 		return err
 	}
@@ -86,33 +113,4 @@ func allowSunshineInFirewall() error {
 	ps := `Remove-NetFirewallRule -DisplayName 'PRO2SIR transmissão' -ErrorAction SilentlyContinue; ` +
 		`New-NetFirewallRule -DisplayName 'PRO2SIR transmissão' -Direction Inbound -Action Allow -Profile Any -Program '` + exe + `' | Out-Null`
 	return shellExec("runas", "powershell.exe", `-NoProfile -WindowStyle Hidden -Command "`+ps+`"`, windows.SW_HIDE)
-}
-
-// installVirtualSpeaker installs VB-Cable (free virtual audio device) from its official site, silently,
-// so the game's sound goes only to the phone. Windows needs a restart afterwards to use it.
-func installVirtualSpeaker() error {
-	script := `$ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'PRO2SIR - som só no celular'
-try {
-  Write-Host 'PRO2SIR: instalando o alto-falante virtual (som só no celular)...' -ForegroundColor DarkYellow
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $dir = Join-Path $env:TEMP 'pro2sir-vbcable'
-  Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
-  New-Item $dir -ItemType Directory | Out-Null
-  $zip = Join-Path $dir 'vbcable.zip'
-  Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip' -OutFile $zip -UseBasicParsing
-  Expand-Archive $zip -DestinationPath $dir
-  Start-Process (Join-Path $dir 'VBCABLE_Setup_x64.exe') -ArgumentList '-i','-h' -Wait
-  Write-Host ''
-  Write-Host 'Pronto! Reinicie o PC para o som sair só no celular.' -ForegroundColor Green
-} catch {
-  Write-Host ('Não deu certo: ' + $_.Exception.Message) -ForegroundColor Red
-}
-Read-Host 'Aperte Enter para fechar'
-`
-	p := filepath.Join(os.TempDir(), "pro2sir-som-celular.ps1")
-	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, script...), 0o600); err != nil {
-		return err
-	}
-	return shellExec("runas", "powershell.exe", `-NoProfile -ExecutionPolicy Bypass -File "`+p+`"`, windows.SW_SHOWNORMAL)
 }

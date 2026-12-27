@@ -115,7 +115,7 @@ func (u *UI) Handler() http.Handler {
 			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
-			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "remote": currentRemote(),
+			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
@@ -151,7 +151,7 @@ func (u *UI) Handler() http.Handler {
 		return map[string]any{"started": started, "latest": latest, "current": buildOf(version)}, err
 	})
 	api("POST /api/audio/install", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, installVirtualSpeaker()
+		return map[string]bool{"ok": true}, installHostParts(false, true)
 	})
 	api("POST /api/night", func(r *http.Request) (any, error) {
 		var in struct{ On bool }
@@ -176,9 +176,21 @@ func (u *UI) Handler() http.Handler {
 		name, err := u.app.GuestConnect(in.Code)
 		return map[string]string{"name": name}, err
 	})
+	api("GET /api/guest/state", func(r *http.Request) (any, error) { return map[string]string{"step": step()}, nil })
+	api("GET /api/needs", func(r *http.Request) (any, error) { return needs(u.app.Cfg().GuestOnly), nil })
+	api("POST /api/needs", func(r *http.Request) (any, error) {
+		return map[string]bool{"ok": true}, installNeeds(u.app.Cfg().GuestOnly)
+	})
+	api("POST /api/role", func(r *http.Request) (any, error) {
+		var in struct{ Guest bool }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.update(func(c *Config) { c.GuestOnly = in.Guest })
+	})
 	api("GET /api/guest/games", func(r *http.Request) (any, error) {
 		host := u.app.Cfg().GuestHostName
-		if u.app.Cfg().GuestHost == "" {
+		if len(u.app.Cfg().GuestAddrs) == 0 {
 			return map[string]any{"host": "", "games": []string{}}, nil
 		}
 		games, err := u.app.GuestGames()
@@ -251,7 +263,7 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, setAutostart(in.On)
 	})
-	api("POST /api/sunshine/install", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, installSunshine() })
+	api("POST /api/sunshine/install", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, installHostParts(true, false) })
 	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, startSunshine() })
 	api("GET /api/games", func(r *http.Request) (any, error) {
 		games, errs := scanAll(u.app.Cfg())
