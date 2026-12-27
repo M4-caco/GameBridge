@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -61,6 +62,7 @@ func runSetup(args []string) error {
 	if isSilent(args) {
 		// update: keep the user's autostart choice; never add a desktop icon they removed
 		if err := installSelf(installOptions{Autostart: isAutostart()}); err != nil {
+			startDetached(installedExe(), "--minimized", noUpdate) // the version that was there goes on working
 			return err
 		}
 		return startDetached(installedExe(), "--minimized")
@@ -84,6 +86,7 @@ func runSetup(args []string) error {
 				}
 			}
 		}
+		go brandWindow("Instalar o PRO2SIR")
 		w.Write([]byte(strings.NewReplacer("{{TOKEN}}", token, "{{VERSION}}", version, "{{ROLE}}", role).Replace(setupHTML)))
 	})
 	post := func(path string, h func(*http.Request) (any, error)) {
@@ -161,6 +164,13 @@ func copyWithRetry(src, dst string) error {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	os.Remove(dst + ".old")
+	if fileExists(dst + ".old") {
+		if time.Sleep(2 * time.Second); !fileExists(dst) { // an antivirus takes the new file away moments later
+			os.Remove(tmp)
+			os.Rename(dst+".old", dst)
+			return errors.New("a versão nova foi barrada (costuma ser o antivírus); a anterior continua instalada")
+		}
+		os.Remove(dst + ".old")
+	}
 	return err
 }

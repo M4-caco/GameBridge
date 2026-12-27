@@ -11,7 +11,7 @@ import (
 func openAppWindow(url string) { openEdge(url, "1180,760") }
 
 func openEdge(url, size string) {
-	if hiddenCmd("cmd", "/c", "start", "", "msedge", "--app="+url, "--window-size="+size).Run() != nil {
+	if shellExec("open", "msedge.exe", "--app="+url+" --window-size="+size, windows.SW_SHOWNORMAL) != nil {
 		openURL(url) // no Edge: default browser
 	}
 }

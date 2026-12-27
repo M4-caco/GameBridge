@@ -1,14 +1,17 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -85,15 +88,21 @@ func updateNow(quit func()) (started bool, latest int, err error) {
 	return true, latest, nil
 }
 
+// noUpdate reopens PRO2SIR after an update that failed, so it doesn't try the same one again in a loop.
+const noUpdate = "--no-update"
+
 // autoUpdate checks 15 s after start and then every 10 minutes (a tiny version.txt request).
 func autoUpdate(quit func()) {
-	if buildOf(version) == 0 {
+	if buildOf(version) == 0 || slices.Contains(os.Args, noUpdate) {
 		return
 	}
 	time.Sleep(15 * time.Second)
 	for {
 		if started, latest, err := updateNow(quit); err != nil {
 			log.Printf("atualização: %v", err)
+			if errors.Is(err, syscall.Errno(225)) { // ERROR_VIRUS_INFECTED: insisting only makes the antivirus act again
+				return
+			}
 		} else if started {
 			log.Printf("atualização: instalando o build %d", latest)
 			return

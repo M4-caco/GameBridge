@@ -71,16 +71,20 @@ func installSelf(o installOptions) error {
 	return setAutostart(o.Autostart)
 }
 
-// shortcuts creates the Start menu entry (always) and the desktop icon (optional) with Windows' own COM object.
+// shortcuts creates the Start menu entry (always) and the desktop icon (optional).
 func shortcuts(exe string, desktop bool) error {
-	ps := `$s=New-Object -ComObject WScript.Shell;` +
-		`function L($p){$l=$s.CreateShortcut($p);$l.TargetPath='` + exe + `';$l.WorkingDirectory='` + filepath.Dir(exe) + `';$l.IconLocation='` + exe + `,0';$l.Save()};` +
-		`L((Join-Path ([Environment]::GetFolderPath('Programs')) 'PRO2SIR.lnk'));`
+	places := []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs}
 	if desktop {
-		ps += `L((Join-Path ([Environment]::GetFolderPath('Desktop')) 'PRO2SIR.lnk'));`
+		places = append(places, windows.FOLDERID_Desktop)
 	}
-	if out, err := hiddenCmd("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).CombinedOutput(); err != nil {
-		return fmt.Errorf("atalhos: %v %s", err, out)
+	for _, id := range places {
+		dir, err := windows.KnownFolderPath(id, 0)
+		if err == nil {
+			err = makeShortcut(filepath.Join(dir, "PRO2SIR.lnk"), exe)
+		}
+		if err != nil {
+			return fmt.Errorf("atalhos: %w", err)
+		}
 	}
 	return nil
 }
@@ -98,17 +102,21 @@ func uninstall() error {
 			os.Remove(filepath.Join(dir, "PRO2SIR.lnk"))
 		}
 	}
-	err := removeLater(installDir())
-	time.Sleep(200 * time.Millisecond)
-	return err
+	return removeInstall(installDir(), selfExe())
 }
 
-// removeLater deletes a folder a moment after we exit (this exe can't delete itself). The command line is written
-// by hand because cmd.exe doesn't understand the \" that Go puts around quoted paths.
-func removeLater(dir string) error {
-	cmd := hiddenCmd("cmd.exe")
-	cmd.SysProcAttr.CmdLine = `cmd.exe /c ping -n 3 127.0.0.1 >nul & rmdir /s /q "` + dir + `"`
-	return cmd.Start()
+// removeInstall deletes the install folder. Windows doesn't delete a running exe but lets it be moved, so self goes
+// to the temp folder first.
+func removeInstall(dir, self string) (err error) {
+	os.Chdir(os.TempDir())
+	os.Rename(self, filepath.Join(os.TempDir(), "PRO2SIR-desinstalado.exe"))
+	for i := 0; i < 40; i++ { // the PRO2SIR in the tray may still be closing
+		if err = os.RemoveAll(dir); err == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return err
 }
 
 func messageBoxYesNo(title, text string) bool {

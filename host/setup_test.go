@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestSetupModeAndCopy(t *testing.T) {
@@ -28,5 +29,17 @@ func TestSetupModeAndCopy(t *testing.T) {
 	}
 	if _, err := os.Stat(dst + ".old"); err == nil {
 		t.Fatal("leftover .old")
+	}
+	// an antivirus deletes the new version right after it is written: the old one must come back
+	os.WriteFile(dst, []byte("velho"), 0o755)
+	go func() {
+		for b, _ := os.ReadFile(dst); string(b) != "novo"; b, _ = os.ReadFile(dst) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		os.Remove(dst)
+	}()
+	err := copyWithRetry(src, dst)
+	if b, _ := os.ReadFile(dst); err == nil || string(b) != "velho" {
+		t.Fatalf("the installed version was lost: %q %v", b, err)
 	}
 }
