@@ -16,12 +16,26 @@ func (s *Sunshine) PairGuest(pin, name string) error {
 	if name == "" {
 		name = "PC"
 	}
-	accepted, err := s.sendPIN(strings.TrimSpace(pin), guestPrefix+name)
+	return s.PairPIN(pin, guestPrefix+name)
+}
+
+// PairPIN approves the device that is showing this PIN. Its name says what it may do: see TrustClients.
+func (s *Sunshine) PairPIN(pin, name string) error {
+	before, err := s.clientIDs()
+	if err != nil {
+		return err
+	}
+	accepted, err := s.sendPIN(strings.TrimSpace(pin), name)
 	if err != nil {
 		return err
 	}
 	if !accepted {
-		return errors.New("o PIN não bateu ou o pedido expirou: no outro PC, clique de novo no seu PC no Moonlight para gerar outro PIN")
+		return errors.New("nenhum aparelho está esperando esse número: no Moonlight, toque de novo neste PC e digite aqui o número novo")
+	}
+	if !s.newClient(before, s.acceptWait) { // a wrong PIN is accepted too: only the list tells
+		// shortcut: only for the App Store's 9.0.2; a later one with its own uniqueid needs one more try after a wrong PIN
+		clearPairing("localhost", sharedUID)
+		return errors.New("o número não bateu: no Moonlight, toque de novo neste PC e digite aqui o número novo")
 	}
 	return s.TrustClients()
 }

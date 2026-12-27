@@ -73,3 +73,24 @@ Decisões técnicas:
 - O convidado recebe só as permissões de listar, ver, abrir jogos e usar controle (`permGuest`).
 - O PC convidado usa o Moonlight portátil oficial, baixado para a pasta do PRO2SIR; o pareamento roda sem janela e a lista de jogos é lida direto do serviço, com o certificado fixado.
 - O job **Teste real** do CI instala o serviço num Windows, pareia, lista, abre um jogo, remove o convidado e pareia de novo.
+
+## Jogar no iPhone
+
+1. No PC: PRO2SIR → Celular → **iPhone** → **Conectar iPhone**. Aponte a câmera do iPhone para o QR code: ele abre o **Moonlight** (gratuito) na App Store. Instale.
+2. Com o iPhone no Wi-Fi de casa, abra o Moonlight e toque em **Permitir** quando ele pedir acesso à rede local.
+3. Toque no seu PC. Aparece um número de 4 dígitos: digite no PRO2SIR e clique em **Conectar**. Se o PC não aparecer, toque em **Add Host Manually** e digite o endereço mostrado no PRO2SIR.
+4. No Moonlight, toque em **Settings** e, em **Resolution**, escolha **Full** (a tela inteira do iPhone). **1080p** também serve, mas deixa faixas pretas dos lados, porque a tela do iPhone é mais larga.
+5. Toque no PC e escolha o jogo. Ele abre deitado e em tela cheia. Para sair: deslize a partir da borda esquerda, ou segure Select + Start + LB + RB no controle.
+
+Sem controle conectado, o Moonlight mostra botões na tela (**On-Screen Controls**, em Settings). Fora de casa vale o mesmo do Android: PRO2SIR → Celular → Jogar fora de casa.
+
+Isso é feito uma vez só. O iPhone recebe os mesmos jogos e as mesmas permissões do celular Android do dono. O iPhone de outra pessoa entra como convidado: Outro PC → Deixar alguém jogar aqui → **Convidar um iPhone, Mac, Linux ou TV**.
+
+Decisões técnicas (pesquisa de dezembro de 2026):
+
+- **Por que não pelo navegador.** O Safari do iPhone não deixa uma página ocupar a tela toda, só um vídeo no tocador da Apple ([WebKit 206854](https://bugs.webkit.org/show_bug.cgi?id=206854)). Um site na Tela de Início tira as barras do Safari, mas no iOS 27, aberto com o iPhone deitado, perde uma faixa de 59 pontos da tela ([WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)), e a barra de status volta a aparecer ([WebKit 301994](https://bugs.webkit.org/show_bug.cgi?id=301994)). Também seria preciso instalar um certificado no iPhone, manter mais um programa e abrir mais uma porta no PC. Os programas prontos para isso (moonlight-web-stream e Moonlight-Web, os dois GPL-3) ficam como opção se o iOS corrigir essas falhas.
+- **Por que não um app PRO2SIR para iPhone.** Sem conta paga de desenvolvedor da Apple, um app instalado por fora da App Store para de abrir depois de 7 dias.
+- **Por que o Moonlight da App Store.** É o mesmo motor do app Android do PRO2SIR, nativo e só na horizontal, sem barra de status. A conexão usa o pareamento e a criptografia que o serviço de transmissão já tem: nenhuma porta nova e nenhum programa a mais no PC.
+- O iPhone cria o próprio número, então o PRO2SIR cancela o QR code e o convite abertos: eles responderiam ao iPhone com o número errado. O PRO2SIR só diz “conectado” quando o iPhone aparece na lista do serviço.
+- O que o iPhone não tem: a barra de desempenho e os menus próprios do app Android do PRO2SIR. O Moonlight está em inglês.
+- O que foi testado: o job **Teste real** pareia pelo número (errado e certo), confere as permissões e que a tela do jogo no PC fica do tamanho da tela do iPhone. À parte, o código do Moonlight 9.0.2 (a versão da App Store) rodou no simulador de iPhone (iOS 26) e mostrou a imagem de um computador deitada e sem barra nenhuma. Ainda não foi testado num iPhone de verdade, nem com controle.

@@ -66,7 +66,7 @@ func TestGuestPairingForReal(t *testing.T) {
 	start := time.Now()
 	name, err := guest.GuestConnect("Instale o PRO2SIR e cole: " + code)
 	if err != nil {
-		b, _ := os.ReadFile(filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini"))
+		b, _ := os.ReadFile(moonlightIni())
 		t.Logf("%.900q", b) // throwaway keys of a CI machine
 		t.Fatal(err)
 	}
@@ -153,4 +153,74 @@ func TestGuestPairingForReal(t *testing.T) {
 	if !streaming {
 		t.Fatal("the stream did not start")
 	}
+	if ini, _ := os.ReadFile(moonlightIni()); !uidLine.Match(ini) {
+		t.Fatal("this Moonlight's own uniqueid was not found: a pairing left halfway would not be cleared")
+	}
+	exec.Command("taskkill", "/F", "/IM", "Moonlight.exe").Run()
+
+	// an iPhone's Moonlight makes its own PIN and the owner types it here. This Moonlight does the same.
+	for _, g := range must(s.devices()) {
+		s.RemoveGuest(g.UUID)
+	}
+	if _, err := host.StartPair(); err != nil { // a QR code left open would answer the iPhone with its own PIN
+		t.Fatal(err)
+	}
+	if _, err := host.StartIPhone(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	for _, c := range []struct {
+		typed string
+		ok    bool
+	}{{"9999", false}, {"4271", true}} {
+		paired := make(chan error, 1)
+		go func() { paired <- pairOnce("localhost", "4271") }()
+		time.Sleep(5 * time.Second) // now it shows the PIN and waits
+		if err := s.PairPIN(c.typed, "iPhone"); (err == nil) != c.ok {
+			t.Fatalf("typed %s: %v", c.typed, err)
+		} else {
+			t.Logf("typed %s: %v", c.typed, err)
+		}
+		if err := <-paired; (err == nil) != c.ok {
+			t.Fatalf("typed %s: the device says %v", c.typed, err)
+		}
+	}
+	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Clients) != 1 || r.Clients[0]["name"] != "iPhone" || int(r.Clients[0]["perm"].(float64)) != permAll || r.Clients[0]["always_use_virtual_display"] != true {
+		t.Fatalf("the owner's iPhone must have every permission: %v", r.Clients)
+	}
+	connected := func() int {
+		b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+		return strings.Count(string(b), "CLIENT CONNECTED")
+	}
+	was := connected()
+	// "Full" on an iPhone 17 Pro: the game's screen must have the phone's own shape, or it opens with black bars
+	play := exec.Command(moonlightExe(), "stream", moonlightHost("localhost"), "Jogo Teste", "--resolution", "2622x1206")
+	play.Dir = moonlightDir()
+	if err := play.Start(); err != nil {
+		t.Fatal(err)
+	}
+	screens := ""
+	for i := 0; i < 20 && !(connected() > was && strings.Contains(screens, "Width=2622,Height=1206")); i++ {
+		out, _ := exec.Command("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | % { \"$($_.DeviceName) $($_.Bounds)\" }").CombinedOutput()
+		screens = string(out)
+		time.Sleep(time.Second)
+	}
+	t.Logf("screens while playing: %s", screens)
+	if connected() == was {
+		t.Fatal("the stream did not start for the iPhone")
+	}
+	if !strings.Contains(screens, "Width=2622,Height=1206") {
+		t.Fatal("the game's screen does not have the iPhone's size")
+	}
+	t.Log("streaming to the device paired as iPhone")
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }

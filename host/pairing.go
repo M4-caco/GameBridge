@@ -78,11 +78,14 @@ func (s *Sunshine) sendPIN(pin, name string) (accepted bool, err error) {
 	return r.Status, err
 }
 
-// clearPairing makes the host at addr forget a pairing that stopped halfway. It keeps that attempt and mixes it with
-// the next one, which is then refused or even crashes the service. Every Moonlight uses this same uniqueid.
-func clearPairing(addr string) {
+// sharedUID is the uniqueid that Moonlight on phones uses, the same on every one. On a PC it has its own since 6.2.0.
+const sharedUID = "0123456789ABCDEF"
+
+// clearPairing makes the host at addr forget a pairing that uid left halfway. It keeps that attempt and mixes it with
+// the next one, which is then refused or even crashes the service.
+func clearPairing(addr, uid string) {
 	cl := http.Client{Timeout: 3 * time.Second}
-	if resp, err := cl.Get("http://" + net.JoinHostPort(addr, hostHTTPPort) + "/pair?uniqueid=0123456789ABCDEF&clientpairingsecret=00"); err == nil {
+	if resp, err := cl.Get("http://" + net.JoinHostPort(addr, hostHTTPPort) + "/pair?uniqueid=" + uid + "&clientpairingsecret=00"); err == nil {
 		resp.Body.Close()
 	}
 }
@@ -95,7 +98,7 @@ func clearPairing(addr string) {
 // maxAnswers times so nobody can keep guessing it.
 func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration, live func() bool) (approved []string, err error) {
 	const maxAnswers = 5
-	clearPairing("localhost")
+	clearPairing("localhost", sharedUID)
 	before, listErr := s.clientIDs()
 	answers := 0
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one

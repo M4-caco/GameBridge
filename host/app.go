@@ -444,6 +444,29 @@ func (a *App) StartPair() (PairInfo, error) {
 	return p, nil
 }
 
+// iPhoneApp is Moonlight in the App Store: iOS only lets an installed app stream without the browser's bars.
+const iPhoneApp = "https://apps.apple.com/app/id1000551566"
+
+// StartIPhone gets ready for an iPhone and returns what the window shows. The iPhone makes its own PIN, so a QR code
+// or invite still open must stop: it would answer the iPhone with the wrong one.
+func (a *App) StartIPhone() (map[string]string, error) {
+	if _, err := a.client(); err != nil {
+		return nil, err
+	}
+	ip, err := localIP()
+	if err != nil {
+		return nil, err
+	}
+	png, err := qrcode.Encode(iPhoneApp, qrcode.Medium, 512)
+	if err != nil {
+		return nil, err
+	}
+	a.useOnlyPIN("")
+	clearPairing("localhost", sharedUID)
+	name, _ := os.Hostname()
+	return map[string]string{"qr": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), "ip": ip, "name": name}, nil
+}
+
 func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }
 
 // changeStream saves a change to the config and applies the stream settings to the host now.
