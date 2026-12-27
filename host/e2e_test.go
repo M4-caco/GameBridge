@@ -112,6 +112,19 @@ func TestGuestPairingForReal(t *testing.T) {
 	if games, err := guest.GuestGames(); err != nil || len(games) != 1 {
 		t.Fatalf("after pairing again: %q %v", games, err)
 	}
+	// the service refuses the right PIN now and then: pairing must still work every time
+	for i := 0; i < 12; i++ {
+		g, _ := s.Guests()
+		for _, x := range g {
+			s.RemoveGuest(x.UUID)
+		}
+		code, _ := host.CreateInvite("Ana")
+		start := time.Now()
+		if _, err := guest.GuestConnect(code); err != nil {
+			t.Fatalf("round %d: %v", i, err)
+		}
+		t.Logf("round %d: %s", i, time.Since(start).Round(time.Second))
+	}
 	time.Sleep(5 * time.Second)
 
 	// play: the game starts on the host and Moonlight really receives video

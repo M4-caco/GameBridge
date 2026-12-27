@@ -1,10 +1,13 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInviteRoundTrip(t *testing.T) {
@@ -105,5 +108,34 @@ func TestNeeds(t *testing.T) {
 	all, missing = ids(needs(true, pcParts{WindowsBuild: 17763, GPUs: p.GPUs[:1]}))
 	if all != "remote gpu windows " || missing != all {
 		t.Fatalf("guest: %q missing %q", all, missing)
+	}
+}
+
+// The service said "ok" to the PIN but refused the device: the approver must offer the PIN again, not give up,
+// and must stop after a few refusals.
+func TestApproveRetriesRefusedPairing(t *testing.T) {
+	pins, acceptAt := 0, 3
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case !fakeHostAuth(w, r, "a", "b"):
+		case r.URL.Path == "/api/pin":
+			pins++
+			w.Write([]byte(`{"status":true}`))
+		case pins >= acceptAt:
+			w.Write([]byte(`{"named_certs":[{"uuid":"old"},{"uuid":"new"}]}`))
+		default:
+			w.Write([]byte(`{"named_certs":[{"uuid":"old"}]}`))
+		}
+	}))
+	defer srv.Close()
+	s, _ := NewSunshine(strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), "a", "b")
+	s.acceptWait = 20 * time.Millisecond
+	live := func() bool { return true }
+	if got, err := s.ApprovePairings("1", "x", time.Now().Add(time.Minute), time.Millisecond, live); err != nil || len(got) != 1 || pins != 3 {
+		t.Fatalf("got %v %v after %d", got, err, pins)
+	}
+	pins, acceptAt = 0, 99
+	if got, err := s.ApprovePairings("1", "x", time.Now().Add(time.Minute), time.Millisecond, live); err == nil || len(got) != 0 || pins != 5 {
+		t.Fatalf("got %v %v after %d", got, err, pins)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -212,14 +213,39 @@ func pairedErr(addr string) error {
 // moonlightHost is an address as Moonlight matches it: with the port, and IPv6 in brackets.
 func moonlightHost(addr string) string { return net.JoinHostPort(addr, hostHTTPPort) }
 
-// pairWith runs Moonlight's pairing and closes it as soon as the other PC confirms, so its own
-// "paired, click OK" window never needs a click.
-func pairWith(addr, pin string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+// syncBuffer collects a program's output while it is still running.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+// pairWith pairs with the PC at addr. It tries again because the service sometimes refuses the right PIN, and
+// then still remembers that failed attempt on the next one.
+func pairWith(addr, pin string) (err error) {
+	for try := 1; try <= 4; try++ {
+		if err = pairOnce(addr, pin); err == nil {
+			return nil
+		}
+		log.Printf("pareamento, tentativa %d: %v", try, err)
+	}
+	return errors.New("o pareamento não terminou: peça um código novo (vale 10 minutos) e tente de novo")
+}
+
+// pairOnce runs Moonlight's pairing without a window and closes it as soon as the other PC confirms, so its own
+// "paired, click OK" message never needs a click.
+func pairOnce(addr, pin string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
 	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
-	var out bytes.Buffer
+	var out syncBuffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	hideWindow(cmd)
 	if err := cmd.Start(); err != nil {
@@ -233,13 +259,16 @@ func pairWith(addr, pin string) error {
 			time.Sleep(time.Second) // let it finish writing its settings
 			return nil
 		}
+		if _, why, failed := strings.Cut(out.String(), "Qt Critical: "); failed {
+			why, _, _ = strings.Cut(why, "\n")
+			return errors.New(strings.TrimSpace(why))
+		}
 		select {
 		case <-exited:
 			if guestPaired(addr) {
 				return nil
 			}
-			log.Printf("pareamento: %v\n%s", pairedErr(addr), out.Bytes()[max(0, out.Len()-6000):])
-			return errors.New("o pareamento não terminou: peça um código novo (vale 10 minutos) e tente de novo")
+			return errors.New("sem resposta")
 		case <-time.After(500 * time.Millisecond):
 		}
 	}

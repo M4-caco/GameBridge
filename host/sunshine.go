@@ -21,6 +21,7 @@ type Sunshine struct {
 	base       string
 	user, pass string
 	http       *http.Client
+	acceptWait time.Duration // how long a device takes to show up in the list after its PIN is accepted
 }
 
 func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
@@ -36,7 +37,7 @@ func NewSunshine(rawURL, user, pass string) (*Sunshine, error) {
 	tr := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, Proxy: nil}
 	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse } // the host redirects to /welcome when no account exists
 	jar, _ := cookiejar.New(nil)
-	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect, Jar: jar}}, nil
+	return &Sunshine{base: u.String(), user: user, pass: pass, http: &http.Client{Transport: tr, Timeout: 5 * time.Second, CheckRedirect: noRedirect, Jar: jar}, acceptWait: 5 * time.Second}, nil
 }
 
 // do calls the API; on 401 it logs in (the host keeps one session at a time, so the web panel

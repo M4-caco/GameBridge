@@ -3,8 +3,10 @@ package main
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"html"
+	"log"
 	"math/big"
 	"net"
 	"net/url"
@@ -69,8 +71,13 @@ b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
 // ApprovePairings offers our PIN to the host until a phone that started pairing with it is accepted.
 // The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
 // Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
-// does not know this PIN still fails.
+// does not know this PIN still fails. The service sometimes refuses the right PIN (seen in the real test), so an
+// accepted PIN only counts once the new device is in its list; until then the PIN is offered again, at most
+// maxAnswers times so nobody can keep guessing it.
 func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration, live func() bool) (approved []string, err error) {
+	const maxAnswers = 5
+	before, listErr := s.clientIDs()
+	answers := 0
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
 		var r struct {
 			Status bool `json:"status"`
@@ -79,11 +86,47 @@ func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time
 			return approved, err
 		}
 		if r.Status {
-			return []string{"celular"}, nil // one phone per QR code
+			if answers++; listErr != nil || s.newClient(before, s.acceptWait) {
+				return []string{"celular"}, nil // one phone per QR code
+			}
+			if answers == maxAnswers {
+				return nil, errors.New("o pareamento foi recusado várias vezes; gere um código novo")
+			}
+			log.Printf("pareamento recusado pelo serviço, tentativa %d", answers)
+			continue
 		}
 		time.Sleep(every)
 	}
 	return approved, nil
+}
+
+func (s *Sunshine) clientIDs() (map[string]bool, error) {
+	var r struct {
+		Clients []Guest `json:"named_certs"`
+	}
+	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+		return nil, err
+	}
+	ids := map[string]bool{}
+	for _, c := range r.Clients {
+		ids[c.UUID] = true
+	}
+	return ids, nil
+}
+
+// newClient waits for a device that wasn't in before.
+func (s *Sunshine) newClient(before map[string]bool, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; time.Sleep(wait / 20) {
+		now, _ := s.clientIDs()
+		for id := range now {
+			if !before[id] {
+				return true
+			}
+		}
+		if time.Now().After(end) {
+			return false
+		}
+	}
 }
 
 // startPairing shows the QR page and approves the phone in the host; status receives progress text.
