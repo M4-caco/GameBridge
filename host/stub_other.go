@@ -26,7 +26,8 @@ func pickExe() (string, bool)                                            { retur
 func openAppWindow(string)                                               {}
 func sunshineService() (bool, bool)                                      { return false, false }
 func startSunshine() error                                               { return errWinOnly }
-func installHostParts(bool, bool) error                                  { return errWinOnly }
+func installHostParts(map[string]bool) error                             { return errWinOnly }
+func checkParts() pcParts                                                { return pcParts{} }
 func hideWindow(*exec.Cmd)                                               {}
 func stableIPv6() string                                                 { return "" }
 func pickImage() (string, bool)                                          { return "", false }

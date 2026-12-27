@@ -62,6 +62,22 @@ const serviceSteps = `
   Remove-Item $file -ErrorAction SilentlyContinue
 `
 
+// displaySteps and gamepadSteps repair the two drivers from the installed service's own folder. gamepadSteps also
+// runs after serviceSteps: that installer starts the driver's setup without waiting for it.
+const displaySteps = `
+  Write-Host 'Tela virtual: instalando...'
+  & cmd.exe /c ('"' + (Join-Path $env:ProgramFiles 'Apollo\drivers\sudovda\install.bat') + '"') | Out-Null
+`
+
+const gamepadSteps = `
+  Write-Host 'Controle virtual: instalando...'
+  $pad = 'HKLM:\SYSTEM\CurrentControlSet\Services\ViGEmBus'
+  for ($i = 0; $i -lt 30 -and -not (Test-Path $pad) -and (Get-Process vigembus_installer -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
+  if (-not (Test-Path $pad)) {
+    Start-Process (Join-Path $env:ProgramFiles 'Apollo\scripts\vigembus_installer.exe') -ArgumentList '/passive','/norestart' -Wait
+  }
+`
+
 // audioSteps installs VB-Cable (free virtual audio device) from its official site, silently, so the game's
 // sound goes only to whoever is playing. Windows needs a restart afterwards to use it.
 const audioSteps = `
@@ -78,12 +94,18 @@ const audioSteps = `
 `
 
 // installHostParts runs the chosen steps in one elevated window (one UAC prompt) that closes itself when done.
-func installHostParts(service, audio bool) error {
+// parts are Need IDs.
+func installHostParts(parts map[string]bool) error {
 	steps := ""
-	if service {
-		steps += serviceSteps
+	if parts["service"] {
+		steps += serviceSteps // brings the virtual display driver too
+	} else if parts["display"] {
+		steps += displaySteps
 	}
-	if audio {
+	if parts["service"] || parts["gamepad"] {
+		steps += gamepadSteps
+	}
+	if parts["audio"] {
 		steps += audioSteps
 	}
 	script := `$ErrorActionPreference = 'Stop'

@@ -124,6 +124,7 @@
   .profile .p { color: var(--dim); font-size: 12.5px; }
   h3 { margin: 30px 0 4px; font-size: 15px; }
 
+  nav button.todo::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); margin-left: auto; }
   /* login overlay */
   .overlay { position: fixed; inset: 0; background: var(--bg); display: none; place-items: center; z-index: 10; }
   .overlay.on { display: grid; }
@@ -132,7 +133,7 @@
   .login h1 { font-size: 22px; } .login p { color: var(--dim); margin: 6px 0 22px; }
   .field { display: block; margin-bottom: 14px; }
   .field span { display: block; margin-bottom: 6px; }
-  .field input, .field textarea, #inviteOut { color: inherit; font: inherit; } .field input { width: 100%; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 11px 13px; outline: none; user-select: text; }
+  .field input, .field textarea { color: inherit; font: inherit; } .field input { width: 100%; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 11px 13px; outline: none; user-select: text; }
   .field input:focus { border-color: var(--orange); }
   .err { color: var(--bad); min-height: 20px; font-size: 13px; margin-bottom: 8px; }
   .login .btn { width: 100%; padding: 13px; }
@@ -163,7 +164,7 @@
   h3 { margin: 28px 0 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
   .next { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
   .next .t { font-weight: 700; font-size: 16px; margin-top: 4px; } .next .d { color: var(--dim); font-size: 13px; margin-top: 2px; }
-  .search, .field input, .field textarea, #inviteOut, .emu input { border: 2px solid transparent; padding: 11px 13px; outline: none;  background: rgba(255,255,255,.06); border-radius: 12px; }
+  .search, .field input, .field textarea, .emu input { border: 2px solid transparent; padding: 11px 13px; outline: none;  background: rgba(255,255,255,.06); border-radius: 12px; }
   .toast { background: rgba(40,40,40,.9); backdrop-filter: blur(16px); border-radius: 12px; }
   .overlay { background: #0F0F0F; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -298,7 +299,10 @@
             <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome de quem vai jogar</span><input id="inviteName" placeholder="ex.: Ana"></label>
             <button class="btn small" id="inviteBtn">Criar código</button>
           </div>
-          <div id="inviteBox" style="display:none;margin-top:10px"><textarea id="inviteOut" rows="4" readonly style="width:100%"></textarea><button class="btn ghost small" id="inviteCopy" style="margin-top:6px">Copiar mensagem</button></div>
+          <div id="inviteBox" style="display:none;margin-top:12px">
+            <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn small" id="inviteCopy">Copiar mensagem</button><button class="btn ghost small" id="inviteCopyCode">Copiar só o código</button></div>
+            <div class="d" id="inviteOut" style="margin-top:8px;word-break:break-all;user-select:text"></div>
+          </div>
         </div></div>
         <div class="row"><div style="flex:1"><div class="t">Outro aparelho, pelo PIN</div><div class="d">Para Mac, Linux ou TV com o app Moonlight: digite aqui o PIN de 4 números que aparece nele.</div><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="field" style="flex:0 0 120px;margin:0"><span class="d">PIN</span><input id="guestPin" placeholder="1234" maxlength="4" inputmode="numeric"></label>
@@ -614,11 +618,24 @@ $("#guestPairBtn").onclick = () => {
   api("/api/guests/pair", { Pin: pin, Name: $("#guestName").value }).then(() => { toast("Convidado pareado"); $("#guestPin").value = ""; loadGuests(); }).catch(err => toast(err.message));
 };
 loadGuests();
+let inviteMsg = "";
+const copyText = async (text, ok) => {
+  try { await navigator.clipboard.writeText(text); }
+  catch { // clipboard blocked: the old way
+    const t = el("textarea"); t.value = text; document.body.append(t); t.select();
+    const done = document.execCommand("copy"); t.remove();
+    if (!done) return toast("O Windows não deixou copiar. Selecione o código e use Ctrl+C");
+  }
+  toast(ok);
+};
 $("#inviteBtn").onclick = () => api("/api/invite", { Name: $("#inviteName").value }).then(r => {
-  $("#inviteOut").value = "Para jogar no meu PC:\n1. Instale o PRO2SIR: https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe\n2. Abra \"Outro PC\" e cole esta mensagem inteira.\n" + r.code;
-  $("#inviteBox").style.display = "block"; toast("Código criado: vale por 10 minutos");
+  $("#inviteOut").textContent = r.code;
+  inviteMsg = "Para jogar no meu PC:\n1. Instale o PRO2SIR: https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe\n2. Abra \"Outro PC\" e cole esta mensagem inteira.\n" + r.code;
+  $("#inviteBox").style.display = "block";
+  copyText(inviteMsg, "Código criado e copiado: é só colar na conversa. Vale por 10 minutos");
 }).catch(err => toast(err.message));
-$("#inviteCopy").onclick = () => { $("#inviteOut").select(); navigator.clipboard.writeText($("#inviteOut").value).then(() => toast("Mensagem copiada")).catch(() => document.execCommand("copy")); };
+$("#inviteCopy").onclick = () => copyText(inviteMsg, "Mensagem copiada");
+$("#inviteCopyCode").onclick = () => copyText($("#inviteOut").textContent, "Código copiado");
 
 // this PC as the guest: play the games of the PC that sent the invite
 const loadGuestGames = () => api("/api/guest/games").then(r => {
@@ -651,16 +668,22 @@ const loadNeeds = () => api("/api/needs").then(list => {
   for (const n of list) {
     const row = el("div", "row"), txt = el("div");
     txt.append(el("div", "t", n.name), el("div", "d", n.desc));
-    row.append(txt, el("span", "d", n.ok ? "Instalado" : "Falta"));
+    if (!n.ok && n.fix === "windows") {
+      const b = el("button", "btn ghost small", "Abrir Windows Update");
+      b.onclick = () => api("/api/open", { What: "windowsupdate" }).catch(err => toast(err.message));
+      row.append(txt, b);
+    } else row.append(txt, el("span", "d", n.ok ? "Tudo certo" : "Falta"));
     box.append(row);
   }
-  const missing = list.filter(n => !n.ok).length;
+  document.querySelector('nav button[data-page="settings"]').classList.toggle("todo", list.some(n => !n.ok));
+  const missing = list.filter(n => !n.ok && n.fix === "install").length;
   if (!needsBusy) {
-    $("#needsText").textContent = missing ? "O PRO2SIR baixa e instala tudo. O Windows pode pedir permissão uma vez." : "Está tudo instalado neste PC.";
+    $("#needsText").textContent = missing ? "O PRO2SIR baixa e instala tudo. O Windows pode pedir permissão uma vez." : "O PRO2SIR já instalou a parte dele neste PC.";
     $("#needsBtn").disabled = !missing;
   }
 }).catch(() => {});
 let needsBusy = false;
+loadNeeds();
 $("#needsBtn").onclick = () => {
   needsBusy = true; $("#needsBtn").disabled = true;
   const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step) $("#needsText").textContent = r.step; }).catch(() => {}), 700);

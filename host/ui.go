@@ -151,7 +151,7 @@ func (u *UI) Handler() http.Handler {
 		return map[string]any{"started": started, "latest": latest, "current": buildOf(version)}, err
 	})
 	api("POST /api/audio/install", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, installHostParts(false, true)
+		return map[string]bool{"ok": true}, installHostParts(map[string]bool{"audio": true})
 	})
 	api("POST /api/night", func(r *http.Request) (any, error) {
 		var in struct{ On bool }
@@ -177,7 +177,7 @@ func (u *UI) Handler() http.Handler {
 		return map[string]string{"name": name}, err
 	})
 	api("GET /api/guest/state", func(r *http.Request) (any, error) { return map[string]string{"step": step()}, nil })
-	api("GET /api/needs", func(r *http.Request) (any, error) { return needs(u.app.Cfg().GuestOnly), nil })
+	api("GET /api/needs", func(r *http.Request) (any, error) { return needs(u.app.Cfg().GuestOnly, checkParts()), nil })
 	api("POST /api/needs", func(r *http.Request) (any, error) {
 		return map[string]bool{"ok": true}, installNeeds(u.app.Cfg().GuestOnly)
 	})
@@ -263,7 +263,9 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, setAutostart(in.On)
 	})
-	api("POST /api/sunshine/install", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, installHostParts(true, false) })
+	api("POST /api/sunshine/install", func(r *http.Request) (any, error) {
+		return map[string]bool{"ok": true}, installHostParts(map[string]bool{"service": true})
+	})
 	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, startSunshine() })
 	api("GET /api/games", func(r *http.Request) (any, error) {
 		games, errs := scanAll(u.app.Cfg())
@@ -414,6 +416,8 @@ func (u *UI) Handler() http.Handler {
 			openURL(u.app.Cfg().SunshineURL)
 		case "sunshine-download":
 			openURL("https://github.com/ClassicOldSong/Apollo/releases/latest")
+		case "windowsupdate":
+			openURL("ms-settings:windowsupdate")
 		case "lhm":
 			openURL("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest")
 		case "vbcable":

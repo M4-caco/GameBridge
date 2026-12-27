@@ -66,12 +66,6 @@ func TestInstallerRole(t *testing.T) {
 	if err != nil || !got.GuestOnly || got.SunshineUser != "keep" {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if n := needs(true); len(n) != 1 || n[0].ID != "remote" {
-		t.Fatalf("guest needs %v", n)
-	}
-	if n := needs(false); len(n) != 3 {
-		t.Fatalf("host needs %v", n)
-	}
 	os.Remove(p)
 }
 
@@ -83,5 +77,33 @@ func TestOnlyNewestPINIsAnswered(t *testing.T) {
 	}
 	if second := a.useOnlyPIN("2222"); first() || !second() {
 		t.Fatal("a newer code must replace the older one")
+	}
+}
+
+func TestNeeds(t *testing.T) {
+	ids := func(l []Need) (all, missing string) {
+		for _, n := range l {
+			all += n.ID + " "
+			if !n.OK {
+				missing += n.ID + " "
+			}
+		}
+		return
+	}
+	p := pcParts{Service: true, VirtualDisplay: true, Gamepad: false, Audio: true, WindowsBuild: 26100,
+		GPUs: []gpuDriver{{"Microsoft Basic Display Adapter", "Microsoft", "6-21-2006"}, {"NVIDIA GeForce RTX 4060", "NVIDIA", "12-5-2026"}}}
+	all, missing := ids(needs(false, p))
+	if all != "service display gamepad audio remote gpu windows " || missing != "gamepad remote " {
+		t.Fatalf("host: %q missing %q", all, missing)
+	}
+	for _, n := range needs(false, p) {
+		if n.ID == "gpu" && n.Desc != "NVIDIA GeForce RTX 4060, driver de 12/2026" {
+			t.Fatalf("gpu: %q", n.Desc)
+		}
+	}
+	// a weak PC on an old Windows with only the generic graphics driver
+	all, missing = ids(needs(true, pcParts{WindowsBuild: 17763, GPUs: p.GPUs[:1]}))
+	if all != "remote gpu windows " || missing != all {
+		t.Fatalf("guest: %q missing %q", all, missing)
 	}
 }

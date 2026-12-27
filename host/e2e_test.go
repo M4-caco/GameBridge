@@ -19,7 +19,7 @@ func TestGuestPairingForReal(t *testing.T) {
 		t.Fatal(err)
 	}
 	if installed, _ := sunshineService(); !installed {
-		if err := installHostParts(true, false); err != nil { // PRO2SIR's own installer step
+		if err := installHostParts(map[string]bool{"service": true}); err != nil { // PRO2SIR's own installer step
 			t.Fatal(err)
 		}
 	}
@@ -30,6 +30,13 @@ func TestGuestPairingForReal(t *testing.T) {
 	}
 	if state != "ok" {
 		t.Fatalf("service: %s %s", state, msg)
+	}
+	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
+	for _, n := range needs(false, checkParts()) {
+		t.Logf("need %-8s ok=%-5v %s", n.ID, n.OK, n.Desc)
+		if !n.OK && (n.ID == "service" || n.ID == "display" || n.ID == "gamepad" || n.ID == "windows") {
+			t.Errorf("%s should be installed by now", n.ID)
+		}
 	}
 	code, err := host.CreateInvite("Ana")
 	if err != nil {
