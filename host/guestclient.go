@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -205,13 +206,22 @@ func moonlightHost(addr string) string { return net.JoinHostPort(addr, hostHTTPP
 // pairWith runs Moonlight's pairing and closes it as soon as the other PC confirms, so its own
 // "paired, click OK" window never needs a click.
 func pairWith(addr, pin string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	if pairRun(addr, pin, true, 25*time.Second) == nil {
+		return nil
+	}
+	return pairRun(addr, pin, false, 90*time.Second) // some PCs only pair with the window showing
+}
+
+func pairRun(addr, pin string, hidden bool, limit time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
 	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
-	var log bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &log, &log
-	hideWindow(cmd)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if hidden {
+		hideWindow(cmd)
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -228,6 +238,7 @@ func pairWith(addr, pin string) error {
 			if guestPaired(addr) {
 				return nil
 			}
+			log.Printf("pareamento (janela escondida: %v): %s", hidden, out.Bytes()[max(0, out.Len()-6000):])
 			return errors.New("o pareamento não terminou: peça um código novo (vale 10 minutos) e tente de novo")
 		case <-time.After(500 * time.Millisecond):
 		}
