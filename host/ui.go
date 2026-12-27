@@ -261,6 +261,14 @@ func (u *UI) Handler() http.Handler {
 		return map[string]string{"message": msg}, err
 	})
 	api("POST /api/pair", func(r *http.Request) (any, error) { return u.app.StartPair() })
+	api("POST /api/iphone", func(r *http.Request) (any, error) { return u.app.StartIPhone() })
+	api("POST /api/iphone/pair", act(func(in struct{ Pin string }) error {
+		s, err := u.app.client()
+		if err != nil {
+			return err
+		}
+		return s.PairPIN(in.Pin, "iPhone")
+	}))
 	api("POST /api/mapping", act(func(in struct{ On bool }) error { return u.app.SetMapping(in.On) }))
 	api("POST /api/pick-exe", func(r *http.Request) (any, error) {
 		p, ok := pickExe()

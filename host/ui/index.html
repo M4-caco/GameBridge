@@ -309,7 +309,7 @@
           <div class="art" aria-hidden="true"><i></i><b></b><i></i></div>
           <h2>Jogar no celular</h2>
           <p class="d">Pareie o celular pelo QR code. É uma vez só: depois, abra o app PRO2SIR e escolha o jogo.</p>
-          <button class="btn" id="homePair">Gerar QR code</button>
+          <div class="btns"><button class="btn" id="homePair">Gerar QR code</button><button class="btn ghost" data-goto="p-iphone">Tenho um iPhone</button></div>
         </div>
         <button class="choice" data-goto="g-share"><svg><use href="#i-share"/></svg><span class="t">Deixar alguém jogar aqui</span><span class="d">A pessoa joga no PC dela, com os jogos deste. Mande um código para ela.</span></button>
         <button class="choice" data-goto="g-join"><svg><use href="#i-pad"/></svg><span class="t">Jogar em outro PC</span><span class="d">Os jogos estão no PC de outra pessoa. Cole o código que ela mandou.</span></button>
@@ -343,7 +343,11 @@
         <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele no celular ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
         <button class="btn" data-goto="s-general">Abrir Configurações</button>
       </div>
-      <div class="card connect">
+      <div class="tabs">
+        <button data-tab="p-android">Android</button>
+        <button data-tab="p-iphone">iPhone</button>
+      </div>
+      <div class="panel card connect" id="p-android">
         <div>
           <h2>Conectar um celular</h2>
           <ol class="steps">
@@ -358,6 +362,24 @@
           <div class="qrbox" id="qrBox" aria-live="polite">O QR code aparece aqui</div>
           <div class="pin d" id="pinLine"></div>
         </div>
+      </div>
+      <div class="panel card connect" id="p-iphone">
+        <div>
+          <h2>Conectar um iPhone</h2>
+          <ol class="steps">
+            <li>Clique em Conectar iPhone e aponte a câmera dele para o QR code: abre o <b>Moonlight</b>, gratuito, na App Store. Instale.</li>
+            <li>Com o iPhone no Wi-Fi de casa, abra o Moonlight e permita o acesso à rede local.</li>
+            <li>Toque neste PC<span id="iphonePC"></span> e digite aqui o número que aparecer.</li>
+            <li>No Moonlight, toque na engrenagem e, em <b>Resolution</b>, escolha <b>Full</b>: o jogo ocupa a tela inteira.</li>
+          </ol>
+          <button class="btn" id="iphoneBtn">Conectar iPhone</button>
+          <form class="form" id="iphoneForm" hidden>
+            <label style="flex:0 0 200px;min-width:0"><span>Número no iPhone</span><input class="in" id="iphonePin" placeholder="1234" maxlength="4" inputmode="numeric" autocomplete="off"></label>
+            <button class="btn" id="iphonePair">Conectar</button>
+          </form>
+          <p class="d" style="margin-top:12px">Só uma vez por iPhone. Isso cancela o QR code ou o código de convite que ainda não foi usado.</p>
+        </div>
+        <div class="qrbox" id="iphoneQR" aria-live="polite">O QR code da App Store aparece aqui</div>
       </div>
       <h3 id="away">Jogar fora de casa</h3>
       <div class="card">
@@ -427,7 +449,7 @@
           <div class="can"><span>Ver e abrir os jogos</span><span class="no">Usar teclado ou mouse</span><span>Jogar só com controle</span><span class="no">Mexer no resto do PC</span></div>
           <div class="row" style="border-top:1px solid var(--line)"><div class="d">Você assiste pelo celular: com o jogo aberto, aperte Y → Assistir.</div></div>
         </div>
-        <div class="card"><details><summary>Convidar um Mac, Linux ou TV</summary>
+        <div class="card"><details><summary>Convidar um iPhone, Mac, Linux ou TV</summary>
           <div class="d" style="margin-top:8px">No aparelho, abra o app Moonlight e escolha este PC. Digite aqui o PIN de 4 números que aparece nele.</div>
           <div class="form">
             <label style="flex:0 0 120px;min-width:0"><span>PIN</span><input class="in" id="guestPin" placeholder="1234" maxlength="4" inputmode="numeric"></label>
@@ -694,7 +716,27 @@ $("#pairBtn").onclick = async () => {
   catch (e) { fail(e); }
   finally { $("#pairBtn").disabled = false; }
 };
-$("#homePair").onclick = () => { openPage("phone"); $("#pairBtn").click(); };
+$("#homePair").onclick = () => { openPage("phone", "p-android"); $("#pairBtn").click(); };
+
+// iPhone: it plays with Moonlight from the App Store, which shows the number typed here
+$("#iphoneBtn").onclick = busy("#iphoneBtn", "", async () => {
+  const r = await api("/api/iphone", {}), img = el("img");
+  img.alt = "QR code do Moonlight na App Store"; img.src = r.qr;
+  $("#iphoneQR").classList.remove("paired"); $("#iphoneQR").replaceChildren(img);
+  $("#iphonePC").textContent = " (" + r.name + "; se ele não aparecer, toque em Add Host Manually e digite " + r.ip + ")";
+  $("#iphoneBtn").hidden = true; $("#iphoneForm").hidden = false; $("#iphonePin").value = ""; $("#iphonePin").focus();
+  endInvite("O código de convite foi cancelado para conectar o iPhone.");
+});
+$("#iphoneForm").onsubmit = e => {
+  e.preventDefault();
+  const pin = $("#iphonePin").value.trim();
+  if (!/^\d{4}$/.test(pin)) return toast("Digite os 4 números que aparecem no iPhone", true);
+  busy("#iphonePair", "Conectando…", async () => {
+    await api("/api/iphone/pair", { Pin: pin });
+    $("#iphoneQR").classList.add("paired"); $("#iphoneQR").textContent = "✓ iPhone conectado\nNo Moonlight, toque neste PC e escolha o jogo";
+    $("#iphoneForm").hidden = true; $("#iphoneBtn").hidden = false; $("#iphoneBtn").textContent = "Conectar outro iPhone";
+  })();
+};
 
 // library
 let games = null;
@@ -944,7 +986,7 @@ $$("[data-emu]").forEach(b => b.onclick = async () => {
 });
 
 $("#games").append(el("div", "empty", "Procurando jogos…"));
-pickTab("s-general"); pressed($$("#guest [data-tab]"), b => b.dataset.tab === "g-share"); $("#g-join").hidden = true;
+pickTab("s-general"); pickTab("p-android"); pressed($$("#guest [data-tab]"), b => b.dataset.tab === "g-share"); $("#g-join").hidden = true;
 openPage("home"); refresh(); loadGames(); loadGuests(); loadNeeds(); setInterval(refresh, 2000);
 </script>
 </body>
