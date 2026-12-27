@@ -196,14 +196,24 @@ func TestGuestPairingForReal(t *testing.T) {
 		return strings.Count(string(b), "CLIENT CONNECTED")
 	}
 	was := connected()
-	if err := guest.GuestPlay("Jogo Teste"); err != nil {
+	// "Full" on an iPhone 17 Pro: the game's screen must have the phone's own shape, or it opens with black bars
+	play := exec.Command(moonlightExe(), "stream", moonlightHost("localhost"), "Jogo Teste", "--resolution", "2622x1206")
+	play.Dir = moonlightDir()
+	if err := play.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 40 && connected() == was; i++ {
+	screens := ""
+	for i := 0; i < 20 && !(connected() > was && strings.Contains(screens, "Width=2622,Height=1206")); i++ {
+		out, _ := exec.Command("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | % { \"$($_.DeviceName) $($_.Bounds)\" }").CombinedOutput()
+		screens = string(out)
 		time.Sleep(time.Second)
 	}
+	t.Logf("screens while playing: %s", screens)
 	if connected() == was {
 		t.Fatal("the stream did not start for the iPhone")
+	}
+	if !strings.Contains(screens, "Width=2622,Height=1206") {
+		t.Fatal("the game's screen does not have the iPhone's size")
 	}
 	t.Log("streaming to the device paired as iPhone")
 }
