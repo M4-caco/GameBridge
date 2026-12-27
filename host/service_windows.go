@@ -61,10 +61,10 @@ const serviceSteps = `
   Invoke-WebRequest ('https://github.com' + $asset) -OutFile $file -UseBasicParsing
   Write-Host 'Serviço de transmissão: instalando (inclui a tela virtual)...'
   Start-Process $file -ArgumentList '/S' -Wait
-  if (-not (Get-Service ApolloService -ErrorAction SilentlyContinue)) { # seen in the real test: it finished without creating it
+  if (-not (Get-Service ApolloService -ErrorAction SilentlyContinue)) { # 1 in 10 in the real test: it copies the files and skips its own last steps
     Write-Host 'Serviço de transmissão: terminando a instalação...'
-    foreach ($bat in 'install-service.bat', 'autostart-service.bat') {
-      & cmd.exe /c ('"' + (Join-Path $env:ProgramFiles ('Apollo\scripts\' + $bat)) + '"') | Out-Host
+    foreach ($bat in 'drivers\sudovda\install', 'scripts\migrate-config', 'scripts\add-firewall-rule', 'scripts\install-service', 'scripts\autostart-service') {
+      & cmd.exe /c ('"' + (Join-Path $env:ProgramFiles "Apollo\$bat.bat") + '"') | Out-Host
     }
     if (-not (Get-Service ApolloService -ErrorAction SilentlyContinue)) { throw 'o serviço não foi criado; tente de novo' }
   }
