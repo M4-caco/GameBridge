@@ -281,16 +281,19 @@ func (a *App) GuestGames() ([]string, error) {
 		return nil, err
 	}
 	var list struct {
-		Apps []struct {
+		Status int `xml:"status_code,attr"`
+		Apps   []struct {
 			Title string `xml:"AppTitle"`
 		} `xml:"App"`
 	}
-	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/applist", &list); err != nil {
+	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/applist", &list); err != nil || list.Status != http.StatusOK {
 		return nil, errors.New("o outro PC não reconheceu este: peça um código novo")
 	}
 	names := []string{}
 	for _, g := range list.Apps {
-		if t := strings.ToLower(g.Title); t != "" && t != "desktop" && t != "virtual desktop" { // games only
+		switch strings.ToLower(g.Title) {
+		case "", "desktop", "virtual display", "virtual desktop", "steam big picture": // games only
+		default:
 			names = append(names, g.Title)
 		}
 	}

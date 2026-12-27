@@ -78,12 +78,8 @@ func TestGuestPairingForReal(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("games: %q", games)
-	found := false
-	for _, g := range games {
-		found = found || g == "Jogo Teste"
-	}
-	if !found {
-		t.Fatal("the new game must show up for the guest")
+	if len(games) != 1 || games[0] != "Jogo Teste" {
+		t.Fatal("the guest must see the games and nothing else")
 	}
 
 	// a second code on an already paired PC just reconnects
@@ -105,5 +101,30 @@ func TestGuestPairingForReal(t *testing.T) {
 	code, _ = host.CreateInvite("Ana")
 	if _, err := guest.GuestConnect(code); err != nil {
 		t.Fatal("pairing again:", err)
+	}
+	if games, err := guest.GuestGames(); err != nil || len(games) != 1 {
+		t.Fatalf("after pairing again: %q %v", games, err)
+	}
+	time.Sleep(5 * time.Second)
+
+	// play: the game starts on the host and Moonlight really receives video
+	if err := guest.GuestPlay("Jogo Teste"); err != nil {
+		t.Fatal(err)
+	}
+	streaming := false
+	for i := 0; i < 40 && !streaming; i++ {
+		time.Sleep(time.Second)
+		b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+		streaming = strings.Contains(string(b), "CLIENT CONNECTED")
+	}
+	t.Log("streaming:", streaming)
+	b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.Contains(l, "Launching") || strings.Contains(l, "Executing") || strings.Contains(l, "CLIENT") || strings.Contains(l, "Error") || strings.Contains(l, "Virtual Display") {
+			t.Log(strings.TrimSpace(l))
+		}
+	}
+	if !streaming {
+		t.Fatal("the stream did not start")
 	}
 }
