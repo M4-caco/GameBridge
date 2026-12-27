@@ -61,6 +61,13 @@ const serviceSteps = `
   Invoke-WebRequest ('https://github.com' + $asset) -OutFile $file -UseBasicParsing
   Write-Host 'Serviço de transmissão: instalando (inclui a tela virtual)...'
   Start-Process $file -ArgumentList '/S' -Wait
+  if (-not (Get-Service ApolloService -ErrorAction SilentlyContinue)) { # seen in the real test: it finished without creating it
+    Write-Host 'Serviço de transmissão: terminando a instalação...'
+    foreach ($bat in 'install-service.bat', 'autostart-service.bat') {
+      & cmd.exe /c ('"' + (Join-Path $env:ProgramFiles ('Apollo\scripts\' + $bat)) + '"') | Out-Host
+    }
+    if (-not (Get-Service ApolloService -ErrorAction SilentlyContinue)) { throw 'o serviço não foi criado; tente de novo' }
+  }
   Remove-Item $file -ErrorAction SilentlyContinue
 `
 

@@ -34,6 +34,9 @@ func TestGuestPairingForReal(t *testing.T) {
 		t.Logf("%s", ps)
 		t.Fatalf("service: %s %s\n%s", state, msg, log)
 	}
+	if log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log")); strings.Contains(string(log), "terminando a instala") {
+		t.Logf("the service's installer didn't create the service:\n%s", log)
+	}
 	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
 	for _, n := range needs(false, checkParts()) {
 		t.Logf("need %-8s ok=%-5v %s", n.ID, n.OK, n.Desc)

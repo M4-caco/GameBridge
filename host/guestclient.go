@@ -243,6 +243,7 @@ func pairWith(addr, pin string) (err error) {
 func pairOnce(addr, pin string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	clearPairing(addr)
 	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
 	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
 	var out syncBuffer

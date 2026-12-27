@@ -9,6 +9,7 @@ import (
 	"log"
 	"math/big"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -77,6 +78,15 @@ func (s *Sunshine) sendPIN(pin, name string) (accepted bool, err error) {
 	return r.Status, err
 }
 
+// clearPairing makes the host at addr forget a pairing that stopped halfway. It keeps that attempt and mixes it with
+// the next one, which is then refused or even crashes the service. Every Moonlight uses this same uniqueid.
+func clearPairing(addr string) {
+	cl := http.Client{Timeout: 3 * time.Second}
+	if resp, err := cl.Get("http://" + net.JoinHostPort(addr, hostHTTPPort) + "/pair?uniqueid=0123456789ABCDEF&clientpairingsecret=00"); err == nil {
+		resp.Body.Close()
+	}
+}
+
 // ApprovePairings offers our PIN to the host until a phone that started pairing with it is accepted.
 // The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
 // Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
@@ -85,14 +95,15 @@ func (s *Sunshine) sendPIN(pin, name string) (accepted bool, err error) {
 // maxAnswers times so nobody can keep guessing it.
 func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration, live func() bool) (approved []string, err error) {
 	const maxAnswers = 5
+	clearPairing("localhost")
 	before, listErr := s.clientIDs()
 	answers := 0
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
 		accepted, err := s.sendPIN(pin, name)
-		if err != nil {
+		if err != nil && answers == 0 {
 			return approved, err
 		}
-		if accepted {
+		if accepted { // after an answer, an error is the service restarting: keep offering
 			if answers++; listErr != nil || s.newClient(before, s.acceptWait) {
 				return []string{"celular"}, nil // one phone per QR code
 			}
