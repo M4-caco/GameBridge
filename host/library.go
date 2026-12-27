@@ -255,12 +255,11 @@ func ScanEmulator(e Emulator) []Game {
 		files, _ := filepath.Glob(filepath.Join(e.Folder, pat))
 		for _, f := range files {
 			// a game file, or an extracted game folder (base/exefs inside, e.g. Pokopia_v2.0.1a)
-			if !romExts[strings.ToLower(filepath.Ext(f))] && !isGameTree(f) {
-				continue
-			}
 			rom := f
 			if isGameTree(f) {
 				rom = treeMain(f)
+			} else if !romExts[strings.ToLower(filepath.Ext(f))] {
+				continue
 			}
 			args := strings.ReplaceAll(e.Args, "{rom}", rom)
 			games = append(games, Game{Name: cleanROMName(f), Source: "Emu", ID: f,

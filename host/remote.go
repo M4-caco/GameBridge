@@ -68,22 +68,29 @@ func isCGNAT(router, public string) bool {
 	if ip == nil {
 		return false // no UPnP answer: can't tell
 	}
-	_, shared, _ := net.ParseCIDR("100.64.0.0/10")
-	return ip.IsPrivate() || shared.Contains(ip) || (public != "" && router != public)
+	return ip.IsPrivate() || sharedNet.Contains(ip) || (public != "" && router != public)
 }
 
-// globalIPv6 picks any public IPv6 of this PC (fallback for stableIPv6; may be a temporary one).
-func globalIPv6(addrs func() ([]net.Addr, error)) string {
+// sharedNet is the address range of operators' CGNAT, also used by Tailscale.
+var _, sharedNet, _ = net.ParseCIDR("100.64.0.0/10")
+
+// firstIP returns this PC's first address that ok accepts, or "".
+func firstIP(addrs func() ([]net.Addr, error), ok func(net.IP) bool) string {
 	list, err := addrs()
 	if err != nil {
 		return ""
 	}
 	for _, a := range list {
-		if n, ok := a.(*net.IPNet); ok && n.IP.To4() == nil && n.IP.IsGlobalUnicast() && !n.IP.IsPrivate() {
+		if n, isNet := a.(*net.IPNet); isNet && ok(n.IP) {
 			return n.IP.String()
 		}
 	}
 	return ""
+}
+
+// globalIPv6 picks any public IPv6 of this PC (fallback for stableIPv6; may be a temporary one).
+func globalIPv6(addrs func() ([]net.Addr, error)) string {
+	return firstIP(addrs, func(ip net.IP) bool { return ip.To4() == nil && ip.IsGlobalUnicast() && !ip.IsPrivate() })
 }
 
 // stunPublicIPv4 asks a STUN server (RFC 5389 binding request) which IPv4 address our packets come from.

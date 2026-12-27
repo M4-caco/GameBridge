@@ -66,19 +66,26 @@ b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
 	return p, os.WriteFile(p, []byte(page), 0o600)
 }
 
+// sendPIN gives the host the PIN of a device that is pairing; accepted=false: nobody is waiting with that PIN.
+func (s *Sunshine) sendPIN(pin, name string) (accepted bool, err error) {
+	var r struct {
+		Status bool `json:"status"`
+	}
+	err = s.do("POST", "/api/pin", map[string]any{"pin": pin, "name": name}, &r)
+	return r.Status, err
+}
+
 // ApprovePairings offers our PIN to the host until a phone that started pairing with it is accepted.
 // The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
 // Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
 // does not know this PIN still fails.
 func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration, live func() bool) (approved []string, err error) {
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
-		var r struct {
-			Status bool `json:"status"`
-		}
-		if err := s.do("POST", "/api/pin", map[string]any{"pin": pin, "name": name}, &r); err != nil {
+		accepted, err := s.sendPIN(pin, name)
+		if err != nil {
 			return approved, err
 		}
-		if r.Status {
+		if accepted {
 			return []string{"celular"}, nil // one phone per QR code
 		}
 		time.Sleep(every)

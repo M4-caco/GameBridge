@@ -16,13 +16,11 @@ func (s *Sunshine) PairGuest(pin, name string) error {
 	if name == "" {
 		name = "PC"
 	}
-	var r struct {
-		Status bool `json:"status"`
-	}
-	if err := s.do("POST", "/api/pin", map[string]any{"pin": strings.TrimSpace(pin), "name": guestPrefix + name}, &r); err != nil {
+	accepted, err := s.sendPIN(strings.TrimSpace(pin), guestPrefix+name)
+	if err != nil {
 		return err
 	}
-	if !r.Status {
+	if !accepted {
 		return errors.New("o PIN não bateu ou o pedido expirou: no outro PC, clique de novo no seu PC no Moonlight para gerar outro PIN")
 	}
 	return s.TrustClients()

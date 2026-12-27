@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
-	"log"
 	"net"
 	"os"
 	"path/filepath"
@@ -246,14 +245,14 @@ func (a *App) RemoveGame(exe string) error {
 	})
 }
 
-// SetHidden hides or shows a game in the library and on the phone.
-func (a *App) SetHidden(key string, hidden bool) error {
+// setMeta changes what the user chose for a game; a game with nothing chosen leaves the config.
+func (a *App) setMeta(key string, f func(*GameMeta)) error {
 	return a.update(func(c *Config) {
 		if c.Games == nil {
 			c.Games = map[string]GameMeta{}
 		}
 		m := c.Games[key]
-		m.Hidden = hidden
+		f(&m)
 		if m == (GameMeta{}) {
 			delete(c.Games, key)
 		} else {
@@ -262,24 +261,18 @@ func (a *App) SetHidden(key string, hidden bool) error {
 	})
 }
 
+// SetHidden hides or shows a game in the library and on the phone.
+func (a *App) SetHidden(key string, hidden bool) error {
+	return a.setMeta(key, func(m *GameMeta) { m.Hidden = hidden })
+}
+
 // SetTitle renames a game (empty title restores the detected name).
 func (a *App) SetTitle(key, title string) error {
 	title = strings.TrimSpace(title)
 	if len(title) > 100 {
 		return errors.New("nome longo demais")
 	}
-	return a.update(func(c *Config) {
-		if c.Games == nil {
-			c.Games = map[string]GameMeta{}
-		}
-		m := c.Games[key]
-		m.Title = title
-		if m == (GameMeta{}) {
-			delete(c.Games, key)
-		} else {
-			c.Games[key] = m
-		}
-	})
+	return a.setMeta(key, func(m *GameMeta) { m.Title = title })
 }
 
 // knownEmulators are Switch emulator executables found when the user picks a whole folder.
@@ -439,14 +432,7 @@ func (a *App) StartPair() (PairInfo, error) {
 			a.pair.State = "expired"
 		default:
 			a.pair.State, a.pair.Message = "paired", got[0]
-			go func() { // the phone finishes pairing a moment after the PIN is accepted
-				for _, wait := range []time.Duration{3, 10, 30} {
-					time.Sleep(wait * time.Second)
-					if err := s.TrustClients(); err != nil { // otherwise launching a game answers 403
-						log.Printf("permissões do celular: %v", err)
-					}
-				}
-			}()
+			go s.trustAfterPairing("celular", 3, 10, 30) // otherwise launching a game answers 403
 		}
 		a.pair.QR = "" // single-use
 	}()
@@ -455,22 +441,9 @@ func (a *App) StartPair() (PairInfo, error) {
 
 func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }
 
-// SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
-func (a *App) SetNight(auto bool, profile, restore string) error {
-	if err := a.update(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore }); err != nil {
-		return err
-	}
-	s, err := a.client()
-	if err != nil {
-		return err
-	}
-	_, err = s.TuneStream(a.Cfg().Night, a.Cfg().KeepMonitors, appliedPath(a.path))
-	return err
-}
-
-// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
-func (a *App) SetKeepMonitors(keep bool) error {
-	if err := a.update(func(c *Config) { c.KeepMonitors = keep }); err != nil {
+// changeStream saves a change to the config and applies the stream settings to the host now.
+func (a *App) changeStream(f func(*Config)) error {
+	if err := a.update(f); err != nil {
 		return err
 	}
 	s, err := a.client()
@@ -480,6 +453,16 @@ func (a *App) SetKeepMonitors(keep bool) error {
 	c := a.Cfg()
 	_, err = s.TuneStream(c.Night, c.KeepMonitors, appliedPath(a.path))
 	return err
+}
+
+// SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
+func (a *App) SetNight(auto bool, profile, restore string) error {
+	return a.changeStream(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore })
+}
+
+// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
+func (a *App) SetKeepMonitors(keep bool) error {
+	return a.changeStream(func(c *Config) { c.KeepMonitors = keep })
 }
 
 var autoAccount sync.Mutex // status polls arrive in parallel; create the automatic login only once

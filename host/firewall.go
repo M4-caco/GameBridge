@@ -31,9 +31,6 @@ func streamBlocked(logText string, now time.Time) bool {
 			}
 			return true
 		}
-		if strings.Contains(l, "CLIENT CONNECTED") && i < len(lines)-1 && !strings.Contains(strings.Join(lines[i:], "\n"), "Ping Timeout") {
-			continue
-		}
 	}
 	return false
 }
