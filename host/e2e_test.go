@@ -29,7 +29,9 @@ func TestGuestPairingForReal(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 	if state != "ok" {
-		log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.log"))
+		log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log"))
+		ps, _ := exec.Command("powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.CreationDate -gt (Get-Date).AddMinutes(-7) } | % { \"$($_.CreationDate) $($_.Name) $($_.CommandLine)\" }; Get-Item $env:TEMP\\Apollo* | % { \"$($_.Name) $($_.Length)\" }").CombinedOutput()
+		t.Logf("%s", ps)
 		t.Fatalf("service: %s %s\n%s", state, msg, log)
 	}
 	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
