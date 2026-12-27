@@ -5,9 +5,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -60,7 +62,10 @@ func (a *App) Cfg() Config { a.mu.Lock(); defer a.mu.Unlock(); return a.cfg }
 func (a *App) update(f func(*Config)) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	f(&a.cfg)
+	// the copies Cfg gave out share these, and a sync may be reading one right now: change new ones
+	c := &a.cfg
+	c.Games, c.CustomGames, c.Emulators = maps.Clone(c.Games), slices.Clone(c.CustomGames), slices.Clone(c.Emulators)
+	f(c)
 	return SaveConfig(a.path, a.cfg)
 }
 

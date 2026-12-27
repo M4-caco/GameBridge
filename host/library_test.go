@@ -354,3 +354,37 @@ func TestFindEmulatorSetupFromFolder(t *testing.T) {
 		t.Fatal("empty folder accepted")
 	}
 }
+
+// A sync reads its copy of the config while the user keeps hiding games and removing things.
+func TestConfigCopiesAreNotChanged(t *testing.T) {
+	app, err := NewApp(filepath.Join(t.TempDir(), "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.update(func(c *Config) {
+		c.CustomGames = []CustomGame{{Name: "a", Exe: "a.exe"}, {Name: "b", Exe: "b.exe"}}
+		c.Emulators = []Emulator{{Name: "x", Args: "{rom}"}, {Name: "y"}}
+	})
+	app.SetHidden("k0", true)
+	before := app.Cfg()
+	done := make(chan bool)
+	go func() {
+		for range 20000 {
+			_ = before.Games["k0"].Hidden
+		}
+		close(done)
+	}()
+	for i := range 20 {
+		app.SetHidden(fmt.Sprint("k", i), i > 0)
+	}
+	<-done
+	app.RemoveGame("a.exe")
+	app.UpdateEmulator(0, "-f {rom}")
+	app.RemoveEmulator(0)
+	if !before.Games["k0"].Hidden || len(before.Games) != 1 || before.CustomGames[0].Name != "a" || before.Emulators[0] != (Emulator{Name: "x", Args: "{rom}"}) {
+		t.Fatalf("copy changed: %+v", before)
+	}
+	if c := app.Cfg(); len(c.Games) != 19 || len(c.CustomGames) != 1 || c.CustomGames[0].Name != "b" || len(c.Emulators) != 1 || c.Emulators[0].Name != "y" {
+		t.Fatalf("not saved: %+v", c)
+	}
+}
