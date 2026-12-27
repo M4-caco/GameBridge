@@ -1135,6 +1135,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (gbList == null) {
             return;
         }
+        gbList.removeCallbacks(gbRetryCover);
         final int pos = gbSel();
         if (pos == AbsListView.INVALID_POSITION || pos >= appGridAdapter.getCount()) {
             return;
@@ -1175,17 +1176,23 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             });
         }
         if (cover == null) { // covers still loading: try again shortly
-            gbList.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (gbSel() == pos) {
-                        gbArtFor = "";
-                        gbShowSelected(false);
-                    }
-                }
-            }, 400);
+            gbList.postDelayed(gbRetryCover, 400);
         }
     }
+
+    // Only one is pending at a time (gbShowSelected cancels the previous one), and while a game or another screen is in
+    // front it just waits.
+    private final Runnable gbRetryCover = new Runnable() {
+        @Override
+        public void run() {
+            if (inForeground) {
+                gbArtFor = "";
+                gbShowSelected(false);
+            } else {
+                gbList.postDelayed(this, 400);
+            }
+        }
+    };
 
     private android.graphics.Bitmap gbBlur(android.graphics.Bitmap src) {
         // HARDWARE bitmaps can't be read or scaled: use a software copy (slow, so only for the cover being blurred)
