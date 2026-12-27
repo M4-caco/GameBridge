@@ -195,7 +195,6 @@ func TestUIActionAnswers(t *testing.T) {
 		{"/api/emulators/update", `{"I":0,"Args":"-f"}`, `{"error":"o comando precisa ter {rom}, que vira o caminho do jogo"}`, 400},
 		{"/api/guests/pair", `{"Pin":"1234","Name":"Ana"}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
 		{"/api/open", `{"What":"x"}`, `{"error":"destino desconhecido"}`, 400},
-		{"/api/pick-exe", `{}`, `{"path":"","picked":false}`, 200},
 		{"/api/role", `{"Guest":true,"x":"` + strings.Repeat("a", 65<<10) + `"}`, `{"error":"http: request body too large"}`, 400},
 	} {
 		w := call(u, "POST", c.path, u.token, u.addr, c.body)

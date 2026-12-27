@@ -45,18 +45,20 @@ func startSunshine() error {
 
 // serviceSteps installs the streaming host: switches off the old Sunshine service if present (it uses the same
 // ports; it stays installed, just disabled), downloads the latest Apollo release from its official GitHub page
-// and runs its installer silently (it also installs the virtual display driver, firewall rules and the service).
+// (not its API, which has an hourly limit per address) and runs its installer silently (it also installs the virtual display driver, firewall rules and the service).
 const serviceSteps = `
   Write-Host 'Serviço de transmissão: baixando...'
   if (Get-Service SunshineService -ErrorAction SilentlyContinue) {
     Stop-Service SunshineService -Force -ErrorAction SilentlyContinue
     Set-Service SunshineService -StartupType Disabled
   }
-  $rel = Invoke-RestMethod 'https://api.github.com/repos/ClassicOldSong/Apollo/releases/latest' -Headers @{ 'User-Agent' = 'PRO2SIR' }
-  $asset = $rel.assets | Where-Object { $_.name -like '*.exe' -and $_.name -notlike '*debug*' } | Select-Object -First 1
+  $rel = 'https://github.com/ClassicOldSong/Apollo/releases/'
+  $tag = Split-Path (Invoke-WebRequest ($rel + 'latest') -UseBasicParsing).BaseResponse.ResponseUri.AbsolutePath -Leaf
+  $page = (Invoke-WebRequest ($rel + 'expanded_assets/' + $tag) -UseBasicParsing).Content
+  $asset = [regex]::Matches($page, 'href="([^"]+/releases/download/[^"]+\.exe)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notlike '*debug*' } | Select-Object -First 1
   if (-not $asset) { throw 'instalador não encontrado na página oficial' }
-  $file = Join-Path $env:TEMP $asset.name
-  Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
+  $file = Join-Path $env:TEMP (Split-Path $asset -Leaf)
+  Invoke-WebRequest ('https://github.com' + $asset) -OutFile $file -UseBasicParsing
   Write-Host 'Serviço de transmissão: instalando (inclui a tela virtual)...'
   Start-Process $file -ArgumentList '/S' -Wait
   Remove-Item $file -ErrorAction SilentlyContinue
@@ -119,6 +121,7 @@ try {
   Start-Sleep 5
 } catch {
   Write-Host ('Não deu certo: ' + $_.Exception.Message) -ForegroundColor Red
+  $_ | Out-String | Set-Content (Join-Path $env:TEMP 'pro2sir-instalar.log')
   Read-Host 'Aperte Enter para fechar'
 }
 `

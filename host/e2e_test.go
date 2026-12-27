@@ -29,7 +29,8 @@ func TestGuestPairingForReal(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 	if state != "ok" {
-		t.Fatalf("service: %s %s", state, msg)
+		log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.log"))
+		t.Fatalf("service: %s %s\n%s", state, msg, log)
 	}
 	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
 	for _, n := range needs(false, checkParts()) {
