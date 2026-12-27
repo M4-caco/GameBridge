@@ -74,3 +74,14 @@ func TestInstallerRole(t *testing.T) {
 	}
 	os.Remove(p)
 }
+
+func TestOnlyNewestPINIsAnswered(t *testing.T) {
+	a := &App{}
+	first := a.useOnlyPIN("1111")
+	if !first() {
+		t.Fatal("must be live")
+	}
+	if second := a.useOnlyPIN("2222"); first() || !second() {
+		t.Fatal("a newer code must replace the older one")
+	}
+}

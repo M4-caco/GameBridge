@@ -25,6 +25,15 @@ type App struct {
 	mapStop   chan struct{}
 	mapStatus string
 	pair      PairInfo
+	livePIN   string // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+}
+
+// useOnlyPIN makes pin the only one being answered and returns the check for its approver.
+func (a *App) useOnlyPIN(pin string) (live func() bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.livePIN = pin
+	return func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.livePIN == pin }
 }
 
 type PairInfo struct {
@@ -397,8 +406,9 @@ func (a *App) StartPair() (PairInfo, error) {
 	a.mu.Lock()
 	a.pair = p
 	a.mu.Unlock()
+	live := a.useOnlyPIN(pin)
 	go func() {
-		got, err := s.ApprovePairings(pin, "PRO2SIR", p.Until, 500*time.Millisecond)
+		got, err := s.ApprovePairings(pin, "PRO2SIR", p.Until, 500*time.Millisecond, live)
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.pair.PIN != pin {

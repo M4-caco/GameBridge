@@ -70,8 +70,8 @@ b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
 // The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
 // Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
 // does not know this PIN still fails.
-func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration) (approved []string, err error) {
-	for time.Now().Before(until) {
+func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time.Duration, live func() bool) (approved []string, err error) {
+	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
 		var r struct {
 			Status bool `json:"status"`
 		}
@@ -110,7 +110,7 @@ func startPairing(c Config, status func(string)) error {
 	}
 	openURL(page)
 	status("aguardando o celular ler o QR code…")
-	got, err := s.ApprovePairings(pin, "PRO2SIR", time.Now().Add(2*time.Minute), 500*time.Millisecond)
+	got, err := s.ApprovePairings(pin, "PRO2SIR", time.Now().Add(2*time.Minute), 500*time.Millisecond, func() bool { return true })
 	os.Remove(page) // the PIN is single-use; don't leave it lying around
 	switch {
 	case err != nil:

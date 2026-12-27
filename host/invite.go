@@ -128,8 +128,9 @@ func (a *App) CreateInvite(guest string) (string, error) {
 	if len(inv.Addrs) == 0 {
 		return "", errors.New("não achei o endereço deste PC na rede")
 	}
+	live := a.useOnlyPIN(inv.Pin)
 	go func() {
-		got, err := s.ApprovePairings(inv.Pin, guestPrefix+guest, time.Now().Add(inviteValid), time.Second)
+		got, err := s.ApprovePairings(inv.Pin, guestPrefix+guest, time.Now().Add(inviteValid), time.Second, live)
 		if err != nil || len(got) == 0 {
 			return
 		}
