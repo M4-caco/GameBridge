@@ -398,7 +398,7 @@ func (a *App) StartPair() (PairInfo, error) {
 	a.pair = p
 	a.mu.Unlock()
 	go func() {
-		got, err := s.ApprovePairings(pin, p.Until, 500*time.Millisecond)
+		got, err := s.ApprovePairings(pin, "PRO2SIR", p.Until, 500*time.Millisecond)
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.pair.PIN != pin {

@@ -132,7 +132,7 @@
   .login h1 { font-size: 22px; } .login p { color: var(--dim); margin: 6px 0 22px; }
   .field { display: block; margin-bottom: 14px; }
   .field span { display: block; margin-bottom: 6px; }
-  .field input { width: 100%; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 11px 13px; outline: none; user-select: text; }
+  .field input, .field textarea, #inviteOut { color: inherit; font: inherit; } .field input { width: 100%; background: var(--card); border: 2px solid transparent; border-radius: 6px; padding: 11px 13px; outline: none; user-select: text; }
   .field input:focus { border-color: var(--orange); }
   .err { color: var(--bad); min-height: 20px; font-size: 13px; margin-bottom: 8px; }
   .login .btn { width: 100%; padding: 13px; }
@@ -163,7 +163,7 @@
   h3 { margin: 28px 0 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
   .next { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
   .next .t { font-weight: 700; font-size: 16px; margin-top: 4px; } .next .d { color: var(--dim); font-size: 13px; margin-top: 2px; }
-  .search, .field input, .emu input { background: rgba(255,255,255,.06); border-radius: 12px; }
+  .search, .field input, .field textarea, #inviteOut, .emu input { border: 2px solid transparent; padding: 11px 13px; outline: none;  background: rgba(255,255,255,.06); border-radius: 12px; }
   .toast { background: rgba(40,40,40,.9); backdrop-filter: blur(16px); border-radius: 12px; }
   .overlay { background: #0F0F0F; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -173,6 +173,7 @@
 <svg width="0" height="0" style="position:absolute">
   <symbol id="pad" viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></symbol>
   <symbol id="phone" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm0 3v13h8V5H8Zm3 14.5a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm3 12h8v2H8v-2Zm9.5-9.5L14 11.9V9.5c-2.6 0-4.3.9-5.5 2.6.5-2.5 2-5 5.5-5.4V4.3l3.5 4.2Z"/></symbol>
   <symbol id="home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7Z"/></symbol>
   <symbol id="lib" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></symbol>
   <symbol id="cog" viewBox="0 0 24 24"><path fill="currentColor" d="m19.4 13 .1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></symbol>
@@ -189,6 +190,7 @@
       <button class="btn" data-act="install">Instalar</button>
       <div class="help">Uma janela vai mostrar o progresso e o Windows vai pedir permissão. Esta tela avança sozinha quando terminar.<br>
         Não funcionou? <button type="button" class="link" data-open="sunshine-download">Baixar manualmente</button></div>
+      <div class="help">Este PC só vai jogar nos jogos de outro PC? <button type="button" class="link" id="guestOnlyBtn">Jogar em outro PC</button> (não precisa instalar o serviço).</div>
     </div>
 
     <div data-ov="stopped">
@@ -232,6 +234,7 @@
       <button data-page="library"><svg><use href="#lib"/></svg>Biblioteca</button>
       <button data-page="phone"><svg><use href="#phone"/></svg>Celular</button>
       <button data-page="control"><svg><use href="#pad"/></svg>Controle</button>
+      <button data-page="guest"><svg><use href="#share"/></svg>Outro PC</button>
       <button data-page="settings"><svg><use href="#cog"/></svg>Configurações</button>
     </nav>
     <div class="side-foot"><span id="verFoot">PRO2SIR</span> · só na sua rede local</div>
@@ -290,7 +293,14 @@
       <h3>Convidados</h3>
       <div class="card" style="padding:0">
         <div class="row"><div><div class="t">Deixar outra pessoa jogar no seu PC</div><div class="d">No PC dela, instale o Moonlight (moonlight-stream.org), adicione este PC e clique nele: aparece um PIN de 4 números. Digite o PIN aqui. O convidado só vê e abre os jogos, e joga só com controle: sem teclado, sem mouse, sem acesso ao resto do PC. Você assiste pelo celular: no jogo aberto, aperte Y → Assistir.</div></div></div>
-        <div class="row"><div style="flex:1"><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="row"><div style="flex:1"><div class="t">Mais fácil: criar um convite</div><div class="d">Mande o código para a outra pessoa (WhatsApp, por exemplo). No PC dela, ela instala o PRO2SIR, abre “Outro PC” e cola o código: o resto é automático. Vale por 10 minutos.</div>
+          <div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
+            <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome de quem vai jogar</span><input id="inviteName" placeholder="ex.: Ana"></label>
+            <button class="btn small" id="inviteBtn">Criar convite</button>
+          </div>
+          <div id="inviteBox" style="display:none;margin-top:10px"><textarea id="inviteOut" rows="3" readonly style="width:100%"></textarea><button class="btn ghost small" id="inviteCopy" style="margin-top:6px">Copiar</button></div>
+        </div></div>
+        <div class="row"><div style="flex:1"><div class="t">Ou pelo PIN do Moonlight</div><div class="cmd" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
           <label class="field" style="flex:0 0 120px;margin:0"><span class="d">PIN</span><input id="guestPin" placeholder="1234" maxlength="4" inputmode="numeric"></label>
           <label class="field" style="flex:1;min-width:160px;margin:0"><span class="d">Nome</span><input id="guestName" placeholder="ex.: Ana"></label>
           <button class="btn small" id="guestPairBtn">Parear convidado</button>
@@ -321,6 +331,22 @@
       <h3>Perfis</h3>
       <div class="sub" style="margin:0">Cada perfil vale para um executável. Para editar, abra a pasta de configuração (arquivo config.json).</div>
       <div class="profiles" id="profiles"></div>
+    </section>
+
+    <section class="page" id="guest">
+      <h1>Jogar em outro PC</h1>
+      <p class="sub">Use os jogos e a placa de vídeo de outro PC, como o compartilhamento de biblioteca da Steam. O jogo roda lá e aparece aqui.</p>
+      <div class="card" style="padding:0">
+        <div class="row"><div style="flex:1"><div class="t">1. Cole o convite</div><div class="d">No PC com os jogos, o dono abre o PRO2SIR em Celular → Convidados → Criar convite e te manda o código (vale 10 minutos). Na primeira vez o PRO2SIR baixa sozinho o que precisa (Moonlight, gratuito). No fim do pareamento aparece uma janelinha do Moonlight: clique em OK.</div>
+          <label class="field" style="margin:10px 0 0"><textarea id="inviteIn" rows="3" placeholder="PRO2SIR-…" style="width:100%;resize:vertical"></textarea></label>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn small" id="guestConnectBtn">Conectar</button><span class="d" id="guestState"></span></div>
+        </div></div>
+      </div>
+      <h3 id="guestGamesTitle">2. Jogos</h3>
+      <div class="card" style="padding:0">
+        <div class="row"><div><div class="d">Os jogos rodam no outro PC, em tela cheia, jogados com controle. Para sair do jogo: no controle, segure Select + Start + LB + RB.</div></div><button class="btn ghost small" id="guestReload">Atualizar</button></div>
+        <div id="guestGames"></div>
+      </div>
     </section>
 
     <section class="page" id="settings">
@@ -419,7 +445,9 @@ let countdown;
 async function refresh() {
   let s; try { s = await api("/api/status"); } catch { return; }
   if (!$("#lUser").value) $("#lUser").value = s.user || "admin";
-  showOverlay(forceLogin ? "login" : s.sunshine === "ok" ? "" : s.sunshine, s.sunshineMsg);
+  // a PC used only to play on another PC (library sharing) doesn't need the streaming service
+  const guestOnly = (() => { try { return localStorage.gbGuestOnly === "1"; } catch { return false; } })();
+  showOverlay(forceLogin ? "login" : s.sunshine === "ok" || (guestOnly && s.sunshine === "missing") ? "" : s.sunshine, s.sunshineMsg);
   setDot("#sunDot", s.sunshine === "ok" ? "ok" : "warn");
   $("#sunVal").textContent = s.sunshine === "ok" ? "Pronto para jogar" : "Configuração pendente";
   $("#sunHint").textContent = s.sunshine === "ok" ? "Streaming disponível" : s.sunshineMsg;
@@ -578,6 +606,40 @@ $("#guestPairBtn").onclick = () => {
   api("/api/guests/pair", { Pin: pin, Name: $("#guestName").value }).then(() => { toast("Convidado pareado"); $("#guestPin").value = ""; loadGuests(); }).catch(err => toast(err.message));
 };
 loadGuests();
+$("#inviteBtn").onclick = () => api("/api/invite", { Name: $("#inviteName").value }).then(r => {
+  $("#inviteOut").value = r.code; $("#inviteBox").style.display = "block"; toast("Convite criado: vale por 10 minutos");
+}).catch(err => toast(err.message));
+$("#inviteCopy").onclick = () => { $("#inviteOut").select(); navigator.clipboard.writeText($("#inviteOut").value).then(() => toast("Convite copiado")).catch(() => document.execCommand("copy")); };
+
+// this PC as the guest: play the games of the PC that sent the invite
+const loadGuestGames = () => api("/api/guest/games").then(r => {
+  $("#guestGamesTitle").textContent = r.host ? "2. Jogos de " + r.host : "2. Jogos";
+  const box = $("#guestGames");
+  box.textContent = "";
+  for (const g of r.games || []) {
+    const row = el("div", "row");
+    row.append(el("div", "t", g));
+    const play = el("button", "btn small", "Jogar");
+    play.onclick = () => api("/api/guest/play", { Game: g }).then(() => toast("Abrindo " + g + "…")).catch(err => toast(err.message));
+    row.append(play);
+    box.append(row);
+  }
+  if (!(r.games || []).length) box.append(el("div", "row", r.host ? "Nenhum jogo encontrado." : "Conecte com um convite para ver os jogos."));
+}).catch(err => { $("#guestGames").textContent = ""; $("#guestGames").append(el("div", "row", err.message)); });
+$("#guestConnectBtn").onclick = () => {
+  $("#guestState").textContent = "Conectando… (na primeira vez baixa o Moonlight; no fim, clique em OK na janela dele)";
+  $("#guestConnectBtn").disabled = true;
+  api("/api/guest/connect", { Code: $("#inviteIn").value }).then(r => {
+    $("#guestState").textContent = "Conectado a " + r.name; $("#inviteIn").value = ""; loadGuestGames();
+  }).catch(err => { $("#guestState").textContent = err.message; }).finally(() => { $("#guestConnectBtn").disabled = false; });
+};
+$("#guestReload").onclick = loadGuestGames;
+$("#guestOnlyBtn").onclick = () => {
+  try { localStorage.gbGuestOnly = "1"; } catch {}
+  showOverlay("");
+  document.querySelector('nav button[data-page="guest"]').click();
+};
+document.querySelector('nav button[data-page="guest"]').addEventListener("click", loadGuestGames);
 $("#keepMonToggle").onchange = e => api("/api/screens", { Keep: e.target.checked }).then(() => toast(e.target.checked ? "Monitores ficam ligados durante o jogo (vale no próximo jogo)" : "Só a tela do celular durante o jogo (vale no próximo jogo)")).catch(err => toast(err.message));
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(err => toast(err.message));
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(err => toast(err.message));

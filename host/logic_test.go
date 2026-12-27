@@ -249,13 +249,13 @@ func TestPairLinkAndApproval(t *testing.T) {
 	}))
 	defer srv.Close()
 	s, _ := NewSunshine(strings.Replace(srv.URL, "127.0.0.1", "localhost", 1), "a", "b")
-	got, err := s.ApprovePairings("0427", time.Now().Add(2*time.Second), 10*time.Millisecond)
+	got, err := s.ApprovePairings("0427", "PRO2SIR", time.Now().Add(2*time.Second), 10*time.Millisecond)
 	if err != nil || len(got) != 1 || gotPin != "0427" || polls != 3 {
 		t.Fatalf("got=%v err=%v pin=%q polls=%d", got, err, gotPin, polls)
 	}
 	// nobody scans -> returns empty at deadline
 	polls = -1000 // stays "nobody waiting"
-	if got, _ := s.ApprovePairings("1111", time.Now().Add(50*time.Millisecond), 10*time.Millisecond); len(got) != 0 {
+	if got, _ := s.ApprovePairings("1111", "PRO2SIR", time.Now().Add(50*time.Millisecond), 10*time.Millisecond); len(got) != 0 {
 		t.Fatalf("expected no approvals, got %v", got)
 	}
 }

@@ -160,6 +160,37 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, applyNight(u.app.path, u.app.Cfg().Night, in.On)
 	})
+	api("POST /api/invite", func(r *http.Request) (any, error) {
+		var in struct{ Name string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		code, err := u.app.CreateInvite(in.Name)
+		return map[string]string{"code": code}, err
+	})
+	api("POST /api/guest/connect", func(r *http.Request) (any, error) {
+		var in struct{ Code string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		name, err := u.app.GuestConnect(in.Code)
+		return map[string]string{"name": name}, err
+	})
+	api("GET /api/guest/games", func(r *http.Request) (any, error) {
+		host := u.app.Cfg().GuestHostName
+		if u.app.Cfg().GuestHost == "" {
+			return map[string]any{"host": "", "games": []string{}}, nil
+		}
+		games, err := u.app.GuestGames()
+		return map[string]any{"host": host, "games": games}, err
+	})
+	api("POST /api/guest/play", func(r *http.Request) (any, error) {
+		var in struct{ Game string }
+		if err := body(r, &in); err != nil {
+			return nil, err
+		}
+		return map[string]bool{"ok": true}, u.app.GuestPlay(in.Game)
+	})
 	api("GET /api/guests", func(r *http.Request) (any, error) {
 		s, err := u.app.client()
 		if err != nil {
