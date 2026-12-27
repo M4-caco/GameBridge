@@ -20,6 +20,34 @@ import (
 //go:embed ui/index.html
 var indexHTML string
 
+// writeJSON answers with out, or with the error as {"error": "..."} and status 400.
+func writeJSON(w http.ResponseWriter, out any, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out = map[string]string{"error": err.Error()}
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+var done = map[string]bool{"ok": true} // the answer of actions with nothing else to say
+
+// with makes a handler that decodes the request's JSON body into T.
+func with[T any](h func(in T) (any, error)) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		var in T
+		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(&in); err != nil {
+			return nil, err
+		}
+		return h(in)
+	}
+}
+
+// act is with for actions that only answer ok or an error.
+func act[T any](h func(in T) error) func(*http.Request) (any, error) {
+	return with(func(in T) (any, error) { return done, h(in) })
+}
+
 // UI serves the GameBridge window on 127.0.0.1 only. Every request must carry the random
 // per-run token, and the Host header must be our loopback address (blocks DNS rebinding).
 type UI struct {
@@ -92,17 +120,8 @@ func (u *UI) Handler() http.Handler {
 			if err != nil {
 				log.Printf("%s: %v", pattern, err)
 			}
-			w.Header().Set("Content-Type", "application/json")
-			if err != nil {
-				w.WriteHeader(http.StatusBadRequest)
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-				return
-			}
-			json.NewEncoder(w).Encode(out)
+			writeJSON(w, out, err)
 		})
-	}
-	body := func(r *http.Request, v any) error {
-		return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(v)
 	}
 
 	api("GET /api/status", func(r *http.Request) (any, error) {
@@ -123,25 +142,13 @@ func (u *UI) Handler() http.Handler {
 		if u.onQuit != nil {
 			go func() { time.Sleep(200 * time.Millisecond); u.onQuit() }() // answer first, then exit
 		}
-		return map[string]bool{"ok": true}, nil
+		return done, nil
 	})
-	api("POST /api/login", func(r *http.Request) (any, error) {
-		var in struct{ User, Pass string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.Login(in.User, in.Pass)
-	})
-	api("POST /api/setup", func(r *http.Request) (any, error) {
-		var in struct{ User, Pass, Confirm string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.CreateAccount(in.User, in.Pass, in.Confirm)
-	})
-	api("POST /api/firewall", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, allowSunshineInFirewall()
-	})
+	api("POST /api/login", act(func(in struct{ User, Pass string }) error { return u.app.Login(in.User, in.Pass) }))
+	api("POST /api/setup", act(func(in struct{ User, Pass, Confirm string }) error {
+		return u.app.CreateAccount(in.User, in.Pass, in.Confirm)
+	}))
+	api("POST /api/firewall", func(r *http.Request) (any, error) { return done, allowSunshineInFirewall() })
 	api("POST /api/update", func(r *http.Request) (any, error) {
 		started, latest, err := updateNow(func() {
 			if u.onQuit != nil {
@@ -151,58 +158,30 @@ func (u *UI) Handler() http.Handler {
 		return map[string]any{"started": started, "latest": latest, "current": buildOf(version)}, err
 	})
 	api("POST /api/audio/install", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, installHostParts(map[string]bool{"audio": true})
+		return done, installHostParts(map[string]bool{"audio": true})
 	})
-	api("POST /api/night", func(r *http.Request) (any, error) {
-		var in struct{ On bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, applyNight(u.app.path, u.app.Cfg().Night, in.On)
-	})
-	api("POST /api/invite", func(r *http.Request) (any, error) {
-		var in struct{ Name string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+	api("POST /api/night", act(func(in struct{ On bool }) error { return applyNight(u.app.path, u.app.Cfg().Night, in.On) }))
+	api("POST /api/invite", with(func(in struct{ Name string }) (any, error) {
 		code, err := u.app.CreateInvite(in.Name)
 		return map[string]string{"code": code}, err
-	})
-	api("POST /api/guest/connect", func(r *http.Request) (any, error) {
-		var in struct{ Code string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+	}))
+	api("POST /api/guest/connect", with(func(in struct{ Code string }) (any, error) {
 		name, err := u.app.GuestConnect(in.Code)
 		return map[string]string{"name": name}, err
-	})
+	}))
 	api("GET /api/guest/state", func(r *http.Request) (any, error) { return map[string]string{"step": step()}, nil })
 	api("GET /api/needs", func(r *http.Request) (any, error) { return needs(u.app.Cfg().GuestOnly, checkParts()), nil })
-	api("POST /api/needs", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, installNeeds(u.app.Cfg().GuestOnly)
-	})
-	api("POST /api/role", func(r *http.Request) (any, error) {
-		var in struct{ Guest bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.update(func(c *Config) { c.GuestOnly = in.Guest })
-	})
+	api("POST /api/needs", func(r *http.Request) (any, error) { return done, installNeeds(u.app.Cfg().GuestOnly) })
+	api("POST /api/role", act(func(in struct{ Guest bool }) error { return u.app.update(func(c *Config) { c.GuestOnly = in.Guest }) }))
 	api("GET /api/guest/games", func(r *http.Request) (any, error) {
-		host := u.app.Cfg().GuestHostName
-		if len(u.app.Cfg().GuestAddrs) == 0 {
+		c := u.app.Cfg()
+		if len(c.GuestAddrs) == 0 {
 			return map[string]any{"host": "", "games": []string{}}, nil
 		}
 		games, err := u.app.GuestGames()
-		return map[string]any{"host": host, "games": games}, err
+		return map[string]any{"host": c.GuestHostName, "games": games}, err
 	})
-	api("POST /api/guest/play", func(r *http.Request) (any, error) {
-		var in struct{ Game string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.GuestPlay(in.Game)
-	})
+	api("POST /api/guest/play", act(func(in struct{ Game string }) error { return u.app.GuestPlay(in.Game) }))
 	api("GET /api/guests", func(r *http.Request) (any, error) {
 		s, err := u.app.client()
 		if err != nil {
@@ -210,45 +189,27 @@ func (u *UI) Handler() http.Handler {
 		}
 		return s.Guests()
 	})
-	api("POST /api/guests/pair", func(r *http.Request) (any, error) {
-		var in struct{ Pin, Name string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+	api("POST /api/guests/pair", with(func(in struct{ Pin, Name string }) (any, error) {
 		s, err := u.app.client()
 		if err != nil {
 			return nil, err
 		}
-		return map[string]bool{"ok": true}, s.PairGuest(in.Pin, in.Name)
-	})
-	api("POST /api/guests/remove", func(r *http.Request) (any, error) {
-		var in struct{ UUID string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+		return done, s.PairGuest(in.Pin, in.Name)
+	}))
+	api("POST /api/guests/remove", with(func(in struct{ UUID string }) (any, error) {
 		s, err := u.app.client()
 		if err != nil {
 			return nil, err
 		}
-		return map[string]bool{"ok": true}, s.RemoveGuest(in.UUID)
-	})
-	api("POST /api/screens", func(r *http.Request) (any, error) {
-		var in struct{ Keep bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.SetKeepMonitors(in.Keep)
-	})
-	api("POST /api/night/config", func(r *http.Request) (any, error) {
-		var in struct {
-			Auto             bool
-			Profile, Restore string
-		}
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.SetNight(in.Auto, in.Profile, in.Restore)
-	})
+		return done, s.RemoveGuest(in.UUID)
+	}))
+	api("POST /api/screens", act(func(in struct{ Keep bool }) error { return u.app.SetKeepMonitors(in.Keep) }))
+	api("POST /api/night/config", act(func(in struct {
+		Auto             bool
+		Profile, Restore string
+	}) error {
+		return u.app.SetNight(in.Auto, in.Profile, in.Restore)
+	}))
 	api("POST /api/night/openrgb", func(r *http.Request) (any, error) {
 		p, ok := pickExe()
 		if !ok {
@@ -256,26 +217,20 @@ func (u *UI) Handler() http.Handler {
 		}
 		return map[string]string{"path": p}, u.app.update(func(c *Config) { c.Night.OpenRGBExe = p })
 	})
-	api("POST /api/autostart", func(r *http.Request) (any, error) {
-		var in struct{ On bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, setAutostart(in.On)
-	})
+	api("POST /api/autostart", act(func(in struct{ On bool }) error { return setAutostart(in.On) }))
 	api("POST /api/sunshine/install", func(r *http.Request) (any, error) {
-		return map[string]bool{"ok": true}, installHostParts(map[string]bool{"service": true})
+		return done, installHostParts(map[string]bool{"service": true})
 	})
-	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return map[string]bool{"ok": true}, startSunshine() })
+	api("POST /api/sunshine/start", func(r *http.Request) (any, error) { return done, startSunshine() })
 	api("GET /api/games", func(r *http.Request) (any, error) {
-		games, errs := scanAll(u.app.Cfg())
+		c := u.app.Cfg()
+		games, errs := scanAll(c)
 		inSun := map[string]bool{}
 		if s, err := u.app.client(); err == nil {
-			var res struct{ Apps []struct{ Name string } }
-			if s.do("GET", "/api/apps", nil, &res) == nil {
-				for _, a := range res.Apps {
-					inSun[a.Name] = true
-				}
+			apps, _ := s.apps()
+			for _, a := range apps {
+				name, _ := a["name"].(string)
+				inSun[name] = true
 			}
 		}
 		type item struct {
@@ -284,12 +239,12 @@ func (u *UI) Handler() http.Handler {
 			Cover                  int64 // cover file mtime, 0 = none (also busts the <img> cache)
 		}
 		custom := map[string]string{}
-		for _, g := range u.app.Cfg().CustomGames {
+		for _, g := range c.CustomGames {
 			custom[g.Name] = g.Exe
 		}
 		out := []item{}
 		for _, g := range games {
-			it := item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], Key: g.Key(), OnPhone: inSun[g.Name], Hidden: u.app.Cfg().Games[g.Key()].Hidden}
+			it := item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], Key: g.Key(), OnPhone: inSun[g.Name], Hidden: c.Games[g.Key()].Hidden}
 			if st, err := os.Stat(coverPath(u.app.path, g.Key())); err == nil {
 				it.Cover = st.ModTime().UnixMilli()
 			}
@@ -306,68 +261,32 @@ func (u *UI) Handler() http.Handler {
 		return map[string]string{"message": msg}, err
 	})
 	api("POST /api/pair", func(r *http.Request) (any, error) { return u.app.StartPair() })
-	api("POST /api/mapping", func(r *http.Request) (any, error) {
-		var in struct{ On bool }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.SetMapping(in.On)
-	})
+	api("POST /api/mapping", act(func(in struct{ On bool }) error { return u.app.SetMapping(in.On) }))
 	api("POST /api/pick-exe", func(r *http.Request) (any, error) {
 		p, ok := pickExe()
 		return map[string]any{"path": p, "picked": ok}, nil
 	})
-	api("POST /api/games/add", func(r *http.Request) (any, error) {
-		var in struct{ Name, Exe string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+	api("POST /api/games/add", with(func(in struct{ Name, Exe string }) (any, error) {
 		if err := u.app.AddGame(in.Name, in.Exe); err != nil {
 			return nil, err
 		}
 		u.app.Sync() // show up on the phone right away; failures surface on the next status poll
-		return map[string]bool{"ok": true}, nil
-	})
-	api("POST /api/games/hide", func(r *http.Request) (any, error) {
-		var in struct {
-			Key    string
-			Hidden bool
-		}
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		if err := u.app.SetHidden(in.Key, in.Hidden); err != nil {
-			return nil, err
-		}
-		go u.app.Sync() // update the phone in the background
-		return map[string]bool{"ok": true}, nil
-	})
-	api("POST /api/games/cover", func(r *http.Request) (any, error) {
-		var in struct{ Key string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+		return done, nil
+	}))
+	api("POST /api/games/hide", act(func(in struct {
+		Key    string
+		Hidden bool
+	}) error {
+		return u.thenSync(u.app.SetHidden(in.Key, in.Hidden))
+	}))
+	api("POST /api/games/cover", with(func(in struct{ Key string }) (any, error) {
 		p, ok := pickImage()
 		if !ok {
 			return map[string]bool{"picked": false}, nil
 		}
-		if err := u.app.SetCover(in.Key, p); err != nil {
-			return nil, err
-		}
-		go u.app.Sync()
-		return map[string]bool{"picked": true}, nil
-	})
-	api("POST /api/games/rename", func(r *http.Request) (any, error) {
-		var in struct{ Key, Title string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		if err := u.app.SetTitle(in.Key, in.Title); err != nil {
-			return nil, err
-		}
-		go u.app.Sync()
-		return map[string]bool{"ok": true}, nil
-	})
+		return map[string]bool{"picked": true}, u.thenSync(u.app.SetCover(in.Key, p))
+	}))
+	api("POST /api/games/rename", act(func(in struct{ Key, Title string }) error { return u.thenSync(u.app.SetTitle(in.Key, in.Title)) }))
 	api("POST /api/emulators/add", func(r *http.Request) (any, error) {
 		dir, ok := pickFolder("Escolha a pasta onde estão o emulador e os jogos (ex.: D:\\NITENDO SWITCH 2)")
 		if !ok {
@@ -380,35 +299,15 @@ func (u *UI) Handler() http.Handler {
 		go u.app.Sync()
 		return map[string]any{"picked": true, "name": e.Name, "games": len(ScanEmulator(e))}, nil
 	})
-	api("POST /api/emulators/update", func(r *http.Request) (any, error) {
-		var in struct {
-			I    int
-			Args string
-		}
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.UpdateEmulator(in.I, in.Args)
-	})
-	api("POST /api/emulators/remove", func(r *http.Request) (any, error) {
-		var in struct{ I int }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.RemoveEmulator(in.I)
-	})
-	api("POST /api/games/remove", func(r *http.Request) (any, error) {
-		var in struct{ Exe string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
-		return map[string]bool{"ok": true}, u.app.RemoveGame(in.Exe)
-	})
-	api("POST /api/open", func(r *http.Request) (any, error) {
-		var in struct{ What string }
-		if err := body(r, &in); err != nil {
-			return nil, err
-		}
+	api("POST /api/emulators/update", act(func(in struct {
+		I    int
+		Args string
+	}) error {
+		return u.app.UpdateEmulator(in.I, in.Args)
+	}))
+	api("POST /api/emulators/remove", act(func(in struct{ I int }) error { return u.app.RemoveEmulator(in.I) }))
+	api("POST /api/games/remove", act(func(in struct{ Exe string }) error { return u.app.RemoveGame(in.Exe) }))
+	api("POST /api/open", with(func(in struct{ What string }) (any, error) {
 		switch in.What {
 		case "sunshine":
 			openURL(u.app.Cfg().SunshineURL)
@@ -425,8 +324,8 @@ func (u *UI) Handler() http.Handler {
 		default:
 			return nil, fmt.Errorf("destino desconhecido")
 		}
-		return map[string]bool{"ok": true}, nil
-	})
+		return done, nil
+	}))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != u.addr {
@@ -439,6 +338,14 @@ func (u *UI) Handler() http.Handler {
 
 func (u *UI) ok(t string) bool { return subtle.ConstantTimeCompare([]byte(t), []byte(u.token)) == 1 }
 
+// thenSync updates the phone in the background after a change that worked.
+func (u *UI) thenSync(err error) error {
+	if err == nil {
+		go u.app.Sync()
+	}
+	return err
+}
+
 // Serve runs the UI and records where it lives so a second launch can just reopen the window.
 func (u *UI) Serve(ln net.Listener) error {
 	_ = os.WriteFile(instanceFile(u.app.path), []byte(u.URL()), 0o600)
@@ -446,15 +353,20 @@ func (u *UI) Serve(ln net.Listener) error {
 	return srv.Serve(ln)
 }
 
-// askToQuit asks a running instance (v0.6+) to close and waits until its UI port is free.
-func askToQuit(url string) {
+// callInstance calls the API of the running instance whose window URL is url.
+func callInstance(method, url, path string) (*http.Response, error) {
 	tok := url[strings.LastIndex(url, "=")+1:]
-	req, err := http.NewRequest("POST", strings.Replace(url, "/?t="+tok, "/api/quit", 1), strings.NewReader("{}"))
+	req, err := http.NewRequest(method, strings.Replace(url, "/?t="+tok, path, 1), nil)
 	if err != nil {
-		return
+		return nil, err
 	}
 	req.Header.Set("X-GB-Token", tok)
-	if resp, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req); err == nil {
+	return (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
+}
+
+// askToQuit asks a running instance (v0.6+) to close and waits until its UI port is free.
+func askToQuit(url string) {
+	if resp, err := callInstance("POST", url, "/api/quit"); err == nil {
 		resp.Body.Close()
 	}
 	for i := 0; i < 30; i++ {
@@ -476,13 +388,7 @@ func runningInstance(cfgPath string) (url, ver string, ok bool) {
 		return "", "", false
 	}
 	url = strings.TrimSpace(string(b))
-	tok := url[strings.LastIndex(url, "=")+1:]
-	req, _ := http.NewRequest("GET", strings.Replace(url, "/?t="+tok, "/api/ping", 1), nil)
-	if req == nil {
-		return "", "", false
-	}
-	req.Header.Set("X-GB-Token", tok)
-	resp, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
+	resp, err := callInstance("GET", url, "/api/ping")
 	if err != nil {
 		return "", "", false
 	}

@@ -68,7 +68,7 @@ func runSetup(args []string) error {
 	tok := make([]byte, 16)
 	rand.Read(tok)
 	token := hex.EncodeToString(tok)
-	done := make(chan struct{})
+	closed := make(chan struct{})
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" || r.URL.Query().Get("t") != token {
@@ -93,13 +93,7 @@ func runSetup(args []string) error {
 				return
 			}
 			out, err := h(r)
-			w.Header().Set("Content-Type", "application/json")
-			if err != nil {
-				w.WriteHeader(http.StatusBadRequest)
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-				return
-			}
-			json.NewEncoder(w).Encode(out)
+			writeJSON(w, out, err)
 		})
 	}
 	post("/install", func(r *http.Request) (any, error) {
@@ -119,17 +113,17 @@ func runSetup(args []string) error {
 		if err := installNeeds(o.Guest); err != nil { // PRO2SIR itself is installed: it can finish this later
 			return map[string]string{"warning": err.Error()}, nil
 		}
-		return map[string]bool{"ok": true}, nil
+		return done, nil
 	})
 	post("/step", func(r *http.Request) (any, error) { return map[string]string{"step": step()}, nil })
 	post("/open", func(r *http.Request) (any, error) {
 		err := startDetached(installedExe())
-		go func() { time.Sleep(300 * time.Millisecond); close(done) }()
-		return map[string]bool{"ok": true}, err
+		go func() { time.Sleep(300 * time.Millisecond); close(closed) }()
+		return done, err
 	})
 	post("/close", func(r *http.Request) (any, error) {
-		go func() { time.Sleep(300 * time.Millisecond); close(done) }()
-		return map[string]bool{"ok": true}, nil
+		go func() { time.Sleep(300 * time.Millisecond); close(closed) }()
+		return done, nil
 	})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -138,7 +132,7 @@ func runSetup(args []string) error {
 	go (&http.Server{Handler: mux, ReadTimeout: 10 * time.Second}).Serve(ln)
 	openSetupWindow("http://" + ln.Addr().String() + "/?t=" + token)
 	select {
-	case <-done:
+	case <-closed:
 	case <-time.After(30 * time.Minute): // window closed without finishing
 	}
 	return nil

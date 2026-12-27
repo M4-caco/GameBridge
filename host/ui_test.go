@@ -177,3 +177,52 @@ func TestUITokenSurvivesRestart(t *testing.T) {
 		t.Fatalf("token changed across restarts: %q vs %q", u1.token, u2.token)
 	}
 }
+
+// Every action answers {"ok":true} or {"error":"..."}, and one with an unreadable body does nothing.
+func TestUIActionAnswers(t *testing.T) {
+	u, app := newTestUI(t)
+	for _, c := range []struct {
+		path, body, want string
+		code             int
+	}{
+		{"/api/role", `{"Guest":true}`, `{"ok":true}`, 200},
+		{"/api/role", `{"Guest":`, `{"error":"unexpected EOF"}`, 400},
+		{"/api/games/rename", `{"Key":"Steam:1","Title":"Novo"}`, `{"ok":true}`, 200},
+		{"/api/games/hide", `{"Key":"Steam:1","Hidden":true}`, `{"ok":true}`, 200},
+		{"/api/emulators/update", `{"I":0,"Args":"-f"}`, `{"error":"o comando precisa ter {rom}, que vira o caminho do jogo"}`, 400},
+		{"/api/guests/pair", `{"Pin":"1234","Name":"Ana"}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
+		{"/api/open", `{"What":"x"}`, `{"error":"destino desconhecido"}`, 400},
+		{"/api/pick-exe", `{}`, `{"path":"","picked":false}`, 200},
+		{"/api/role", `{"Guest":true,"x":"` + strings.Repeat("a", 65<<10) + `"}`, `{"error":"http: request body too large"}`, 400},
+	} {
+		w := call(u, "POST", c.path, u.token, u.addr, c.body)
+		if got := strings.TrimSpace(w.Body.String()); w.Code != c.code || got != c.want || w.Header().Get("Content-Type") != "application/json" {
+			t.Errorf("%s: %d %s", c.path, w.Code, got)
+		}
+	}
+	if c := app.Cfg(); !c.GuestOnly || c.Games["Steam:1"] != (GameMeta{Hidden: true, Title: "Novo"}) {
+		t.Fatalf("not saved: %+v", c.Games)
+	}
+}
+
+// A second launch finds the first one and can ask it to close.
+func TestRunningInstance(t *testing.T) {
+	u, app := newTestUI(t)
+	quit := make(chan bool, 1)
+	u.onQuit = func() { quit <- true }
+	srv := httptest.NewServer(nil)
+	defer srv.Close()
+	u.addr = srv.Listener.Addr().String()
+	srv.Config.Handler = u.Handler()
+	os.WriteFile(instanceFile(app.path), []byte(u.URL()), 0o600)
+	url, ver, ok := runningInstance(app.path)
+	if !ok || url != u.URL() || ver != version {
+		t.Fatalf("%q %q %v", url, ver, ok)
+	}
+	askToQuit(url)
+	<-quit
+	os.WriteFile(instanceFile(app.path), []byte("lixo"), 0o600)
+	if _, _, ok := runningInstance(app.path); ok {
+		t.Fatal("garbage accepted")
+	}
+}
