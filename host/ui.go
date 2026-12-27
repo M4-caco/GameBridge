@@ -91,7 +91,7 @@ func (u *UI) Handler() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
 		fmt.Fprint(w, strings.Replace(indexHTML, "{{TOKEN}}", u.token, 1))
 	})
 	// Covers are <img> sources, which cannot send headers, so this route takes the token in the query.

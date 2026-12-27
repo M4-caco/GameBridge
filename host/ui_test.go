@@ -53,6 +53,9 @@ func TestUISecurity(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `const TOKEN = "`+u.token+`"`) || strings.Contains(w.Body.String(), "{{TOKEN}}") {
 		t.Fatalf("page not served with token: %d", w.Code)
 	}
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "font-src data:") || !strings.Contains(csp, "default-src 'self'") {
+		t.Fatalf("the logo's font is inside the page, so the policy must allow it: %s", csp)
+	}
 }
 
 func TestUIStatusAndGames(t *testing.T) {
