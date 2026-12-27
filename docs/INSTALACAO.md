@@ -63,8 +63,8 @@ O que funcionou ou falhou em cada passo, a saída de `gamebridge-cli scan` / `sy
 
 ## Jogar no PC de outra pessoa (convidado)
 
-1. No PC com os jogos: PRO2SIR → Celular → Convidados → **Criar código** → **Copiar mensagem** e mande para a pessoa.
-2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar a mensagem inteira em **Outro PC**.
+1. No PC com os jogos: PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar código** → **Copiar mensagem** e mande para a pessoa.
+2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar a mensagem inteira em **Outro PC → Jogar em outro PC**.
 
 Decisões técnicas:
 
