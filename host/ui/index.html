@@ -754,7 +754,7 @@ function renderGames() {
       toast(g.Hidden ? g.Name + " voltou para a biblioteca" : g.Name + " ocultado (some do celular também)"); loadGames();
     });
     if (g.Source === "Custom" && g.Exe) item("Remover da biblioteca", async () => {
-      if (!await ask({ title: "Remover " + g.Name + "?", text: "Ele sai da biblioteca e do celular. O jogo continua instalado no PC.", ok: "Remover", danger: true })) return;
+      if (!await ask({ title: "Remover " + g.Name + "?", text: "Ele sai da biblioteca e, na próxima atualização, do celular. O jogo continua instalado no PC.", ok: "Remover", danger: true })) return;
       await api("/api/games/remove", { Exe: g.Exe }); toast("Removido"); loadGames();
     }, "danger");
     c.append(cov, more, menu, el("div", "name", g.Name), meta);
