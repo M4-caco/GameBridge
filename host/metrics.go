@@ -61,9 +61,7 @@ func metricsHandler(token string) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		metricsMu.Lock()
-		m := lastMetrics
-		metricsMu.Unlock()
+		m := currentMetrics()
 		m.Desktop = isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
 		m.Tailscale = tailscaleIP(net.InterfaceAddrs)
 		m.Displays = displayCount()
@@ -156,15 +154,5 @@ func cpuTempFrom(n lhmNode) int {
 
 // tailscaleIP returns this PC's IPv4 address in Tailscale's range (100.64.0.0/10), or "".
 func tailscaleIP(addrs func() ([]net.Addr, error)) string {
-	list, err := addrs()
-	if err != nil {
-		return ""
-	}
-	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
-	for _, a := range list {
-		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && cgnat.Contains(n.IP) {
-			return n.IP.String()
-		}
-	}
-	return ""
+	return firstIP(addrs, func(ip net.IP) bool { return ip.To4() != nil && sharedNet.Contains(ip) })
 }

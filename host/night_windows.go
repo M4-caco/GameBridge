@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"syscall"
 	"unsafe"
@@ -110,9 +109,8 @@ func openRGBProfile(exe, profile string) error {
 	if exe == "" {
 		return errors.New("OpenRGB não encontrado; escolha o OpenRGB.exe em Configurações › Modo noite")
 	}
-	cmd := exec.Command(exe, "--profile", profile)
+	cmd := hiddenCmd(exe, "--profile", profile)
 	cmd.Dir = filepath.Dir(exe)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("OpenRGB --profile %s: %v %s", profile, err, out)
 	}

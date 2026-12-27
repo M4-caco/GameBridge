@@ -16,27 +16,32 @@ func (s *Sunshine) PairGuest(pin, name string) error {
 	if name == "" {
 		name = "PC"
 	}
-	var r struct {
-		Status bool `json:"status"`
-	}
-	if err := s.do("POST", "/api/pin", map[string]any{"pin": strings.TrimSpace(pin), "name": guestPrefix + name}, &r); err != nil {
+	accepted, err := s.sendPIN(strings.TrimSpace(pin), guestPrefix+name)
+	if err != nil {
 		return err
 	}
-	if !r.Status {
+	if !accepted {
 		return errors.New("o PIN não bateu ou o pedido expirou: no outro PC, clique de novo no seu PC no Moonlight para gerar outro PIN")
 	}
 	return s.TrustClients()
 }
 
-func (s *Sunshine) Guests() ([]Guest, error) {
+// devices is every paired device, guests or not.
+func (s *Sunshine) devices() ([]Guest, error) {
 	var r struct {
 		Clients []Guest `json:"named_certs"`
 	}
-	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+	err := s.do("GET", "/api/clients/list", nil, &r)
+	return r.Clients, err
+}
+
+func (s *Sunshine) Guests() ([]Guest, error) {
+	list, err := s.devices()
+	if err != nil {
 		return nil, err
 	}
 	out := []Guest{}
-	for _, c := range r.Clients {
+	for _, c := range list {
 		if isGuest(c.Name) {
 			c.Name = strings.TrimPrefix(c.Name, guestPrefix)
 			out = append(out, c)

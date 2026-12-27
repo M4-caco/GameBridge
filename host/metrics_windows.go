@@ -4,7 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -15,6 +15,7 @@ var (
 	procGlobalMemoryStatusEx = kernel32.NewProc("GlobalMemoryStatusEx")
 	procGetSystemMetrics     = user32.NewProc("GetSystemMetrics")
 	prevIdle, prevTotal      uint64
+	smiRetry                 time.Time // no NVIDIA card here: don't search the disk for its tool on every sample
 )
 
 type memoryStatusEx struct {
@@ -45,11 +46,11 @@ func sampleMetrics() Metrics {
 	}
 	if t, u, ok := nvmlSample(); ok {
 		m.GPUTemp, m.GPUUse = t, u
-	} else {
-		cmd := exec.Command(nvidiaSmi(), "--query-gpu=temperature.gpu,utilization.gpu", "--format=csv,noheader,nounits")
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
-		if out, err := cmd.Output(); err == nil {
+	} else if time.Now().After(smiRetry) {
+		if out, err := hiddenCmd(nvidiaSmi(), "--query-gpu=temperature.gpu,utilization.gpu", "--format=csv,noheader,nounits").Output(); err == nil {
 			m.GPUTemp, m.GPUUse = parseNvidiaSmi(string(out))
+		} else {
+			smiRetry = time.Now().Add(time.Minute)
 		}
 	}
 	m.CPUTemp = lhmCPUTemp()

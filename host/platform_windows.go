@@ -228,9 +228,16 @@ func virtualAudioDevices() (steamSpeakers, cable bool) {
 	return
 }
 
+// hiddenCmd is exec.Command without the console window that would flash on the screen.
+func hiddenCmd(exe string, args ...string) *exec.Cmd {
+	cmd := exec.Command(exe, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	return cmd
+}
+
 // startDetached starts a program that keeps running after PRO2SIR exits (used for the updater).
 func startDetached(exe string, args ...string) error {
 	cmd := exec.Command(exe, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x00000008 | 0x00000200} // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
 	return cmd.Start()
 }

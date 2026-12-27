@@ -5,10 +5,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
-	"log"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,7 +26,9 @@ type App struct {
 	mapStop   chan struct{}
 	mapStatus string
 	pair      PairInfo
-	livePIN   string // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	sun       *Sunshine // client for the saved login; kept because a new one has to log in again
+	sunFor    [3]string // URL, user and encrypted password sun was made for
+	livePIN   string    // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.
@@ -59,17 +62,36 @@ func (a *App) Cfg() Config { a.mu.Lock(); defer a.mu.Unlock(); return a.cfg }
 func (a *App) update(f func(*Config)) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	f(&a.cfg)
+	// the copies Cfg gave out share these, and a sync may be reading one right now: change new ones
+	c := &a.cfg
+	c.Games, c.CustomGames, c.Emulators = maps.Clone(c.Games), slices.Clone(c.CustomGames), slices.Clone(c.Emulators)
+	f(c)
 	return SaveConfig(a.path, a.cfg)
 }
 
+// session returns the streaming service's client, with an empty password when none is saved yet.
+func (a *App) session() (*Sunshine, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := [3]string{a.cfg.SunshineURL, a.cfg.SunshineUser, a.cfg.SunshinePassword}
+	if a.sun != nil && a.sunFor == key {
+		return a.sun, nil
+	}
+	pass, perr := unprotect(key[2])
+	s, err := NewSunshine(key[0], key[1], pass)
+	if err == nil && perr == nil {
+		a.sun, a.sunFor = s, key
+	}
+	return s, err
+}
+
+// client is session for actions that need the saved login.
 func (a *App) client() (*Sunshine, error) {
-	c := a.Cfg()
-	pass, err := unprotect(c.SunshinePassword)
-	if err != nil {
+	s, err := a.session()
+	if err == nil && s.pass == "" {
 		return nil, errNeedLogin
 	}
-	return NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	return s, err
 }
 
 var errNeedLogin = errors.New("entre com o usuário e a senha do serviço de transmissão")
@@ -100,9 +122,8 @@ func (a *App) Login(user, pass string) error {
 // SunshineState is one of: ok, login, setup (no account yet), missing (not installed),
 // stopped (service off), starting (service on, not answering yet).
 func (a *App) SunshineState() (state, msg string) {
-	c := a.Cfg()
-	pass, _ := unprotect(c.SunshinePassword) // empty if not saved yet: Sunshine still tells us setup vs login
-	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	saved := a.Cfg().SunshinePassword
+	s, err := a.session() // even without a password: Sunshine still tells us setup vs login
 	if err != nil {
 		return "starting", err.Error()
 	}
@@ -116,12 +137,12 @@ func (a *App) SunshineState() (state, msg string) {
 		// never sees it. The phone pairs by QR; this login only protects the PC's local admin panel.
 		autoAccount.Lock()
 		defer autoAccount.Unlock()
-		if a.CreateAccount("pro2sir", randomSecret(), "") == nil {
+		if a.Cfg().SunshinePassword != saved || a.CreateAccount("pro2sir", randomSecret(), "") == nil { // saved: another poll just did it
 			return "ok", "serviço de transmissão conectado"
 		}
 		return "setup", "crie o usuário do serviço de transmissão"
 	case strings.Contains(err.Error(), "401"):
-		if pass == "" {
+		if s.pass == "" {
 			return "login", "entre com o usuário e a senha do serviço de transmissão"
 		}
 		return "login", "a senha do serviço de transmissão mudou; entre de novo"
@@ -162,10 +183,11 @@ func (a *App) CreateAccount(user, pass, confirm string) error {
 }
 
 func (a *App) Sync() (string, error) {
-	if _, err := a.client(); err != nil {
+	s, err := a.client()
+	if err != nil {
 		return "", err
 	}
-	return syncNow(a.path, a.Cfg())
+	return syncNow(a.path, a.Cfg(), s)
 }
 
 func (a *App) SetMapping(on bool) error {
@@ -228,14 +250,14 @@ func (a *App) RemoveGame(exe string) error {
 	})
 }
 
-// SetHidden hides or shows a game in the library and on the phone.
-func (a *App) SetHidden(key string, hidden bool) error {
+// setMeta changes what the user chose for a game; a game with nothing chosen leaves the config.
+func (a *App) setMeta(key string, f func(*GameMeta)) error {
 	return a.update(func(c *Config) {
 		if c.Games == nil {
 			c.Games = map[string]GameMeta{}
 		}
 		m := c.Games[key]
-		m.Hidden = hidden
+		f(&m)
 		if m == (GameMeta{}) {
 			delete(c.Games, key)
 		} else {
@@ -244,24 +266,18 @@ func (a *App) SetHidden(key string, hidden bool) error {
 	})
 }
 
+// SetHidden hides or shows a game in the library and on the phone.
+func (a *App) SetHidden(key string, hidden bool) error {
+	return a.setMeta(key, func(m *GameMeta) { m.Hidden = hidden })
+}
+
 // SetTitle renames a game (empty title restores the detected name).
 func (a *App) SetTitle(key, title string) error {
 	title = strings.TrimSpace(title)
 	if len(title) > 100 {
 		return errors.New("nome longo demais")
 	}
-	return a.update(func(c *Config) {
-		if c.Games == nil {
-			c.Games = map[string]GameMeta{}
-		}
-		m := c.Games[key]
-		m.Title = title
-		if m == (GameMeta{}) {
-			delete(c.Games, key)
-		} else {
-			c.Games[key] = m
-		}
-	})
+	return a.setMeta(key, func(m *GameMeta) { m.Title = title })
 }
 
 // knownEmulators are Switch emulator executables found when the user picks a whole folder.
@@ -421,14 +437,7 @@ func (a *App) StartPair() (PairInfo, error) {
 			a.pair.State = "expired"
 		default:
 			a.pair.State, a.pair.Message = "paired", got[0]
-			go func() { // the phone finishes pairing a moment after the PIN is accepted
-				for _, wait := range []time.Duration{3, 10, 30} {
-					time.Sleep(wait * time.Second)
-					if err := s.TrustClients(); err != nil { // otherwise launching a game answers 403
-						log.Printf("permissões do celular: %v", err)
-					}
-				}
-			}()
+			go s.trustAfterPairing("celular", 3, 10, 30) // otherwise launching a game answers 403
 		}
 		a.pair.QR = "" // single-use
 	}()
@@ -437,22 +446,9 @@ func (a *App) StartPair() (PairInfo, error) {
 
 func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }
 
-// SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
-func (a *App) SetNight(auto bool, profile, restore string) error {
-	if err := a.update(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore }); err != nil {
-		return err
-	}
-	s, err := a.client()
-	if err != nil {
-		return err
-	}
-	_, err = s.TuneStream(a.Cfg().Night, a.Cfg().KeepMonitors, appliedPath(a.path))
-	return err
-}
-
-// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
-func (a *App) SetKeepMonitors(keep bool) error {
-	if err := a.update(func(c *Config) { c.KeepMonitors = keep }); err != nil {
+// changeStream saves a change to the config and applies the stream settings to the host now.
+func (a *App) changeStream(f func(*Config)) error {
+	if err := a.update(f); err != nil {
 		return err
 	}
 	s, err := a.client()
@@ -462,6 +458,16 @@ func (a *App) SetKeepMonitors(keep bool) error {
 	c := a.Cfg()
 	_, err = s.TuneStream(c.Night, c.KeepMonitors, appliedPath(a.path))
 	return err
+}
+
+// SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
+func (a *App) SetNight(auto bool, profile, restore string) error {
+	return a.changeStream(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore })
+}
+
+// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
+func (a *App) SetKeepMonitors(keep bool) error {
+	return a.changeStream(func(c *Config) { c.KeepMonitors = keep })
 }
 
 var autoAccount sync.Mutex // status polls arrive in parallel; create the automatic login only once

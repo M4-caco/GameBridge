@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"log"
 	"net"
 	"strings"
 	"time"
@@ -134,12 +133,7 @@ func (a *App) CreateInvite(guest string) (string, error) {
 		if err != nil || len(got) == 0 {
 			return
 		}
-		for _, wait := range []time.Duration{1, 2, 10, 30} { // the guest finishes pairing a moment after the PIN
-			time.Sleep(wait * time.Second)
-			if err := s.TrustClients(); err != nil {
-				log.Printf("permissões do convidado: %v", err)
-			}
-		}
+		s.trustAfterPairing("convidado", 1, 2, 10, 30)
 	}()
 	return encodeInvite(inv), nil
 }

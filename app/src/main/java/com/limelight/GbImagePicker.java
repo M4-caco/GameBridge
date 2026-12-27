@@ -193,6 +193,7 @@ public class GbImagePicker extends Activity {
             iv.setImageBitmap(null);
             iv.setBackgroundColor(0xFF262626);
             pool.execute(() -> {
+                if (iv.getTag() != u) return; // scrolled away before its turn
                 Bitmap b = thumb(u);
                 main.post(() -> { if (u.equals(iv.getTag())) iv.setImageBitmap(b); });
             });

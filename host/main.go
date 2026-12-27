@@ -54,16 +54,17 @@ func scanAll(c Config) ([]Game, []error) {
 	return games, errs
 }
 
-// syncNow scans, fetches missing Steam covers and pushes the visible library to Sunshine.
-func syncNow(cfgPath string, c Config) (string, error) {
+// clientFor is the service's client for the login saved in c (command line only; the app uses App.client).
+func clientFor(c Config) (*Sunshine, error) {
 	pass, err := unprotect(c.SunshinePassword)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
-	if err != nil {
-		return "", err
-	}
+	return NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+}
+
+// syncNow scans, fetches missing Steam covers and pushes the visible library to Sunshine.
+func syncNow(cfgPath string, c Config, s *Sunshine) (string, error) {
 	games, errs := scanAll(c)
 	ensureCovers(cfgPath, steamRoot(), games)
 	var show []Game
@@ -133,7 +134,9 @@ func main() {
 			fmt.Println("aviso:", e)
 		}
 	case "sync":
-		msg, err := syncNow(path, cfg)
+		s, err := clientFor(cfg)
+		fail(err)
+		msg, err := syncNow(path, cfg, s)
 		fmt.Println(msg)
 		if err != nil {
 			fail(err)

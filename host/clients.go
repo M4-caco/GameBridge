@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"strings"
+	"time"
 )
 
 // permAll is the host's "all permissions" bit set (inputs | operations | list, view, launch).
@@ -43,4 +45,15 @@ func (s *Sunshine) TrustClients() error {
 		}
 	}
 	return nil
+}
+
+// trustAfterPairing calls TrustClients after each wait (in seconds): a device finishes pairing, and only then shows
+// up in the list, a moment after its PIN is accepted.
+func (s *Sunshine) trustAfterPairing(who string, waits ...time.Duration) {
+	for _, wait := range waits {
+		time.Sleep(wait * time.Second)
+		if err := s.TrustClients(); err != nil {
+			log.Printf("permissões do %s: %v", who, err)
+		}
+	}
 }

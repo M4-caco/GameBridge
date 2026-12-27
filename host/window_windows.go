@@ -1,19 +1,17 @@
 package main
 
 import (
-	"os/exec"
 	"runtime"
-	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
 // openAppWindow opens the UI as a standalone app window (Edge app mode, built into Windows 10/11).
-func openAppWindow(url string) {
-	cmd := exec.Command("cmd", "/c", "start", "", "msedge", "--app="+url, "--window-size=1180,760")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
-	if cmd.Run() != nil {
+func openAppWindow(url string) { openEdge(url, "1180,760") }
+
+func openEdge(url, size string) {
+	if hiddenCmd("cmd", "/c", "start", "", "msedge", "--app="+url, "--window-size="+size).Run() != nil {
 		openURL(url) // no Edge: default browser
 	}
 }
@@ -48,14 +46,6 @@ var getOpenFileName = windows.NewLazySystemDLL("comdlg32.dll").NewProc("GetOpenF
 
 func pickExe() (string, bool) {
 	return pickFile("Jogos e launchers (*.exe)\x00*.exe\x00", "Escolha o executável do jogo ou launcher")
-}
-
-func pickEmulator() (string, bool) {
-	return pickFile("Emulador (*.exe)\x00*.exe\x00", "1/2 · Escolha o executável do emulador de Switch")
-}
-
-func pickROM() (string, bool) {
-	return pickFile("Jogos de Switch (*.nup;*.nsp;*.xci;*.nro)\x00*.nup;*.nsp;*.xci;*.nro\x00", "2/2 · Escolha qualquer jogo da pasta de jogos do emulador")
 }
 
 func pickImage() (string, bool) {

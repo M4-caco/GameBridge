@@ -43,9 +43,7 @@ func runTray(path string, minimized bool) error {
 	app.applyMapping(app.Cfg().MappingEnabled)
 	go func() { // library auto-detection: on start and every 10 minutes
 		for {
-			if _, err := app.client(); err == nil {
-				app.Sync()
-			}
+			app.Sync()
 			time.Sleep(10 * time.Minute)
 		}
 	}()

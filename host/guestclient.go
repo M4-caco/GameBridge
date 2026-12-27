@@ -30,7 +30,7 @@ import (
 
 func moonlightDir() string { return filepath.Join(installDir(), "Moonlight") }
 func moonlightExe() string { return filepath.Join(moonlightDir(), "Moonlight.exe") }
-func moonlightReady() bool { _, err := os.Stat(moonlightExe()); return err == nil }
+func moonlightReady() bool { return fileExists(moonlightExe()) }
 
 // guestStep is what is happening now, for the window's progress text.
 var guestStep atomic.Value

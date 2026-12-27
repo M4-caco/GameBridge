@@ -32,7 +32,7 @@ public final class GbSheet {
     interface Toggle { void set(boolean on); }
     interface Pick { void pick(int index); }
 
-    static final int ORANGE = 0xFFFF6A00, TEXT = 0xFFF2F2F2, DIM = 0xFF9E9E9E, PANEL = 0xFF1C1C1C, ROW_FOCUS = 0xFF333333, DANGER = 0xFFFF5A4F;
+    static final int ORANGE = 0xFFFF6A00, TEXT = 0xFFF2F2F2, DIM = 0xFF9E9E9E, DANGER = 0xFFFF5A4F;
 
     private final Activity act;
     private final Dialog dialog;

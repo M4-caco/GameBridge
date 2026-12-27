@@ -72,6 +72,8 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 // applied is a file remembering which of our settings the service was last restarted with, so settings
 // written but never loaded (e.g. a restart that failed) still get a restart on the next sync.
 func (s *Sunshine) TuneStream(night Night, keepMonitors bool, applied string) (audioOK bool, err error) {
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
 	steam, cable := virtualAudioDevices()
 	want, audioOK := streamSettings(steam, cable, keepMonitors)
 	var cur map[string]any

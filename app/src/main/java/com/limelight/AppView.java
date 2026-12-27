@@ -1008,12 +1008,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (!(d instanceof android.graphics.drawable.BitmapDrawable) || iv.getVisibility() != View.VISIBLE) {
             return null;
         }
-        android.graphics.Bitmap b = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
-        // HARDWARE bitmaps can't be read or scaled: use a software copy
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && b.getConfig() == android.graphics.Bitmap.Config.HARDWARE) {
-            b = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
-        }
-        return b;
+        return ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
     }
 
     // One card per game; placed by gbLayoutCarousel.
@@ -1140,6 +1135,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (gbList == null) {
             return;
         }
+        gbList.removeCallbacks(gbRetryCover);
         final int pos = gbSel();
         if (pos == AbsListView.INVALID_POSITION || pos >= appGridAdapter.getCount()) {
             return;
@@ -1180,19 +1176,29 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             });
         }
         if (cover == null) { // covers still loading: try again shortly
-            gbList.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (gbSel() == pos) {
-                        gbArtFor = "";
-                        gbShowSelected(false);
-                    }
-                }
-            }, 400);
+            gbList.postDelayed(gbRetryCover, 400);
         }
     }
 
+    // Only one is pending at a time (gbShowSelected cancels the previous one), and while a game or another screen is in
+    // front it just waits.
+    private final Runnable gbRetryCover = new Runnable() {
+        @Override
+        public void run() {
+            if (inForeground) {
+                gbArtFor = "";
+                gbShowSelected(false);
+            } else {
+                gbList.postDelayed(this, 400);
+            }
+        }
+    };
+
     private android.graphics.Bitmap gbBlur(android.graphics.Bitmap src) {
+        // HARDWARE bitmaps can't be read or scaled: use a software copy (slow, so only for the cover being blurred)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && src.getConfig() == android.graphics.Bitmap.Config.HARDWARE) {
+            src = src.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+        }
         // Cheap blur: shrink a lot, then let the ImageView scale it back up with filtering
         android.graphics.Bitmap tiny = android.graphics.Bitmap.createScaledBitmap(src, 12, 16, true);
         return android.graphics.Bitmap.createScaledBitmap(tiny, 240, 320, true);

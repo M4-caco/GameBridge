@@ -68,6 +68,15 @@ b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
 	return p, os.WriteFile(p, []byte(page), 0o600)
 }
 
+// sendPIN gives the host the PIN of a device that is pairing; accepted=false: nobody is waiting with that PIN.
+func (s *Sunshine) sendPIN(pin, name string) (accepted bool, err error) {
+	var r struct {
+		Status bool `json:"status"`
+	}
+	err = s.do("POST", "/api/pin", map[string]any{"pin": pin, "name": name}, &r)
+	return r.Status, err
+}
+
 // ApprovePairings offers our PIN to the host until a phone that started pairing with it is accepted.
 // The host has no list of pending requests: POST /api/pin answers status=false while nobody is waiting.
 // Safe against other devices on the LAN: pairing verifies the PIN cryptographically, so a client that
@@ -79,13 +88,11 @@ func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time
 	before, listErr := s.clientIDs()
 	answers := 0
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
-		var r struct {
-			Status bool `json:"status"`
-		}
-		if err := s.do("POST", "/api/pin", map[string]any{"pin": pin, "name": name}, &r); err != nil {
+		accepted, err := s.sendPIN(pin, name)
+		if err != nil {
 			return approved, err
 		}
-		if r.Status {
+		if accepted {
 			if answers++; listErr != nil || s.newClient(before, s.acceptWait) {
 				return []string{"celular"}, nil // one phone per QR code
 			}
@@ -101,14 +108,12 @@ func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time
 }
 
 func (s *Sunshine) clientIDs() (map[string]bool, error) {
-	var r struct {
-		Clients []Guest `json:"named_certs"`
-	}
-	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+	list, err := s.devices()
+	if err != nil {
 		return nil, err
 	}
 	ids := map[string]bool{}
-	for _, c := range r.Clients {
+	for _, c := range list {
 		ids[c.UUID] = true
 	}
 	return ids, nil
@@ -131,11 +136,7 @@ func (s *Sunshine) newClient(before map[string]bool, wait time.Duration) bool {
 
 // startPairing shows the QR page and approves the phone in the host; status receives progress text.
 func startPairing(c Config, status func(string)) error {
-	pass, err := unprotect(c.SunshinePassword)
-	if err != nil {
-		return err
-	}
-	s, err := NewSunshine(c.SunshineURL, c.SunshineUser, pass)
+	s, err := clientFor(c)
 	if err != nil {
 		return err
 	}
