@@ -46,10 +46,11 @@ func TestSteamScan(t *testing.T) {
 	lib2 := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "steamapps"), 0o755)
 	os.MkdirAll(filepath.Join(lib2, "steamapps"), 0o755)
+	esc := func(p string) string { return strings.ReplaceAll(p, `\`, `\\`) } // as Steam writes Windows paths
 	vdf := `"libraryfolders"
 {
-	"0" { "path" "` + root + `" "apps" { "228980" "1" } }
-	"1" { "path"		"` + lib2 + `" // comment
+	"0" { "path" "` + esc(root) + `" "apps" { "228980" "1" } }
+	"1" { "path"		"` + esc(lib2) + `" // comment
 	}
 }`
 	os.WriteFile(filepath.Join(root, "steamapps", "libraryfolders.vdf"), []byte(vdf), 0o644)
