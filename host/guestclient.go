@@ -154,6 +154,13 @@ func findHost(addrs []string) (addr, name string) {
 	return "", ""
 }
 
+func moonlightIni() string {
+	return filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini")
+}
+
+// uidLine is where Moonlight keeps this PC's own uniqueid.
+var uidLine = regexp.MustCompile(`(?m)^uniqueid="?([0-9A-Fa-f]+)"?\s*$`)
+
 // iniBytes reads the QByteArray values of a key (in any section or array) from Moonlight's settings file.
 func iniBytes(ini, key string) []string {
 	var out []string
@@ -165,7 +172,7 @@ func iniBytes(ini, key string) []string {
 
 // guestHTTP is an HTTPS client that identifies as this PC's Moonlight and only accepts PCs it has paired with.
 func guestHTTP() (*http.Client, error) {
-	b, err := os.ReadFile(filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini"))
+	b, err := os.ReadFile(moonlightIni())
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +208,7 @@ func pairedErr(addr string) error {
 		return err
 	}
 	var i hostInfo // the service only says "paired" when asked with an id (any)
-	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo?uniqueid=0123456789ABCDEF", &i); err != nil {
+	if err := getXML(cl, "https://"+net.JoinHostPort(addr, hostHTTPSPort)+"/serverinfo?uniqueid="+sharedUID, &i); err != nil {
 		return err
 	}
 	if i.Paired != "1" {
@@ -243,7 +250,12 @@ func pairWith(addr, pin string) (err error) {
 func pairOnce(addr, pin string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	clearPairing(addr)
+	clearPairing(addr, sharedUID)
+	if ini, err := os.ReadFile(moonlightIni()); err == nil {
+		if m := uidLine.FindSubmatch(ini); m != nil {
+			clearPairing(addr, string(m[1]))
+		}
+	}
 	cmd := exec.CommandContext(ctx, moonlightExe(), "pair", moonlightHost(addr), "--pin", pin)
 	cmd.Dir = moonlightDir() // portable.dat there keeps its settings in that folder
 	var out syncBuffer

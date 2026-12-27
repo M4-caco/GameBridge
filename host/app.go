@@ -462,7 +462,7 @@ func (a *App) StartIPhone() (map[string]string, error) {
 		return nil, err
 	}
 	a.useOnlyPIN("")
-	clearPairing("localhost")
+	clearPairing("localhost", sharedUID)
 	name, _ := os.Hostname()
 	return map[string]string{"qr": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), "ip": ip, "name": name}, nil
 }

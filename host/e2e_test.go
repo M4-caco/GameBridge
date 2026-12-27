@@ -66,7 +66,7 @@ func TestGuestPairingForReal(t *testing.T) {
 	start := time.Now()
 	name, err := guest.GuestConnect("Instale o PRO2SIR e cole: " + code)
 	if err != nil {
-		b, _ := os.ReadFile(filepath.Join(moonlightDir(), "Moonlight Game Streaming Project", "Moonlight.ini"))
+		b, _ := os.ReadFile(moonlightIni())
 		t.Logf("%.900q", b) // throwaway keys of a CI machine
 		t.Fatal(err)
 	}
@@ -152,6 +152,9 @@ func TestGuestPairingForReal(t *testing.T) {
 	}
 	if !streaming {
 		t.Fatal("the stream did not start")
+	}
+	if ini, _ := os.ReadFile(moonlightIni()); !uidLine.Match(ini) {
+		t.Fatal("this Moonlight's own uniqueid was not found: a pairing left halfway would not be cleared")
 	}
 	exec.Command("taskkill", "/F", "/IM", "Moonlight.exe").Run()
 
