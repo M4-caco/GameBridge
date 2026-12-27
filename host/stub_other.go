@@ -35,8 +35,6 @@ func installedApps() []InstalledApp                                      { retur
 func virtualAudioDevices() (bool, bool)                                  { return false, false }
 func applyNight(string, Night, bool) error                               { return nil }
 func findOpenRGB() string                                                { return "" }
-func pickEmulator() (string, bool)                                       { return "", false }
-func pickROM() (string, bool)                                            { return "", false }
 func setAutostart(bool) error                                            { return errWinOnly }
 func isAutostart() bool                                                  { return false }
 func pickFolder(string) (string, bool)                                   { return "", false }

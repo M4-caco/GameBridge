@@ -3,10 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 	"unsafe"
 
@@ -19,13 +17,18 @@ const (
 	innoKey      = `Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3B2C1A-8D47-4E8B-9A1F-2C5D7E9B0A13}_is1` // old Inno Setup installer
 )
 
-// installSelf copies this exe into the install folder and registers PRO2SIR for the current user.
-func installSelf(o installOptions) error {
+// closeRunning asks the PRO2SIR that is open, if any, to close itself.
+func closeRunning() {
 	if cfg, err := configPath(); err == nil {
 		if url, _, ok := runningInstance(cfg); ok {
-			askToQuit(url) // the running PRO2SIR closes itself; copyWithRetry waits for it
+			askToQuit(url)
 		}
 	}
+}
+
+// installSelf copies this exe into the install folder and registers PRO2SIR for the current user.
+func installSelf(o installOptions) error {
+	closeRunning() // copyWithRetry waits for it
 	dir := installDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -76,9 +79,7 @@ func shortcuts(exe string, desktop bool) error {
 	if desktop {
 		ps += `L((Join-Path ([Environment]::GetFolderPath('Desktop')) 'PRO2SIR.lnk'));`
 	}
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := hiddenCmd("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps).CombinedOutput(); err != nil {
 		return fmt.Errorf("atalhos: %v %s", err, out)
 	}
 	return nil
@@ -89,20 +90,17 @@ func uninstall() error {
 	if !messageBoxYesNo("Desinstalar o PRO2SIR?", "O PRO2SIR sai deste PC. Suas configurações ficam guardadas caso você instale de novo.") {
 		return nil
 	}
-	if cfg, err := configPath(); err == nil {
-		if url, _, ok := runningInstance(cfg); ok {
-			askToQuit(url)
-		}
-	}
+	closeRunning()
 	setAutostart(false)
 	registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
-	for _, f := range []string{"Programs", "Desktop"} {
-		out, _ := exec.Command("powershell.exe", "-NoProfile", "-Command", "[Environment]::GetFolderPath('"+f+"')").Output()
-		os.Remove(filepath.Join(strings.TrimSpace(string(out)), "PRO2SIR.lnk"))
+	for _, id := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_Desktop} {
+		if dir, err := windows.KnownFolderPath(id, 0); err == nil {
+			os.Remove(filepath.Join(dir, "PRO2SIR.lnk"))
+		}
 	}
 	// this exe can't delete itself: a hidden cmd removes the folder a moment after we exit
-	cmd := exec.Command("cmd.exe", "/c", "ping -n 3 127.0.0.1 >nul & rmdir /s /q \""+installDir()+"\"")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000 | 0x00000008}
+	cmd := hiddenCmd("cmd.exe", "/c", "ping -n 3 127.0.0.1 >nul & rmdir /s /q \""+installDir()+"\"")
+	cmd.SysProcAttr.CreationFlags |= windows.DETACHED_PROCESS
 	err := cmd.Start()
 	time.Sleep(200 * time.Millisecond)
 	return err
@@ -117,9 +115,5 @@ func messageBoxYesNo(title, text string) bool {
 
 // openSetupWindow shows the installer page in a small Edge app window (no tabs, no address bar).
 func openSetupWindow(url string) {
-	cmd := exec.Command("cmd", "/c", "start", "", "msedge", "--app="+url, "--window-size=860,600")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	if cmd.Run() != nil {
-		openURL(url)
-	}
+	openEdge(url, "860,600")
 }
