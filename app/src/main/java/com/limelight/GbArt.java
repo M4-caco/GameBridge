@@ -12,6 +12,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -25,9 +26,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,24 +40,23 @@ final class GbArt {
     }
 
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
-    private static final Map<String, Bitmap[]> MEMORY = new HashMap<>();
+    // hero and logo of the last games seen; a hero takes about 5 MB, so older ones are read from disk again
+    private static final LruCache<String, Bitmap[]> MEMORY = new LruCache<>(12);
     private static final String ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
     static void load(final Context ctx, final String name, final Callback cb) {
         final String key = norm(name);
-        synchronized (MEMORY) {
-            Bitmap[] m = MEMORY.get(key);
-            if (m != null) {
-                cb.onArt(name, m[0], m[1]);
-                return;
-            }
+        Bitmap[] m = MEMORY.get(key);
+        if (m != null) {
+            cb.onArt(name, m[0], m[1]);
+            return;
         }
         final File dir = new File(ctx.getCacheDir(), "gbart2") /* v2: retry art missed before hashed paths */;
         final Handler main = new Handler(Looper.getMainLooper());
-        POOL.execute(new Runnable() {
-            @Override
-            public void run() {
-                Bitmap hero = null, logo = null;
+        POOL.execute(() -> {
+            Bitmap[] art = MEMORY.get(key); // asked for again while the first request was still loading
+            if (art == null) {
+                art = new Bitmap[2];
                 try {
                     if (!restoreTried) {
                         restoreTried = true;
@@ -67,27 +65,23 @@ final class GbArt {
                     dir.mkdirs();
                     File heroF = new File(dir, key + "_hero.jpg"), logoF = new File(dir, key + "_logo.png"), none = new File(dir, key + ".none");
                     if (!heroF.exists() && !none.exists()) {
-                        fetch(name, heroF, logoF);
-                        if (!heroF.exists()) {
-                            new FileOutputStream(none).close(); // not in the store: don't ask again
+                        try {
+                            fetch(name, heroF, logoF);
+                            if (!heroF.exists()) {
+                                new FileOutputStream(none).close(); // not in the store: don't ask again
+                            }
+                        } catch (Exception ignored) { // no internet: the user's own images below still show
                         }
                     }
                     File own = custom(ctx, name, false), ownLogo = custom(ctx, name, true);
-                    hero = own.exists() ? decode(own, 1600) : decode(heroF, 1280);
-                    logo = ownLogo.exists() ? decode(ownLogo, 640) : decode(logoF, 640);
+                    art[0] = own.exists() ? decode(own, 1600) : decode(heroF, 1280);
+                    art[1] = ownLogo.exists() ? decode(ownLogo, 640) : decode(logoF, 640);
                 } catch (Exception ignored) {
                 }
-                final Bitmap h = hero, l = logo;
-                synchronized (MEMORY) {
-                    MEMORY.put(key, new Bitmap[]{h, l});
-                }
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        cb.onArt(name, h, l);
-                    }
-                });
+                MEMORY.put(key, art);
             }
+            final Bitmap hero = art[0], logo = art[1];
+            main.post(() -> cb.onArt(name, hero, logo));
         });
     }
 
@@ -115,18 +109,14 @@ final class GbArt {
             throw new Exception("not an image");
         }
         backup(ctx, f);
-        synchronized (MEMORY) {
-            MEMORY.clear();
-        }
+        MEMORY.evictAll();
     }
 
     static void clearCustom(Context ctx, String name, boolean logo) {
         File f = custom(ctx, name, logo);
         f.delete();
         unbackup(ctx, f.getName());
-        synchronized (MEMORY) {
-            MEMORY.remove(norm(name));
-        }
+        MEMORY.remove(norm(name));
     }
 
     // App data is wiped when the app is uninstalled, so every custom image also gets a copy in the
