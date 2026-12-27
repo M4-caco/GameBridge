@@ -449,7 +449,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			if r.T != "hello" || err != nil || r.Hello.ID != s.id {
 				return
 			}
-			d, k, err := s.web.enter(r.Hello, challenge, pc, s.phoneFP())
+			d, err := s.web.enter(r.Hello, challenge, pc, s.phoneFP())
 			if err != nil {
 				log.Printf("site: %s: %v", s.id, err)
 				s.send(map[string]any{"t": "refused", "msg": err.Error()})
@@ -460,7 +460,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			s.dev = d
 			s.mu.Unlock()
 			name, _ := os.Hostname()
-			s.send(map[string]any{"t": "welcome", "key": k.ID, "knock": k.Knock, "pc": name, "guest": d.Guest, "addrs": s.web.addrs(), "near": s.near()})
+			s.send(map[string]any{"t": "welcome", "pc": name, "guest": d.Guest, "addrs": s.web.addrs(), "near": s.near()})
 			continue
 		}
 		var err error

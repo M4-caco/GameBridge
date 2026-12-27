@@ -98,15 +98,19 @@ class Connection {
 
 const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, msg));
 
-async function enterWithLink(link) {
-  const c = new Connection(), id = hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
-  const knock = b64(await hmac(link.secret, utf8("knock"))).replace(/=+$/, "");
-  const challenge = await c.open({ ...link, id, knock });
-  const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]); // can't be copied out of this phone
-  const pub = new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey)), msg = await c.transcript(challenge, pub);
-  const w = await c.ask({ t: "hello", hello: { id, pub: b64(pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(keys.privateKey, msg)) } }, "welcome");
-  const pc = { id: hex(link.fp), fp: link.fp, port: link.port, addrs: w.addrs, key: keys.privateKey, pub, keyID: w.key, knock: w.knock, link: id };
-  await remember(pc);
+// enterWithLink registers this phone. It remembers its key before saying hello, so a page closed halfway wastes nothing.
+async function enterWithLink(link, id, halfway) {
+  const c = new Connection(), knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
+  const challenge = await c.open({ ...link, id, knock: await knock("knock") });
+  let pc = halfway;
+  if (!pc) {
+    const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]); // can't be copied out of this phone
+    const pub = new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey));
+    pc = { id: hex(link.fp), fp: link.fp, port: link.port, addrs: link.addrs, key: keys.privateKey, pub, keyID: hex((await sha256(pub)).slice(0, 8)), knock: await knock("again"), link: id, halfway: true };
+    await remember(pc);
+  }
+  const msg = await c.transcript(challenge, pc.pub);
+  const w = await c.ask({ t: "hello", hello: { id, pub: b64(pc.pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(pc.key, msg)) } }, "welcome");
   return ready(c, w, pc);
 }
 
@@ -114,14 +118,14 @@ async function enterAgain(pc) {
   const c = new Connection();
   const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock });
   const w = await c.ask({ t: "hello", hello: { id: pc.keyID, sig: b64(await sign(pc.key, await c.transcript(challenge, pc.pub))) } }, "welcome");
-  if (w.addrs.length) pc.addrs = w.addrs; // the PC's address may have changed since
-  await remember(pc);
   return ready(c, w, pc);
 }
 
 // ready also prepares picture and sound, so a game opens faster.
 async function ready(c, welcome, pc) {
-  c.known = pc; c.welcome = welcome;
+  c.welcome = welcome; delete pc.halfway;
+  if (welcome.addrs.length) pc.addrs = welcome.addrs; // the PC's address may have changed since
+  await remember(pc);
   c.media = new MediaStream();
   c.pc.ontrack = e => {
     if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
@@ -153,7 +157,9 @@ async function start() {
     if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", "Abra este link no Safari, com o iPhone atualizado.");
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
     const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
-    if (link && known?.link !== linkID) await enterWithLink(link); // a link that wasn't used on this phone yet
+    const halfway = known?.halfway && known.link === linkID ? known : null;
+    if (halfway) await enterWithLink(link, linkID, halfway).catch(e => { if (e instanceof Unreachable) return enterAgain(halfway); throw e; });
+    else if (link && known?.link !== linkID) await enterWithLink(link, linkID); // a link that wasn't used on this phone yet
     else if (known) await enterAgain(known);
     else return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
   } catch (e) {

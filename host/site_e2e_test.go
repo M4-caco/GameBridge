@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,7 +31,7 @@ func TestSiteWithTestPicture(t *testing.T) {
 	app, _ := NewApp(filepath.Join(t.TempDir(), "config.json"))
 	w := NewWeb(app)
 	defer w.Close()
-	w.addrs = func() []string { return []string{"127.0.0.1"} }
+	w.addrs = func() []string { return testAddrs() }
 	w.register = func(d *WebDevice) error { return nil }
 	w.library = func(WebDevice) ([]webGame, error) {
 		return []webGame{{ID: "1", Name: "Jogo de Teste"}, {ID: "2", Name: "Outro Jogo"}}, nil
@@ -68,6 +69,11 @@ func TestSiteWithTestPicture(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 	}
+}
+
+// testAddrs is this machine as another device would reach it: Safari doesn't try 127.0.0.1.
+func testAddrs() []string {
+	return []string{firstIP(net.InterfaceAddrs, func(ip net.IP) bool { return ip.To4() != nil && !ip.IsLoopback() })}
 }
 
 func plain(s string) (string, error) { return s, nil }

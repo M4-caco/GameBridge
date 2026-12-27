@@ -188,21 +188,22 @@ func verify(pub, msg, sig []byte) bool {
 	return ecdsa.Verify(p, h[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:]))
 }
 
-// enter checks a hello. For a link it consumes it and registers the phone; k is the key it will use from now on.
-func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDevice, k WebKey, err error) {
+// enter checks a hello. For a link it consumes it and registers the phone.
+func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDevice, err error) {
 	c := w.app.Cfg()
 	for _, d := range c.WebDevices {
 		for _, k := range d.Keys {
 			if k.ID == h.ID {
 				if !verify(k.Pub, transcript(challenge, pcFP, phoneFP, k.Pub), h.Sig) {
-					return WebDevice{}, k, errRefused
+					return WebDevice{}, errRefused
 				}
-				return d, k, nil
+				return d, nil
 			}
 		}
 	}
 	msg := transcript(challenge, pcFP, phoneFP, h.Pub)
 	var link WebLink
+	var again []byte
 	err = w.app.update(func(c *Config) { // one at a time: two phones with the same link can't both get in
 		links := slices.Clone(c.WebLinks)
 		i := slices.IndexFunc(links, func(l WebLink) bool { return l.ID == h.ID })
@@ -213,18 +214,20 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 		if err != nil || !hmac.Equal(h.MAC, derive([]byte(secret), "enter"+string(msg))) || !verify(h.Pub, msg, h.Sig) {
 			links[i].Tries++
 		} else {
-			link = links[i]
+			link, again = links[i], derive([]byte(secret), "again")
 			links = slices.Delete(links, i, i+1)
 		}
 		c.WebLinks = links
 	})
 	if err != nil {
-		return d, k, err
+		return d, err
 	}
 	if link.ID == "" {
-		return d, k, errRefused
+		return d, errRefused
 	}
-	k = WebKey{ID: hex.EncodeToString(randomBytes(8)), Pub: bytes.Clone(h.Pub), Knock: base64.RawStdEncoding.EncodeToString(randomBytes(32))}
+	// The phone works both out too, and saves them before it says hello: a page closed halfway doesn't waste the link.
+	name := sha256.Sum256(h.Pub)
+	k := WebKey{ID: hex.EncodeToString(name[:8]), Pub: bytes.Clone(h.Pub), Knock: base64.RawStdEncoding.EncodeToString(again)}
 	if link.Device != "" {
 		err = w.app.update(func(c *Config) {
 			c.WebDevices = slices.Clone(c.WebDevices)
@@ -238,14 +241,14 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 		if err == nil && d.ID == "" {
 			err = errRefused
 		}
-		return d, k, err
+		return d, err
 	}
 	d = WebDevice{ID: hex.EncodeToString(randomBytes(8)), Name: link.Name, Guest: link.Guest, Keys: []WebKey{k}}
 	if err := w.register(&d); err != nil { // give the link back: the phone did nothing wrong
 		w.app.update(func(c *Config) { c.WebLinks = append(slices.Clone(c.WebLinks), link) })
-		return d, k, err
+		return d, err
 	}
-	return d, k, w.app.update(func(c *Config) { c.WebDevices = append(slices.Clone(c.WebDevices), d) })
+	return d, w.app.update(func(c *Config) { c.WebDevices = append(slices.Clone(c.WebDevices), d) })
 }
 
 // ForgetDevice removes a phone, by its ID or its UUID in the streaming service, and cuts it off right now.
