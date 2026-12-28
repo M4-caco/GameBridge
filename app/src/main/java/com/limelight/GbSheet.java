@@ -143,7 +143,9 @@ public final class GbSheet {
             play.run();
             return;
         }
-        double gb = com.limelight.preferences.PreferenceConfiguration.readPreferences(a).bitrate * 3600 / 8e6; // kbps
+        com.limelight.preferences.PreferenceConfiguration c = com.limelight.preferences.PreferenceConfiguration.readPreferences(a);
+        Game.gbApplyQuality(c, android.preference.PreferenceManager.getDefaultSharedPreferences(a).getString(Game.GB_QUALITY, "auto"), true); // as the game will
+        double gb = c.bitrate * 3600 / 8e6; // kbps
         new GbSheet(a, "Você está nos dados móveis", String.format(java.util.Locale.forLanguageTag("pt-BR"),
                 "Jogar gasta até %.1f GB por hora do seu plano. No Wi-Fi não gasta.", gb))
                 .action("Voltar", null, null)
