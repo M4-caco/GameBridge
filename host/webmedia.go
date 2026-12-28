@@ -48,8 +48,9 @@ func (s *webSession) addMedia(offer string) error {
 	if err != nil {
 		return err
 	}
-	// same phone, same connection: keep what answer invented for it
-	offer = fpLine.ReplaceAllString(pwdLine.ReplaceAllString(offer, "a=ice-pwd:"+fakePwd+"\r"), "a=fingerprint:sha-256 "+fakeFP+"\r")
+	if !s.away { // same phone, same connection: keep what answer invented for it
+		offer = fpLine.ReplaceAllString(pwdLine.ReplaceAllString(offer, "a=ice-pwd:"+fakePwd+"\r"), "a=fingerprint:sha-256 "+fakeFP+"\r")
+	}
 	if err := s.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}); err != nil {
 		return err
 	}

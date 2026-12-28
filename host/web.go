@@ -312,7 +312,7 @@ func (w *Web) State() map[string]any {
 	for _, d := range c.WebDevices {
 		devices = append(devices, device{d.ID, d.Name, d.Guest, w.connected(d.ID)})
 	}
-	return map[string]any{"links": links, "devices": devices}
+	return map[string]any{"links": links, "devices": devices, "away": !c.WebHomeOnly}
 }
 
 // webAddrs is where the phone looks for this PC: the home network first.

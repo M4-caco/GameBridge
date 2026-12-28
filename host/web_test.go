@@ -21,6 +21,7 @@ import (
 func newTestWeb(t *testing.T) *Web {
 	t.Helper()
 	seal, unseal = plainText, plainText
+	relays = nil // no test calls outside
 	t.Cleanup(func() { seal, unseal = protect, unprotect })
 	app, err := NewApp(filepath.Join(t.TempDir(), "config.json"))
 	if err != nil {

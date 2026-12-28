@@ -29,6 +29,7 @@ type Config struct {
 	GuestHostName    string              `json:"guest_host_name,omitempty"`
 	WebLinks         []WebLink           `json:"web_links,omitempty"` // playing from a web page: open invitations
 	WebDevices       []WebDevice         `json:"web_devices,omitempty"`
+	WebHomeOnly      bool                `json:"web_home_only,omitempty"`  // no rendezvous: only direct connections
 	WebCert          string              `json:"web_cert_dpapi,omitempty"` // this PC's identity for the page (certificate and key)
 }
 

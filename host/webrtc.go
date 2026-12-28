@@ -38,6 +38,7 @@ type Web struct {
 
 	mu       sync.Mutex
 	mux      *ice.UDPMuxDefault
+	relays   *rendezvous // open together with mux
 	cert     *webrtc.Certificate
 	sessions map[string]*webSession // by the ICE name the phone chose for this connection
 	open     func(d WebDevice, p playRequest, s *webSession) (webStream, error)
@@ -146,6 +147,7 @@ func (w *Web) listen() error {
 	c.SetReadBuffer(1 << 20)
 	c.SetWriteBuffer(4 << 20) // a whole keyframe at once
 	w.mux = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c, Logger: quiet.NewLogger("ice"), OnUnhandledPacket: w.stranger})
+	w.relays = w.meet()
 	return nil
 }
 
@@ -156,7 +158,8 @@ func (w *Web) Close() {
 	defer w.mu.Unlock()
 	if w.mux != nil {
 		w.mux.Close()
-		w.mux = nil
+		w.relays.close()
+		w.mux, w.relays = nil, nil
 	}
 }
 
@@ -242,6 +245,7 @@ type webSession struct {
 	web     *Web
 	name    string // ICE name of our side
 	id      string
+	away    bool // through the rendezvous (rendezvous.go)
 	started time.Time
 	pc      *webrtc.PeerConnection
 	ctl     *webrtc.DataChannel
@@ -280,37 +284,45 @@ func (s *webSession) close() {
 // answer makes the connection. The page wrote our half itself from the link (that is how it pins our certificate), and
 // we write the phone's half from its first packet: no server in between.
 func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
-	cert, err := s.web.identity()
-	if err != nil {
-		return err
-	}
 	var e webrtc.SettingEngine
-	quiet := logging.NewDefaultLoggerFactory()
-	quiet.DefaultLogLevel = logging.LogLevelDisabled
-	e.LoggerFactory = quiet
 	e.SetLite(true)
 	e.SetICEUDPMux(mux)
-	e.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
 	e.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	e.SetIncludeLoopbackCandidate(true)
 	e.SetICECredentials(s.name, knock)
-	e.SetAnsweringDTLSRole(webrtc.DTLSRoleServer)
 	e.DisableCertificateFingerprintVerification(true) // enter checks it, see transcript
+	_, err := s.open(e, webrtc.Configuration{}, fmt.Sprintf(firstOffer, phone, fakePwd, fakeFP))
+	return err
+}
+
+// open answers an offer with a connection that serves the page.
+func (s *webSession) open(e webrtc.SettingEngine, conf webrtc.Configuration, offer string) (string, error) {
+	cert, err := s.web.identity()
+	if err != nil {
+		return "", err
+	}
+	conf.Certificates = []webrtc.Certificate{*cert}
+	quiet := logging.NewDefaultLoggerFactory()
+	quiet.DefaultLogLevel = logging.LogLevelDisabled
+	e.LoggerFactory = quiet
+	e.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
+	e.SetAnsweringDTLSRole(webrtc.DTLSRoleServer)
 	e.SetICETimeouts(4*time.Second, 10*time.Second, 2*time.Second)
 	m, err := mediaEngine()
 	if err != nil {
-		return err
+		return "", err
 	}
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(e), webrtc.WithMediaEngine(m)).NewPeerConnection(webrtc.Configuration{Certificates: []webrtc.Certificate{*cert}})
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(e), webrtc.WithMediaEngine(m)).NewPeerConnection(conf)
 	if err != nil {
-		return err
+		return "", err
 	}
 	s.mu.Lock()
 	s.pc = pc
 	dead := s.closed
 	s.mu.Unlock()
 	if dead {
-		return pc.Close()
+		pc.Close()
+		return "", errors.New("fechada")
 	}
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
 		switch st {
@@ -326,11 +338,11 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 	})
 	yes, no, zero, one := true, false, uint16(0), uint16(1)
 	if s.ctl, err = pc.CreateDataChannel("control", &webrtc.DataChannelInit{Negotiated: &yes, ID: &zero}); err != nil {
-		return err
+		return "", err
 	}
 	pad, err := pc.CreateDataChannel("pad", &webrtc.DataChannelInit{Negotiated: &yes, ID: &one, Ordered: &no, MaxRetransmits: &zero})
 	if err != nil {
-		return err
+		return "", err
 	}
 	challenge := randomBytes(32)
 	s.ctl.OnOpen(func() { s.send(map[string]any{"t": "challenge", "challenge": challenge, "own": s.fromHere()}) })
@@ -351,14 +363,22 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 			st.Pad(p)
 		}
 	})
-	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: fmt.Sprintf(firstOffer, phone, fakePwd, fakeFP)}); err != nil {
-		return err
+	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer}); err != nil {
+		return "", err
 	}
 	a, err := pc.CreateAnswer(nil)
 	if err != nil {
-		return err
+		return "", err
 	}
-	return pc.SetLocalDescription(a)
+	gathered := webrtc.GatheringCompletePromise(pc)
+	if err := pc.SetLocalDescription(a); err != nil {
+		return "", err
+	}
+	select {
+	case <-gathered:
+	case <-time.After(3 * time.Second): // a STUN server is down: go with what there is
+	}
+	return pc.LocalDescription().SDP, nil
 }
 
 func (s *webSession) send(v any) {
@@ -424,7 +444,7 @@ type webGame struct {
 func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 	defer s.close()
 	var games []webGame
-	late := time.NewTimer(15 * time.Second)
+	late := time.NewTimer(25 * time.Second) // through the rendezvous both sides first search for a path
 	defer late.Stop()
 	check := time.NewTicker(time.Second)
 	defer check.Stop()
