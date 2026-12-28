@@ -176,6 +176,9 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	}
 	// this Windows Server has no driver for Xbox controllers, so nothing can read the virtual one: the service's own log
 	// says which buttons reach it
+	for i := 0; i < 30 && s.Ping() != nil; i++ { // still closing the last game
+		time.Sleep(time.Second)
+	}
 	var cur map[string]any
 	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
 		t.Fatal(err)
