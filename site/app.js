@@ -157,11 +157,18 @@ async function start() {
     if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", "Abra este link no Safari, com o iPhone atualizado.");
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
     const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
-    const halfway = known?.halfway && known.link === linkID ? known : null;
-    if (halfway) await enterWithLink(link, linkID, halfway).catch(e => { if (e instanceof Unreachable) return enterAgain(halfway); throw e; });
-    else if (link && known?.link !== linkID) await enterWithLink(link, linkID); // a link that wasn't used on this phone yet
-    else if (known) await enterAgain(known);
-    else return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
+    if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
+    const enter = () => {
+      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known);
+      if (known?.link !== linkID) return enterWithLink(link, linkID); // not used on this phone yet
+      return Promise.any([enterWithLink(link, linkID, known), enterAgain(known)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
+    };
+    await enter().catch(async e => { // a phone that just woke up may need a second try
+      if (!(e instanceof Unreachable)) throw e;
+      waiting("Ainda procurando o PC…");
+      if (link) known = await inDB("readonly", s => s.get(hex(link.fp)));
+      return enter();
+    });
   } catch (e) {
     if (e instanceof Refused) return help("Este celular não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
