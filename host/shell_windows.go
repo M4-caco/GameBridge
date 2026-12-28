@@ -17,7 +17,7 @@ const appUserModelID = "PRO2SIR"
 
 func selfExe() string { p, _ := os.Executable(); return p }
 
-type comObject struct{ vtbl *[32]uintptr }
+type comObject struct{ vtbl *[48]uintptr }
 
 //go:uintptrescapes
 func (o *comObject) call(method int, args ...uintptr) error {
