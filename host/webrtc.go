@@ -37,7 +37,7 @@ type Web struct {
 	app *App
 
 	mu       sync.Mutex
-	mux      *ice.MultiUDPMuxDefault
+	mux      *ice.UDPMuxDefault
 	cert     *webrtc.Certificate
 	sessions map[string]*webSession // by the ICE name the phone chose for this connection
 	open     func(d WebDevice, p playRequest, s *webSession) (webStream, error)
@@ -138,22 +138,13 @@ func (w *Web) listen() error {
 	}
 	quiet := logging.NewDefaultLoggerFactory()
 	quiet.DefaultLogLevel = logging.LogLevelDisabled
-	var muxes []ice.UDPMux
-	var last error
-	for _, network := range []string{"udp4", "udp6"} {
-		c, err := net.ListenUDP(network, &net.UDPAddr{Port: webPort})
-		if err != nil {
-			last = err
-			continue
-		}
-		c.SetReadBuffer(1 << 20)
-		c.SetWriteBuffer(4 << 20) // a whole keyframe at once
-		muxes = append(muxes, ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c, Logger: quiet.NewLogger("ice"), OnUnhandledPacket: w.stranger}))
+	c, err := net.ListenUDP("udp", &net.UDPAddr{Port: webPort}) // IPv4 and IPv6 at once
+	if err != nil {
+		return fmt.Errorf("a porta %d está ocupada: %w", webPort, err)
 	}
-	if len(muxes) == 0 {
-		return fmt.Errorf("a porta %d está ocupada: %w", webPort, last)
-	}
-	w.mux = ice.NewMultiUDPMuxDefault(muxes...)
+	c.SetReadBuffer(1 << 20)
+	c.SetWriteBuffer(4 << 20) // a whole keyframe at once
+	w.mux = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c, Logger: quiet.NewLogger("ice"), OnUnhandledPacket: w.stranger})
 	return nil
 }
 
@@ -295,9 +286,6 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 	var e webrtc.SettingEngine
 	quiet := logging.NewDefaultLoggerFactory()
 	quiet.DefaultLogLevel = logging.LogLevelDisabled
-	if os.Getenv("PRO2SIR_WEB_LOG") != "" {
-		quiet.DefaultLogLevel = logging.LogLevelDebug
-	}
 	e.LoggerFactory = quiet
 	e.SetLite(true)
 	e.SetICEUDPMux(mux)
