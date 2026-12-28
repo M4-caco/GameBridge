@@ -90,6 +90,7 @@ func (f *fakeStream) Pad(p padState) {
 		log.Printf("pads %d %+v", f.pads, p)
 	}
 }
+func (f *fakeStream) Release()      {}
 func (f *fakeStream) NeedKeyframe() { log.Print("keyframe asked") }
 func (f *fakeStream) Stop()         { close(f.stop) }
 

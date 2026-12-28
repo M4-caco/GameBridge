@@ -272,7 +272,7 @@ func (w *Web) ForgetDevice(id string) (found bool, err error) {
 	if gone == nil || err != nil {
 		return false, err
 	}
-	w.drop(gone.ID)
+	w.drop(gone.ID, nil)
 	if gone.UUID == "" {
 		return true, nil
 	}

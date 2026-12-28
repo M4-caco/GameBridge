@@ -298,7 +298,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		t.Fatal("a used link must not work")
 	}
 
-	if o := run(link(true, "Bia"), "bia", "play"); !strings.Contains(o, "STILL") {
+	if o := run(link(true, "Bia"), "bia", "reload"); !strings.Contains(o, "STILL") || !strings.Contains(o, "RELOADED") {
 		t.Fatal("the guest must play")
 	}
 	if p := perms(); p[guestPrefix+"Bia"] != permGuest {

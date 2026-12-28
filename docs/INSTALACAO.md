@@ -93,6 +93,13 @@ O que isso não protege: um PC ou iPhone já invadido, e a conta do GitHub que p
 - Instalado na Tela de Início, um site no iOS 27 perde uma faixa da tela com o iPhone deitado ([WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)). O tocador de vídeo do iPhone não tem esse problema, por isso o ícone também usa o tocador.
 - O ícone da Tela de Início tem uma memória separada da do Safari. Por isso o botão do site cria um link próprio para ele, com o mesmo acesso e removido junto.
 
+### O que foi testado
+
+- No Windows do CI, com o serviço de transmissão de verdade e o Chrome no tamanho de um iPhone: abrir pelo link, ver os jogos, jogar com imagem em 2622x1206, botão do controle chegando ao serviço, voltar sem link, recarregar no meio do jogo, link usado recusado, convidado com permissão só de jogar e sem conseguir fechar o jogo do dono, iPhone removido recusado.
+- No simulador de iPhone (iOS 26), com o Safari de verdade e um vídeo de teste: um toque abre o tocador do iPhone em tela cheia, sem barra nenhuma, com som, e o controle (simulado) continua sendo enviado.
+- **Ainda não testado:** num iPhone de verdade, com controle Bluetooth, fora de casa, e abrir pelo ícone da Tela de Início.
+- O tocador do iPhone deixa uma margem preta fina em volta da imagem, para não passar por baixo do recorte da câmera.
+
 ### Publicar o site (uma vez)
 
 No GitHub: repositório → **Settings** → **Pages** → em **Source**, escolha **GitHub Actions**. O job **Publicar o site** envia a pasta `site/` a cada mudança na `main`.

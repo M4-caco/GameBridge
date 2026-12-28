@@ -49,6 +49,7 @@ type Web struct {
 // webStream is a running game.
 type webStream interface {
 	Pad(p padState)
+	Release() // no button pressed any more
 	NeedKeyframe()
 	Stop()
 }
@@ -150,7 +151,7 @@ func (w *Web) listen() error {
 
 // Close stops everything (PRO2SIR is closing).
 func (w *Web) Close() {
-	w.drop("")
+	w.drop("", nil)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.mux != nil {
@@ -159,12 +160,12 @@ func (w *Web) Close() {
 	}
 }
 
-// drop ends the sessions of a device; "" = all.
-func (w *Web) drop(device string) {
+// drop ends the sessions of a device ("" = all), except keep.
+func (w *Web) drop(device string, keep *webSession) {
 	w.mu.Lock()
 	var out []*webSession
 	for _, s := range w.sessions {
-		if device == "" || s.device().ID == device {
+		if s != keep && (device == "" || s.device().ID == device) {
 			out = append(out, s)
 		}
 	}
@@ -295,7 +296,7 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 	e.SetICECredentials(s.name, knock)
 	e.SetAnsweringDTLSRole(webrtc.DTLSRoleServer)
 	e.DisableCertificateFingerprintVerification(true) // enter checks it, see transcript
-	e.SetICETimeouts(6*time.Second, 6*time.Second, 2*time.Second)
+	e.SetICETimeouts(4*time.Second, 10*time.Second, 2*time.Second)
 	m, err := mediaEngine()
 	if err != nil {
 		return err
@@ -312,8 +313,15 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 		return pc.Close()
 	}
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
-		if st == webrtc.PeerConnectionStateFailed || st == webrtc.PeerConnectionStateClosed || st == webrtc.PeerConnectionStateDisconnected {
+		switch st {
+		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			go s.close()
+		case webrtc.PeerConnectionStateDisconnected: // often a Wi-Fi hiccup: keep the game, let go of the buttons
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.stream != nil {
+				s.stream.Release()
+			}
 		}
 	})
 	yes, no, zero, one := true, false, uint16(0), uint16(1)
@@ -447,6 +455,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			s.mu.Lock()
 			s.dev = d
 			s.mu.Unlock()
+			s.web.drop(d.ID, s) // the same phone came back (page reloaded, network changed): its old connection may still hold the game
 			name, _ := os.Hostname()
 			s.send(map[string]any{"t": "welcome", "pc": name, "guest": d.Guest, "addrs": s.web.addrs(), "near": s.near()})
 			continue

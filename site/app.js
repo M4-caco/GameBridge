@@ -69,7 +69,10 @@ class Connection {
       ...addrs.map((a, i) => `a=candidate:${i + 1} 1 udp ${2130706431 - i * 256} ${a} ${port} typ host`), "a=end-of-candidates", ""].join("\r\n") });
     const c = await Promise.race([challenge, wait(9000)]);
     if (!c) { this.close(); throw new Unreachable(); }
-    pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(pc.connectionState)) this.lost(); };
+    pc.onconnectionstatechange = async () => { // "disconnected" is often only a Wi-Fi hiccup
+      if (["failed", "closed"].includes(pc.connectionState)) return this.lost();
+      if (pc.connectionState === "disconnected") { await wait(8000); if (pc.connectionState === "disconnected") this.lost(); }
+    };
     this.ctl.onclose = () => this.lost();
     return unb64(c.challenge);
   }

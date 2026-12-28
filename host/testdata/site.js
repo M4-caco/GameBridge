@@ -20,6 +20,11 @@ const { chromium } = require("playwright-core");
   await p.waitForTimeout(12000); // e2e_test.go looks at the PC's virtual controller and screen meanwhile
   console.log("STILL", JSON.stringify(await at()));
   await p.screenshot({ path: profile + ".png" });
+  if (step === "reload") { // in the middle of the game: the page comes back and gets the game again
+    await p.reload(); await p.waitForSelector(".game", { timeout: 40000 }); await p.tap(".game");
+    await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 60000 });
+    console.log("RELOADED", JSON.stringify(await at()));
+  }
   await p.evaluate(() => document.exitFullscreen().catch(() => {})); await p.waitForTimeout(500);
   await p.click("#leave"); await p.waitForSelector("#library:not([hidden])"); await p.waitForTimeout(1500);
   await ctx.close();

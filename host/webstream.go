@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gamebridge/host/gamestream"
@@ -350,6 +351,7 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 
 // gameStream passes the phone's controllers on.
 type gameStream struct {
+	mu   sync.Mutex
 	last uint16
 	any  bool
 	mask uint16
@@ -368,6 +370,8 @@ func padFlags(standard uint32) (flags uint32) {
 }
 
 func (g *gameStream) Pad(p padState) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.any && int16(p.Seq-g.last) <= 0 {
 		return // arrived late: a newer one is already in
 	}
@@ -383,6 +387,16 @@ func (g *gameStream) Pad(p padState) {
 		gamestream.Pad(0, 0, 0, 0, 0, 0, 0, 0, 0)
 	}
 	g.mask = mask
+}
+
+func (g *gameStream) Release() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for i := 0; i < 4; i++ {
+		if g.mask&(1<<i) != 0 {
+			gamestream.Pad(i, g.mask, 0, 0, 0, 0, 0, 0, 0)
+		}
+	}
 }
 
 func (g *gameStream) NeedKeyframe() { gamestream.NeedKeyframe() }
