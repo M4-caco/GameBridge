@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"log"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/stun/v4"
 	"github.com/pion/webrtc/v4/pkg/media/oggreader"
 )
 
@@ -30,6 +32,10 @@ func TestSiteWithTestPicture(t *testing.T) {
 	}
 	seal, unseal = plain, plain
 	dir := os.Getenv("PRO2SIR_OUT")
+	page := "http://localhost:8099/"
+	if ip := os.Getenv("PRO2SIR_INTERNET"); ip != "" { // see TestInternet
+		relays, stunServers, page = []string{"ws://" + ip + ":8098"}, []string{"stun:" + ip + ":3478"}, "http://"+ip+":8099/"
+	}
 	app, _ := NewApp(filepath.Join(t.TempDir(), "config.json"))
 	w := NewWeb(app)
 	defer w.Close()
@@ -62,7 +68,7 @@ func TestSiteWithTestPicture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	url = strings.Replace(url, siteURL, "http://localhost:8099/", 1)
+	url = strings.Replace(url, siteURL, page, 1)
 	os.WriteFile(filepath.Join(dir, "link"), []byte(url), 0o600)
 	fmt.Println(url)
 	for i := 0; i < 1800; i++ {
@@ -70,6 +76,46 @@ func TestSiteWithTestPicture(t *testing.T) {
 			return
 		}
 		time.Sleep(time.Second)
+	}
+}
+
+// TestInternet stands for the internet between two separate networks (testdata/nat.sh): a relay, a STUN server and the
+// page, changed to use them. PRO2SIR_INTERNET is this machine's address there.
+func TestInternet(t *testing.T) {
+	ip := os.Getenv("PRO2SIR_INTERNET")
+	if ip == "" {
+		t.Skip("PRO2SIR_INTERNET not set")
+	}
+	go http.ListenAndServe(ip+":8098", testRelay())
+	files := http.FileServer(http.Dir("../site"))
+	go http.ListenAndServe(ip+":8099", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if name := strings.TrimPrefix(r.URL.Path, "/"); name == "" || name == "relay.js" {
+			b, _ := os.ReadFile(filepath.Join("../site", cmp.Or(name, "index.html")))
+			for _, u := range relays {
+				b = bytes.ReplaceAll(b, []byte(u), []byte("ws://"+ip+":8098"))
+			}
+			for _, u := range stunServers {
+				b = bytes.ReplaceAll(b, []byte(u), []byte("stun:"+ip+":3478"))
+			}
+			w.Header().Set("Content-Type", map[bool]string{true: "text/html", false: "text/javascript"}[name == ""])
+			w.Write(b)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}))
+	c, err := net.ListenPacket("udp4", ip+":3478")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for b := make([]byte, 1500); ; {
+		n, from, err := c.ReadFrom(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := &stun.Message{Raw: bytes.Clone(b[:n])}
+		if a := from.(*net.UDPAddr); m.Decode() == nil {
+			c.WriteTo(stun.MustBuild(m, stun.BindingSuccess, &stun.XORMappedAddress{IP: a.IP, Port: a.Port}).Raw, from)
+		}
 	}
 }
 

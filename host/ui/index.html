@@ -388,6 +388,7 @@
       <h3 id="away">Jogar fora de casa</h3>
       <div class="card">
         <div class="row"><div><div class="t state"><span class="dot" id="remoteDot"></span><span id="remoteTitle">Verificando a sua internet…</span></div><div class="d sel" id="remoteText"></div></div></div>
+        <label class="row"><div><div class="t">Jogar no navegador fora de casa</div><div class="d"><b>Ligado:</b> quem abre o link em outra rede encontra este PC por servidores públicos de mensagens. Por eles só passam os endereços, cifrados: o jogo vai direto de um lado para o outro. Algumas redes não deixam.<br><b>Desligado:</b> o link funciona na mesma rede do PC, ou de fora se o roteador deixar.</div></div><span class="switch"><input type="checkbox" id="awayToggle" aria-label="Jogar no navegador fora de casa"><span></span></span></label>
       </div>
       <h3>Barra de desempenho no jogo</h3>
       <div class="card">
@@ -720,6 +721,7 @@ let webLink = null;
 async function loadWeb() {
   const s = await api("/api/web").catch(() => null);
   if (!s) return;
+  if (document.activeElement !== $("#awayToggle")) $("#awayToggle").checked = s.away;
   const mine = s.devices.filter(d => !d.guest);
   if (webLink && !s.links.some(l => l.id === webLink.id)) { // used, cancelled or expired
     const used = Date.now() < new Date(webLink.until);
@@ -947,6 +949,7 @@ onSwitch("#mapToggle", on => api("/api/mapping", { On: on }));
 onSwitch("#autoToggle", on => api("/api/autostart", { On: on }), on => on ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows");
 onSwitch("#roleToggle", on => api("/api/role", { Guest: on }).then(loadNeeds));
 onSwitch("#keepMonToggle", on => api("/api/screens", { Keep: on }), on => on ? "Monitores ficam ligados durante o jogo (vale no próximo jogo)" : "Só a tela do celular durante o jogo (vale no próximo jogo)");
+onSwitch("#awayToggle", on => api("/api/web/away", { On: on }).then(loadWeb), on => on ? "Dá para jogar no navegador fora de casa" : "O navegador só joga na mesma rede do PC, ou se o roteador deixar");
 onSwitch("#nightToggle", saveNight, on => on ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado");
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(fail);
 $("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas e monitor desligado. Mexa o mouse ou use “Acender” para voltar.")).catch(fail);

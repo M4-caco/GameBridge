@@ -1,6 +1,9 @@
-// PRO2SIR in the browser: made for the iPhone, works on others. This page has no secrets and no server: it talks straight to the PC over WebRTC.
+// PRO2SIR in the browser: made for the iPhone, works on others. This page has no secrets and no server: it talks straight
+// to the PC over WebRTC, with some help to find it from another network (relay.js).
 // The link's part after "#" never leaves the phone; it says where the PC is, which certificate it must show, and
 // carries a secret that works once. From then on the phone has a key of its own.
+import { meet, stun } from "./relay.js";
+
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -49,14 +52,15 @@ function readLink(text) {
 
 // ---- the connection
 class Refused extends Error {}
-class Unreachable extends Error {}
+class Unreachable extends Error { constructor(why) { super(why); this.why = why; } } // why: see meet in relay.js
 class OwnPC extends Error {}
 
 let conn = null; // the live connection
 class Connection {
-  // open connects as id (a link or this phone's key), known to the PC by its knock.
-  async open({ fp, port, addrs, id, knock }) {
-    const pc = this.pc = new RTCPeerConnection({ bundlePolicy: "max-bundle" });
+  // open connects as id (a link or this phone's key), known to the PC by its knock. Straight to its addresses, or away:
+  // both sides agree on a path first.
+  async open({ fp, port, addrs, id, knock, away }) {
+    const pc = this.pc = new RTCPeerConnection({ bundlePolicy: "max-bundle", iceServers: away ? stun : [] });
     this.ctl = pc.createDataChannel("control", { negotiated: true, id: 0 });
     this.pad = pc.createDataChannel("pad", { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.pad.binaryType = this.ctl.binaryType = "arraybuffer";
@@ -67,13 +71,14 @@ class Connection {
     this.myFP = Uint8Array.from(mine.split(":"), x => parseInt(x, 16));
     const name = id + "/" + hex(crypto.getRandomValues(new Uint8Array(8)));
     const challenge = this.next("challenge");
+    if (away) await this.agree(knock);
     // the PC's half, written here: only a PC with this very certificate can finish the handshake
-    await pc.setRemoteDescription({ type: "answer", sdp: ["v=0", "o=- 1 1 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "a=ice-lite",
+    else await pc.setRemoteDescription({ type: "answer", sdp: ["v=0", "o=- 1 1 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "a=ice-lite",
       "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", "a=mid:" + /a=mid:(\S+)/.exec(pc.localDescription.sdp)[1],
       "a=ice-ufrag:" + name, "a=ice-pwd:" + knock, "a=fingerprint:sha-256 " + colons(fp), "a=setup:passive", "a=sctp-port:5000", "a=max-message-size:65536",
       ...addrs.map((a, i) => `a=candidate:${i + 1} 1 udp ${2130706431 - i * 256} ${a} ${port} typ host`), "a=end-of-candidates", ""].join("\r\n") });
-    const c = await Promise.race([challenge, wait(9000)]);
-    if (!c) { this.close(); throw new Unreachable(); }
+    const c = await Promise.race([challenge, wait(away ? 12000 : 5000)]);
+    if (!c) { this.close(); throw new Unreachable(away && "blocked"); }
     pc.onconnectionstatechange = async () => { // "disconnected" is often only a Wi-Fi hiccup
       if (["failed", "closed"].includes(pc.connectionState)) return this.lost();
       if (pc.connectionState === "disconnected") { await wait(8000); if (pc.connectionState === "disconnected") this.lost(); }
@@ -81,6 +86,14 @@ class Connection {
     this.ctl.onclose = () => this.lost();
     this.own = c.own; // this browser runs on the PC itself
     return unb64(c.challenge);
+  }
+  async agree(knock) {
+    const pc = this.pc;
+    await Promise.race([wait(3000), new Promise(ok => { const done = () => pc.iceGatheringState === "complete" && ok(); pc.onicegatheringstatechange = done; done(); })]);
+    const a = await meet(knock, pc.localDescription.sdp), certs = a.sdp?.match(/^a=fingerprint:.*$/gm);
+    // here too, only the PC with the very certificate from the link
+    if (!certs?.every(l => l.trim().toUpperCase() === "A=FINGERPRINT:SHA-256 " + colons(this.fp))) { this.close(); throw new Unreachable(a.why || "blocked"); }
+    await pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
   }
   lost() { if (this.closed) return; this.close(); if (conn === this) onLost(); }
   close() { this.closed = true; this.pc.close(); for (const w of this.waiting.values()) w.no(new Unreachable()); this.waiting.clear(); }
@@ -110,9 +123,9 @@ const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name:
 let useHere = false; // use the link on the PC that made it
 
 // enterWithLink registers this phone. It remembers its key before saying hello, so a page closed halfway wastes nothing.
-async function enterWithLink(link, id, halfway) {
+async function enterWithLink(link, id, away, halfway) {
   const c = new Connection(), knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
-  const challenge = await c.open({ ...link, id, knock: await knock("knock") });
+  const challenge = await c.open({ ...link, id, away, knock: await knock("knock") });
   if (c.own && !useHere) { c.close(); throw new OwnPC(); } // the link stays good
   let pc = halfway;
   if (!pc) {
@@ -126,9 +139,9 @@ async function enterWithLink(link, id, halfway) {
   return ready(c, w, pc);
 }
 
-async function enterAgain(pc) {
+async function enterAgain(pc, away) {
   const c = new Connection();
-  const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock });
+  const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock, away });
   const w = await c.ask({ t: "hello", hello: { id: pc.keyID, sig: b64(await sign(pc.key, await c.transcript(challenge, pc.pub))) } }, "welcome");
   return ready(c, w, pc);
 }
@@ -170,17 +183,18 @@ async function start() {
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
     const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
     if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
-    const enter = () => {
-      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known);
-      if (known?.link !== linkID) return enterWithLink(link, linkID); // not used on this phone yet
-      return Promise.any([enterWithLink(link, linkID, known), enterAgain(known)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
+    const enter = away => {
+      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, away);
+      if (known?.link !== linkID) return enterWithLink(link, linkID, away); // not used on this phone yet
+      return Promise.any([enterWithLink(link, linkID, away, known), enterAgain(known, away)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
     };
-    await enter().catch(async e => { // a phone that just woke up may need a second try
-      if (!(e instanceof Unreachable)) throw e;
-      waiting("Ainda procurando o PC…");
+    const next = (say, away) => async e => {
+      if (!(e instanceof Unreachable) || e.why === "blocked") throw e;
+      waiting(say);
       if (link) known = await inDB("readonly", s => s.get(hex(link.fp)));
-      return enter();
-    });
+      return enter(away).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
+    };
+    await enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
   } catch (e) {
     if (e instanceof OwnPC) {
       help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
@@ -189,6 +203,14 @@ async function start() {
     if (e instanceof Refused) return help("Este " + thing + " não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
     if (!navigator.onLine) return help("Este " + thing + " está sem internet", mobile ? "Ligue o Wi-Fi ou os dados móveis." : "Confira a conexão deste computador.", [], start);
+    if (e.why === "blocked") return help("A internet não deixou conectar", "O PC está ligado e respondeu, mas a internet dos dois lados não deixa um falar direto com o outro.", [
+      mobile ? "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi." : "Troque de rede: por exemplo, use a internet do celular neste computador.",
+      "Desligue a VPN, se tiver uma.",
+      "Na mesma rede do PC sempre funciona."], start);
+    if (e.why === "silent") return help("O PC não respondeu", "", [
+      "O PC precisa estar ligado e com internet, com o PRO2SIR aberto. Peça para o dono conferir.",
+      link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`,
+      "O dono também pode ter desligado “Jogar no navegador fora de casa” no PRO2SIR. Aí só funciona na mesma rede do PC."], start);
     return help("Não consegui chegar ao PC", "", [
       "O PC precisa estar ligado, com o PRO2SIR aberto.",
       `Em casa, este ${thing} precisa estar na mesma rede do PC, com a VPN desligada.`,

@@ -200,6 +200,7 @@ func (u *UI) Handler() http.Handler {
 		}
 		return done, s.RemoveGuest(in.UUID)
 	}))
+	api("POST /api/web/away", act(func(in struct{ On bool }) error { return u.app.update(func(c *Config) { c.WebHomeOnly = !in.On }) }))
 	api("POST /api/screens", act(func(in struct{ Keep bool }) error { return u.app.SetKeepMonitors(in.Keep) }))
 	api("POST /api/night/config", act(func(in struct {
 		Auto             bool
