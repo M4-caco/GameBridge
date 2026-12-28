@@ -400,7 +400,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	for i := 0; i < 60 && dd != "ensure_only_display"; i++ {
 		time.Sleep(time.Second)
 		var cur map[string]any
-		if must(s.openApp()) == "" && s.do("GET", "/api/config", nil, &cur) == nil {
+		if open, err := s.openApp(); err == nil && open == "" && s.do("GET", "/api/config", nil, &cur) == nil { // it restarts meanwhile
 			dd, _ = cur["dd_configuration_option"].(string)
 		}
 	}
