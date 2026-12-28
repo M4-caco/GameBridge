@@ -37,8 +37,8 @@ Em `profiles`, `process` é o nome do executável do jogo (veja "Janela ativa" n
 
 ## Jogar no PC de outra pessoa (convidado)
 
-1. No PC com os jogos: PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **Copiar mensagem** e mande para a pessoa. A mensagem serve para PC e para iPhone.
-2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar a mensagem inteira em **Outro PC → Jogar em outro PC**.
+1. No PC com os jogos: PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite**. Cole na conversa: o link abre no navegador, sem instalar nada. Para jogar pelo PRO2SIR instalado, use também **Copiar código**.
+2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar o código em **Outro PC → Jogar em outro PC**.
 
 Decisões técnicas:
 
@@ -63,7 +63,7 @@ Da próxima vez é só abrir o mesmo site. Para ter um ícone, toque em **Pôr n
 
 **No iPhone de outra pessoa**
 
-PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **Copiar mensagem**. A pessoa toca no link da mensagem. O link vale 24 horas e entra uma vez só. Ela vê os jogos e joga com controle; não mexe no resto do PC. Para tirar o acesso: **Remover**, na mesma tela.
+PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite**. A mensagem já fica copiada: é só colar na conversa. A pessoa toca no link da mensagem. O link vale 24 horas e entra uma vez só. Ela vê os jogos e joga com controle; não mexe no resto do PC. Para tirar o acesso: **Remover**, na mesma tela.
 
 **De outra casa**
 
