@@ -307,12 +307,22 @@ func program(cmd string) string {
 }
 
 // opened remembers the game that is about to open, or goes back to the one that is.
-func (w *Web) opened(id int, name string, now bool) *openGame {
+func (w *Web) opened(d WebDevice, id int, now bool) (*openGame, error) {
 	w.mu.Lock()
 	g := w.game
 	w.mu.Unlock()
 	if now || g == nil || g.id != id {
-		g = &openGame{id: id, places: w.app.placesOf(name), pids: map[uint32]bool{}}
+		list, err := d.ask(true, "applist", nil)
+		if err != nil {
+			return nil, err
+		}
+		g = &openGame{id: id, pids: map[uint32]bool{}}
+		for _, a := range list.Apps {
+			if a.ID == id {
+				g.places = w.app.placesOf(a.Title)
+				log.Printf("site: %s abriu %s, que fica em %q", d.Name, a.Title, g.places)
+			}
+		}
 		if now {
 			g.since = time.Now()
 		}
@@ -325,7 +335,7 @@ func (w *Web) opened(id int, name string, now bool) *openGame {
 		w.game = g
 		w.mu.Unlock()
 	}
-	return g
+	return g, nil
 }
 
 // ownerKeepsScreens makes the service leave the owner's monitors on for the next game. It only reads that when it

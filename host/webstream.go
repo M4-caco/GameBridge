@@ -338,21 +338,16 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	var game *openGame
 	w.setOpening(true)
 	defer w.setOpening(false)
+	if d.Guest || verb == "launch" { // before the service restarts: it is what knows where the game is
+		if game, err = w.opened(d, id, verb == "launch"); err != nil && d.Guest {
+			return nil, err
+		}
+	}
 	if d.Guest && verb == "launch" {
 		if err := w.ownerKeepsScreens(d); err != nil {
 			return nil, err
 		}
-	}
-	if d.Guest || verb == "launch" {
-		name := ""
-		if list, err := d.ask(true, "applist", nil); err == nil {
-			for _, a := range list.Apps {
-				if a.ID == id {
-					name = a.Title
-				}
-			}
-		}
-		game = w.opened(id, name, verb == "launch")
+		game.since = time.Now()
 	}
 	g := &gameStream{web: w, done: make(chan struct{})}
 	pass := &gate{open: !d.Guest, key: !d.Guest} // a guest's opens when the game is on the screen
