@@ -99,6 +99,7 @@ Para funcionar em todas seria preciso um servidor repetindo o jogo inteiro no me
 | Um servidor de mensagens lê, muda ou repete o que passa por ele | Tudo vai cifrado e autenticado (AES-256-GCM) com uma chave que sai do link ou do aparelho conectado. Mensagem mudada, repetida ou velha é ignorada, e mesmo depois dela valem o certificado e a prova de identidade das linhas acima. O servidor vê os endereços de internet dos dois lados, o horário e um nome de assunto que não diz nada |
 | Alguém copia os dados do site no iPhone | A chave do iPhone é criada nele e o navegador não deixa exportá-la. O PC guarda só a parte pública |
 | Um convidado muda a página para mandar mais do que deve | O limite está no PC: cada iPhone é um aparelho separado no serviço de transmissão, e o convidado só tem permissão de ver jogos e usar controle |
+| Convidado do site vê os programas do dono | O jogo abre numa tela virtual própria e os monitores ficam ligados (`ensure_primary`, aplicado antes de abrir e desfeito depois; `ownerKeepsScreens` e `tidyAfterGuest`). O PC só envia imagem e som enquanto o jogo cobre essa tela, conferindo a cada 60 ms (`guestscreen.go`). Janela do dono que cai nela volta para o monitor dele. Limites: o som é o do PC inteiro; quem joga pelo PRO2SIR de outro PC ou pelo app do celular não passa por esse filtro |
 | iPhone perdido, convidado que não deve mais entrar | **Remover** derruba a ligação na hora e apaga o acesso |
 
 O que isso não protege: um PC ou iPhone já invadido, e a conta do GitHub que publica o site (quem a controlar pode trocar a página).
