@@ -12,10 +12,10 @@ const { chromium } = require("playwright-core");
   if (step === "refused") { console.log("RESULT", await p.textContent("#helpTitle")); return ctx.close(); }
   console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
   if (step === "list") return ctx.close();
-  await p.tap(".game");
+  await p.tap(".game"); // the first one: Jogo Teste
   await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 90000 });
   await p.evaluate(() => { window.held = 1; });
-  const at = () => p.evaluate(() => { const v = document.querySelector("#video"), q = v.getVideoPlaybackQuality(); return { w: v.videoWidth, h: v.videoHeight, frames: q.totalVideoFrames, full: !!document.fullscreenElement, muted: v.muted }; });
+  const at = () => p.evaluate(() => { const v = document.querySelector("#video"), q = v.getVideoPlaybackQuality(); return { w: v.videoWidth, h: v.videoHeight, frames: q.totalVideoFrames, full: !!document.fullscreenElement, sound: !document.querySelector("#sound").paused }; });
   console.log("PLAYING", JSON.stringify(await at()));
   await p.waitForTimeout(12000); // e2e_test.go looks at the PC's virtual controller and screen meanwhile
   console.log("STILL", JSON.stringify(await at()));

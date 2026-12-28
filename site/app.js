@@ -130,7 +130,7 @@ async function ready(c, welcome, pc) {
   c.pc.ontrack = e => {
     if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
     if ("playoutDelayHint" in e.receiver) e.receiver.playoutDelayHint = 0;
-    c.media.addTrack(e.track);
+    if (e.track.kind === "video") c.media.addTrack(e.track); else $("#sound").srcObject = new MediaStream([e.track]);
   };
   c.pc.addTransceiver("video", { direction: "recvonly" }); c.pc.addTransceiver("audio", { direction: "recvonly" });
   await c.pc.setLocalDescription();
@@ -202,7 +202,9 @@ const ask = (title, text, ok) => new Promise(done => {
 });
 
 // ---- the game
-const video = $("#video"), stage = $("#stage");
+// The sound has its own player: the video's stays muted, so the iPhone lets it play at any time and its mute button,
+// which starts pressed in full screen, silences nothing.
+const video = $("#video"), sound = $("#sound"), stage = $("#stage");
 let game = null, lock = null;
 
 // The iPhone lets only a <video> fill the screen, only from a tap, and only once it has a picture. So the video always
@@ -223,6 +225,7 @@ function showCard(text) {
 
 const inFull = () => !!(document.fullscreenElement || video.webkitDisplayingFullscreen);
 async function goFull() {
+  sound.play().catch(() => {}); // both need a tap
   try {
     if (inFull()) return;
     if (document.fullscreenEnabled) { await stage.requestFullscreen({ navigationUI: "hide" }); screen.orientation?.lock?.("landscape").catch(() => {}); }
@@ -249,7 +252,6 @@ async function play(g, force) {
   const c = conn;
   if (!c || c.closed) return start();
   game = { id: g.id, name: g.name, live: false }; stage.hidden = false;
-  video.muted = false; video.play().catch(() => {});
   goFull(); showCard("Abrindo " + g.name + "…"); overlay();
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
   try {
@@ -276,7 +278,7 @@ async function leave(quiet) {
   game = null; clearInterval(cardT);
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  stage.hidden = true; lock?.release().catch(() => {}); lock = null;
+  stage.hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
   sendPads(true);
   if (!conn || conn.closed) return;
   if (!quiet) conn.send({ t: "stop" });
@@ -293,7 +295,7 @@ for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEvent
 document.addEventListener("fullscreenchange", overlay);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  if (game) { video.play().catch(() => {}); navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {}); }
+  if (game) { video.play().catch(() => {}); sound.play().catch(() => {}); navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {}); }
 });
 
 // ---- controllers. A timer, not requestAnimationFrame: that one stops while the iPhone's own player is on screen.

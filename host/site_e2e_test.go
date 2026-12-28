@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pion/webrtc/v4/pkg/media/oggreader"
 )
 
 // TestSiteWithTestPicture serves the page and a made-up game (an H.264 file) to try browsers without a PC with games:
@@ -99,12 +101,43 @@ func (f *fakeStream) run(raw []byte, p playRequest, s *webSession) {
 	tick := time.NewTicker(time.Second / 60)
 	defer tick.Stop()
 	start := time.Now()
+	go f.tone(os.Getenv("PRO2SIR_TONE"), s)
 	for i := 0; ; i++ {
 		select {
 		case <-f.stop:
 			return
 		case <-tick.C:
 			write(append(bytes.Clone(aud), pics[i%len(pics)]...), uint32(time.Since(start).Seconds()*90000))
+		}
+	}
+}
+
+// tone plays an Ogg/Opus file over and over.
+func (f *fakeStream) tone(file string, s *webSession) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return
+	}
+	for {
+		r, _, err := oggreader.NewWith(bytes.NewReader(b))
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		for {
+			page, h, err := r.ParseNextPage()
+			if err != nil {
+				break
+			}
+			if bytes.HasPrefix(page, []byte("OpusTags")) || h.GranulePosition == 0 {
+				continue
+			}
+			select {
+			case <-f.stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+				s.writeAudio(page, 20*time.Millisecond)
+			}
 		}
 	}
 }
