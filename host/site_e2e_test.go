@@ -34,7 +34,7 @@ func TestSiteWithTestPicture(t *testing.T) {
 	dir := os.Getenv("PRO2SIR_OUT")
 	page := "http://localhost:8099/"
 	if ip := os.Getenv("PRO2SIR_INTERNET"); ip != "" { // see TestInternet
-		relays, stunServers, page = []string{"ws://" + ip + ":8098"}, []string{"stun:" + ip + ":3478"}, "http://"+ip+":8099/"
+		relays, stunServers, page = []string{"ws://" + ip + ":8098"}, testStun(ip), "http://"+ip+":8099/"
 	}
 	app, _ := NewApp(filepath.Join(t.TempDir(), "config.json"))
 	w := NewWeb(app)
@@ -94,8 +94,8 @@ func TestInternet(t *testing.T) {
 			for _, u := range relays {
 				b = bytes.ReplaceAll(b, []byte(u), []byte("ws://"+ip+":8098"))
 			}
-			for _, u := range stunServers {
-				b = bytes.ReplaceAll(b, []byte(u), []byte("stun:"+ip+":3478"))
+			for i, u := range stunServers {
+				b = bytes.ReplaceAll(b, []byte(u), []byte(testStun(ip)[i]))
 			}
 			w.Header().Set("Content-Type", map[bool]string{true: "text/html", false: "text/javascript"}[name == ""])
 			w.Write(b)
@@ -103,7 +103,7 @@ func TestInternet(t *testing.T) {
 		}
 		files.ServeHTTP(w, r)
 	}))
-	c, err := net.ListenPacket("udp4", ip+":3478")
+	c, err := net.ListenPacket("udp", ":3478")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +117,11 @@ func TestInternet(t *testing.T) {
 			c.WriteTo(stun.MustBuild(m, stun.BindingSuccess, &stun.XORMappedAddress{IP: a.IP, Port: a.Port}).Raw, from)
 		}
 	}
+}
+
+// testStun is the test internet's STUN server by IPv4 and by IPv6.
+func testStun(ip string) []string {
+	return []string{"stun:" + ip + ":3478", "stun:[2001:db8:ff::1]:3478"}
 }
 
 // testAddrs is this machine as another device would reach it: Safari doesn't try 127.0.0.1.
