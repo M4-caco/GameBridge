@@ -468,6 +468,20 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 	if !strings.Contains(o, "STILL") {
 		t.Error("the game that opened on the owner's screen must go to the guest's")
 	}
+	for round := 1; round <= 8; round++ { // it once worked only half of the times
+		s.do("POST", "/api/apps/close", nil, nil)
+		exec.Command("taskkill", "/F", "/IM", "teimoso.exe").Run()
+		for i := 0; i < 40 && host.guestIn.Load(); i++ { // until the owner's choice is back
+			time.Sleep(time.Second)
+		}
+		time.Sleep(5 * time.Second)
+		start := time.Now()
+		out, err := exec.Command("node", "testdata/site.js", "http://localhost:8099/", filepath.Join(os.TempDir(), "bia"), "quick:A Teimoso").CombinedOutput()
+		t.Logf("round %d: %v, %v", round, time.Since(start).Round(time.Second), err)
+		if err != nil {
+			t.Errorf("round %d: %s", round, out)
+		}
+	}
 }
 
 func must[T any](v T, err error) T {

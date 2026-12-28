@@ -133,7 +133,7 @@ jobs:
           npm install --prefix "$env:RUNNER_TEMP\site" playwright-core
           "NODE_PATH=$env:RUNNER_TEMP\site\node_modules" >> $env:GITHUB_ENV
       - name: Instalar o serviço, parear com código, listar os jogos e jogar pelo site
-        run: go test -tags e2e -run ForReal -v -timeout 20m .
+        run: go test -tags e2e -run ForReal -v -timeout 35m .
       - name: Registro do serviço
         if: failure()
         shell: pwsh
