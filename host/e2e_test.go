@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +174,21 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if err := allowSite(); err != nil {
 		t.Fatal(err)
 	}
+	// this Windows Server has no driver for Xbox controllers, so nothing can read the virtual one: the service's own log
+	// says which buttons reach it
+	var cur map[string]any
+	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := mergeConfig(cur, map[string]string{"min_log_level": "verbose"})
+	if err := s.do("POST", "/api/config", next, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.do("POST", "/api/restart", nil, nil)
+	time.Sleep(10 * time.Second)
+	for i := 0; i < 30 && s.Ping() != nil; i++ {
+		time.Sleep(time.Second)
+	}
 	host.web.addrs = testAddrs
 	defer host.web.Close()
 	go http.ListenAndServe("127.0.0.1:8099", http.FileServer(http.Dir("../site"))) // stands for GitHub Pages
@@ -225,9 +241,9 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		if !strings.Contains(out.String(), "PLAYING") {
 			continue
 		}
-		if p, slot, ok := readPad(); ok && !button {
-			t.Logf("virtual controller %d: %+v", slot, p)
-			button = p.Buttons == 0x1000 && p.LX > 10000 // A held and the stick half way, as Windows sees them
+		if !button {
+			b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+			button = regexp.MustCompile(`buttonFlags \[0*1000\](?s:.{0,120})leftStickX \[16\d{3}\]`).Match(b) // A held, the stick half way
 		}
 		if screens == "" {
 			b, _ := exec.Command("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | % { \"$($_.DeviceName) $($_.Bounds)\" }").CombinedOutput()
@@ -243,7 +259,10 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		t.Fatal("the picture and the PC's screen must have the iPhone's size")
 	}
 	if !button {
-		t.Fatal("the phone's A button did not reach the PC's virtual controller")
+		t.Fatal("the phone's A button did not reach the service")
+	}
+	if b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log")); !strings.Contains(string(b), "will be Xbox 360 controller") {
+		t.Fatal("no virtual controller")
 	}
 	if p := perms(); p["iPhone"] != permAll {
 		t.Fatalf("permissions: %v", p)
