@@ -190,14 +190,10 @@ func (u *UI) Handler() http.Handler {
 		}
 		return s.Guests()
 	})
-	api("POST /api/guests/pair", with(func(in struct{ Pin, Name string }) (any, error) {
-		s, err := u.app.client()
-		if err != nil {
-			return nil, err
-		}
-		return done, s.PairGuest(in.Pin, in.Name)
-	}))
 	api("POST /api/guests/remove", with(func(in struct{ UUID string }) (any, error) {
+		if phone, err := u.app.web.ForgetDevice(in.UUID); phone {
+			return done, err
+		}
 		s, err := u.app.client()
 		if err != nil {
 			return nil, err
@@ -262,13 +258,17 @@ func (u *UI) Handler() http.Handler {
 		return map[string]string{"message": msg}, err
 	})
 	api("POST /api/pair", func(r *http.Request) (any, error) { return u.app.StartPair() })
-	api("POST /api/iphone", func(r *http.Request) (any, error) { return u.app.StartIPhone() })
-	api("POST /api/iphone/pair", act(func(in struct{ Pin string }) error {
-		s, err := u.app.client()
-		if err != nil {
-			return err
-		}
-		return s.PairPIN(in.Pin, "iPhone")
+	api("GET /api/web", func(r *http.Request) (any, error) { return u.app.web.State(), nil })
+	api("POST /api/web/link", with(func(in struct { // Owner has to be asked for: anything else is a guest
+		Owner bool
+		Name  string
+	}) (any, error) {
+		return u.app.web.CreateWebLink(!in.Owner, in.Name)
+	}))
+	api("POST /api/web/cancel", act(func(in struct{ ID string }) error { return u.app.web.CancelLink(in.ID) }))
+	api("POST /api/web/remove", act(func(in struct{ ID string }) error {
+		_, err := u.app.web.ForgetDevice(in.ID)
+		return err
 	}))
 	api("POST /api/mapping", act(func(in struct{ On bool }) error { return u.app.SetMapping(in.On) }))
 	api("POST /api/pick-exe", func(r *http.Request) (any, error) {

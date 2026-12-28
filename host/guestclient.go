@@ -333,9 +333,7 @@ func (a *App) GuestGames() ([]string, error) {
 	}
 	names := []string{}
 	for _, g := range list.Apps {
-		switch strings.ToLower(g.Title) {
-		case "", "desktop", "virtual display", "virtual desktop", "steam big picture": // games only
-		default:
+		if !notGame(g.Title) {
 			names = append(names, g.Title)
 		}
 	}

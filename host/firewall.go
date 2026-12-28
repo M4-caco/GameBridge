@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -49,4 +50,26 @@ func sunshineStreamBlocked() bool {
 	buf := make([]byte, tail)
 	n, _ := f.Read(buf)
 	return streamBlocked(string(buf[:n]), time.Now())
+}
+
+// siteAllowed reads Windows' firewall rules (as the registry has them) and says whether phones can reach exe on webPort;
+// blocks are the names of the rules that stop them, left when someone says no to Windows' own question.
+func siteAllowed(rules []string, exe string) (ok bool, blocks []string) {
+	for _, r := range rules {
+		f := map[string]string{}
+		for _, part := range strings.Split(r, "|") {
+			if k, v, found := strings.Cut(part, "="); found {
+				f[k] = v
+			}
+		}
+		if !strings.EqualFold(os.ExpandEnv(f["App"]), exe) || f["Dir"] != "In" || !strings.EqualFold(f["Active"], "TRUE") || (f["Protocol"] != "" && f["Protocol"] != "17") {
+			continue
+		}
+		if f["Action"] == "Block" {
+			blocks = append(blocks, f["Name"])
+		} else if f["LPort"] == "" || f["LPort"] == strconv.Itoa(webPort) {
+			ok = true
+		}
+	}
+	return ok && len(blocks) == 0, blocks
 }

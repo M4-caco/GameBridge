@@ -37,6 +37,7 @@ func runTray(path string, minimized bool) error {
 	}
 	ui.onQuit = func() {
 		app.applyMapping(false)
+		app.web.Close()
 		systray.Quit()
 	}
 	go ui.Serve(ln)
@@ -50,6 +51,7 @@ func runTray(path string, minimized bool) error {
 	go autoUpdate(ui.onQuit)
 	go serveMetrics(app.metricsToken())
 	go watchRemote()
+	go app.web.Start()
 	if !minimized {
 		openAppWindow(ui.URL())
 	}
@@ -69,6 +71,7 @@ func runTray(path string, minimized bool) error {
 					openAppWindow(ui.URL())
 				case <-mQuit.ClickedCh:
 					app.applyMapping(false) // releases held keys, keeps the saved preference
+					app.web.Close()
 					systray.Quit()
 					return
 				}

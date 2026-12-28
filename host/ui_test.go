@@ -193,9 +193,7 @@ func TestUIActionAnswers(t *testing.T) {
 		{"/api/games/rename", `{"Key":"Steam:1","Title":"Novo"}`, `{"ok":true}`, 200},
 		{"/api/games/hide", `{"Key":"Steam:1","Hidden":true}`, `{"ok":true}`, 200},
 		{"/api/emulators/update", `{"I":0,"Args":"-f"}`, `{"error":"o comando precisa ter {rom}, que vira o caminho do jogo"}`, 400},
-		{"/api/guests/pair", `{"Pin":"1234","Name":"Ana"}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
-		{"/api/iphone", `{}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
-		{"/api/iphone/pair", `{"Pin":"1234"}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
+		{"/api/web/link", `{}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
 		{"/api/open", `{"What":"x"}`, `{"error":"destino desconhecido"}`, 400},
 		{"/api/role", `{"Guest":true,"x":"` + strings.Repeat("a", 65<<10) + `"}`, `{"error":"http: request body too large"}`, 400},
 	} {

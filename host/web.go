@@ -116,6 +116,9 @@ func (w *Web) CreateWebLink(guest bool, name string) (map[string]any, error) {
 	if _, err := w.app.client(); err != nil {
 		return nil, err
 	}
+	if err := allowSite(); err != nil {
+		return nil, err
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = map[bool]string{true: "Convidado", false: "iPhone"}[guest]
@@ -252,9 +255,9 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 }
 
 // ForgetDevice removes a phone, by its ID or its UUID in the streaming service, and cuts it off right now.
-func (w *Web) ForgetDevice(id string) error {
+func (w *Web) ForgetDevice(id string) (found bool, err error) {
 	var gone *WebDevice
-	err := w.app.update(func(c *Config) {
+	err = w.app.update(func(c *Config) {
 		c.WebDevices = slices.DeleteFunc(slices.Clone(c.WebDevices), func(d WebDevice) bool {
 			if id == "" || (d.ID != id && d.UUID != id) {
 				return false
@@ -267,17 +270,44 @@ func (w *Web) ForgetDevice(id string) error {
 		}
 	})
 	if gone == nil || err != nil {
-		return err
+		return false, err
 	}
 	w.drop(gone.ID)
 	if gone.UUID == "" {
-		return nil
+		return true, nil
 	}
 	s, err := w.app.client()
 	if err != nil {
-		return err
+		return true, err
 	}
-	return s.RemoveGuest(gone.UUID)
+	return true, s.RemoveGuest(gone.UUID)
+}
+
+// State is what the window shows; no secrets in it.
+func (w *Web) State() map[string]any {
+	type link struct {
+		ID    string    `json:"id"`
+		Name  string    `json:"name"`
+		Guest bool      `json:"guest"`
+		Until time.Time `json:"until"`
+	}
+	type device struct {
+		ID    string `json:"id"`
+		Name  string `json:"name"`
+		Guest bool   `json:"guest"`
+		On    bool   `json:"on"`
+	}
+	links, devices := []link{}, []device{}
+	c := w.app.Cfg()
+	for _, l := range c.WebLinks {
+		if l.Device == "" && time.Now().Before(l.Until) {
+			links = append(links, link{l.ID, l.Name, l.Guest, l.Until})
+		}
+	}
+	for _, d := range c.WebDevices {
+		devices = append(devices, device{d.ID, d.Name, d.Guest, w.connected(d.ID)})
+	}
+	return map[string]any{"links": links, "devices": devices}
 }
 
 // webAddrs is where the phone looks for this PC: the home network first.

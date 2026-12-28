@@ -1,0 +1,26 @@
+// Drives a real browser through the page as an iPhone would: opens the link, starts the game, checks that the picture is
+// decoded and holds A on a made-up controller. Run by e2e_test.go. Usage: node site.js <link> <profile folder> <step>
+const { chromium } = require("playwright-core");
+(async () => {
+  const [link, profile, step] = process.argv.slice(2);
+  const ctx = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true, viewport: { width: 874, height: 402 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  p.on("console", m => console.log("page:", m.text())); p.on("pageerror", e => console.log("page error:", e.message));
+  await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
+  await p.goto(link);
+  await p.waitForSelector("#library:not([hidden]) .game, #help:not([hidden])", { timeout: 40000 });
+  if (step === "refused") { console.log("RESULT", await p.textContent("#helpTitle")); return ctx.close(); }
+  console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
+  if (step === "list") return ctx.close();
+  await p.tap(".game");
+  await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 90000 });
+  await p.evaluate(() => { window.held = 1; });
+  const at = () => p.evaluate(() => { const v = document.querySelector("#video"), q = v.getVideoPlaybackQuality(); return { w: v.videoWidth, h: v.videoHeight, frames: q.totalVideoFrames, full: !!document.fullscreenElement, muted: v.muted }; });
+  console.log("PLAYING", JSON.stringify(await at()));
+  await p.waitForTimeout(12000); // e2e_test.go looks at the PC's virtual controller and screen meanwhile
+  console.log("STILL", JSON.stringify(await at()));
+  await p.screenshot({ path: profile + ".png" });
+  await p.evaluate(() => document.exitFullscreen().catch(() => {})); await p.waitForTimeout(500);
+  await p.click("#leave"); await p.waitForSelector("#library:not([hidden])"); await p.waitForTimeout(1500);
+  await ctx.close();
+})().catch(e => { console.log("FAILED", e.message); process.exit(1); });

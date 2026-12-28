@@ -309,9 +309,9 @@
           <div class="art" aria-hidden="true"><i></i><b></b><i></i></div>
           <h2>Jogar no celular</h2>
           <p class="d">Pareie o celular pelo QR code. É uma vez só: depois, abra o app PRO2SIR e escolha o jogo.</p>
-          <button class="btn" id="homePair">Gerar QR code</button>
+          <div class="btns"><button class="btn" id="homePair">Gerar QR code</button><button class="btn ghost" data-goto="p-iphone">Tenho um iPhone</button></div>
         </div>
-        <button class="choice" data-goto="g-share"><svg><use href="#i-share"/></svg><span class="t">Deixar alguém jogar aqui</span><span class="d">A pessoa joga no PC dela, com os jogos deste. Mande um código para ela.</span></button>
+        <button class="choice" data-goto="g-share"><svg><use href="#i-share"/></svg><span class="t">Deixar alguém jogar aqui</span><span class="d">A pessoa joga no PC ou no iPhone dela, com os jogos deste. Mande um convite.</span></button>
         <button class="choice" data-goto="g-join"><svg><use href="#i-pad"/></svg><span class="t">Jogar em outro PC</span><span class="d">Os jogos estão no PC de outra pessoa. Cole o código que ela mandou.</span></button>
       </div>
       <h3>Situação agora</h3>
@@ -343,7 +343,11 @@
         <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele no celular ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
         <button class="btn" data-goto="s-general">Abrir Configurações</button>
       </div>
-      <div class="card connect">
+      <div class="tabs">
+        <button data-tab="p-android">Android</button>
+        <button data-tab="p-iphone">iPhone</button>
+      </div>
+      <div class="panel card connect" id="p-android">
         <div>
           <h2>Conectar um celular</h2>
           <ol class="steps">
@@ -357,6 +361,28 @@
         <div>
           <div class="qrbox" id="qrBox" aria-live="polite">O QR code aparece aqui</div>
           <div class="pin d" id="pinLine"></div>
+        </div>
+      </div>
+      <div class="panel" id="p-iphone">
+        <div class="card connect">
+          <div>
+            <h2>Conectar o seu iPhone</h2>
+            <ol class="steps">
+              <li>Clique em Gerar QR code.</li>
+              <li>Aponte a câmera do iPhone para ele e toque no link amarelo.</li>
+              <li>Toque num jogo: ele abre em tela cheia. Jogue com um controle Bluetooth.</li>
+            </ol>
+            <div class="btns"><button class="btn" id="webBtn">Gerar QR code</button><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button></div>
+            <p class="d" style="margin-top:12px">Não precisa instalar nada. Só na primeira vez: depois, é abrir o mesmo site. Na primeira vez o Windows pede a sua permissão.</p>
+          </div>
+          <div>
+            <div class="qrbox" id="webQR" aria-live="polite">O QR code aparece aqui</div>
+            <div class="pin d" id="webLeft"></div>
+          </div>
+        </div>
+        <h3>iPhones conectados</h3>
+        <div class="card"><div class="rows" id="webList"></div>
+          <div class="row"><div class="d">O iPhone é de outra pessoa? Mande um convite: ela só joga, sem mexer no resto do PC.</div><button class="btn ghost" data-goto="g-share">Convidar alguém</button></div>
         </div>
       </div>
       <h3 id="away">Jogar fora de casa</h3>
@@ -405,23 +431,23 @@
         </div>
         <div class="card">
           <div class="row"><div>
-            <div class="t">Crie um código e mande para a pessoa</div>
-            <div class="d">Vale por 10 minutos e serve para um PC. Criar outro código, ou um QR code de celular, cancela o anterior.</div>
+            <div class="t">Crie um convite e mande para a pessoa</div>
+            <div class="d">A mensagem serve para o iPhone (um link, vale 24 horas) e para o PC (um código, vale 10 minutos). Cada um entra uma vez só.</div>
             <div class="form">
               <label><span>Nome de quem vai jogar</span><input class="in" id="inviteName" placeholder="ex.: Ana"></label>
-              <button class="btn" id="inviteBtn">Criar código</button>
+              <button class="btn" id="inviteBtn">Criar convite</button>
             </div>
             <div class="code" id="inviteBox" hidden>
               <code id="inviteOut"></code>
-              <div class="btns"><button class="btn" id="inviteCopy">Copiar mensagem</button><button class="btn ghost" id="inviteCopyCode">Copiar só o código</button></div>
+              <div class="btns"><button class="btn" id="inviteCopy">Copiar mensagem</button><button class="btn ghost" id="inviteCopyLink">Copiar só o link</button><button class="btn ghost" id="inviteCopyCode">Copiar só o código</button></div>
             </div>
             <div class="d state" id="inviteState" style="margin-top:10px" role="status" hidden></div>
           </div></div>
-          <div class="row"><div class="d">A mensagem leva o link do instalador e o código. A pessoa instala o PRO2SIR, escolhe “Vai jogar em outro PC” e cola a mensagem inteira: o resto é automático.</div></div>
+          <div class="row"><div class="d">No iPhone, a pessoa só toca no link: abre no Safari, já conectado. No PC, ela instala o PRO2SIR, escolhe “Vai jogar em outro PC” e cola a mensagem inteira.</div></div>
           <div class="row"><div class="d state"><span class="dot" id="remoteDot2"></span><span>Vocês estão em casas diferentes? <span id="remoteTitle2"></span></span></div><button class="btn ghost" data-goto="away">Ver detalhes</button></div>
         </div>
         <h3>Quem pode jogar aqui</h3>
-        <div class="card"><div class="rows" id="guestList"><div class="empty">Carregando…</div></div></div>
+        <div class="card"><div class="rows" id="guestLinks"></div><div class="rows" id="guestList"><div class="empty">Carregando…</div></div></div>
         <h3>O que o convidado pode fazer</h3>
         <div class="card">
           <div class="can"><span>Ver e abrir os jogos</span><span class="no">Usar teclado ou mouse</span><span>Jogar só com controle</span><span class="no">Mexer no resto do PC</span></div>
@@ -431,7 +457,7 @@
 
       <div class="panel" id="g-join">
         <div class="card"><details id="joinBox" open><summary id="joinTitle">Cole o código</summary>
-          <div class="d" style="margin:6px 0 10px">Peça para quem tem os jogos: no PRO2SIR dela, em Outro PC → Deixar alguém jogar aqui → Criar código. Cole a mensagem inteira e o PRO2SIR conecta sozinho.</div>
+          <div class="d" style="margin:6px 0 10px">Peça para quem tem os jogos: no PRO2SIR dela, em Outro PC → Deixar alguém jogar aqui → Criar convite. Cole a mensagem inteira e o PRO2SIR conecta sozinho.</div>
           <textarea class="in" id="inviteIn" rows="3" placeholder="PRO2SIR-…" aria-label="Código ou mensagem recebida"></textarea>
           <div class="btns" style="margin-top:10px"><button class="btn" id="guestConnectBtn">Conectar</button><span class="d" id="guestState" role="status"></span></div>
         </details></div>
@@ -687,7 +713,39 @@ $("#pairBtn").onclick = async () => {
   catch (e) { fail(e); }
   finally { $("#pairBtn").disabled = false; }
 };
-$("#homePair").onclick = () => { openPage("phone"); $("#pairBtn").click(); };
+$("#homePair").onclick = () => { openPage("phone", "p-android"); $("#pairBtn").click(); };
+
+// iPhone: a page in Safari that talks straight to this PC. The link here is the owner's, with every permission.
+let webLink = null;
+async function loadWeb() {
+  const s = await api("/api/web").catch(() => null);
+  if (!s) return;
+  const mine = s.devices.filter(d => !d.guest);
+  if (webLink && !s.links.some(l => l.id === webLink.id)) { // used, cancelled or expired
+    const used = Date.now() < new Date(webLink.until);
+    webLink = null; $("#webCopy").hidden = true; $("#webLeft").textContent = "";
+    $("#webQR").classList.toggle("paired", used); $("#webQR").textContent = used ? "✓ iPhone conectado" : "O QR code expirou. Gere outro.";
+  }
+  if (webLink) $("#webLeft").textContent = "Vale por mais " + clock(new Date(webLink.until) - Date.now()) + ", uma vez só";
+  if (changed("web", mine)) {
+    $("#webList").replaceChildren(...mine.map(d => row(d.name, d.on ? "Conectado agora" : "Entra sozinho ao abrir o site", button("Remover", "btn ghost", async () => {
+      if (!await ask({ title: "Remover " + d.name + "?", text: "Ele deixa de acessar este PC na hora. Para voltar, gere outro QR code.", ok: "Remover", danger: true })) return;
+      api("/api/web/remove", { ID: d.id }).then(() => { toast("iPhone removido"); loadWeb(); }).catch(fail);
+    }))));
+    if (!mine.length) $("#webList").append(el("div", "empty", "Nenhum ainda."));
+  }
+  const open = s.links.filter(l => l.guest);
+  if (changed("webGuests", open)) $("#guestLinks").replaceChildren(...open.map(l => row(l.name, "Link do convite ainda não usado, vale até " + new Date(l.until).toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" }),
+    button("Cancelar", "btn ghost", () => api("/api/web/cancel", { ID: l.id }).then(() => { toast("Este link não vale mais"); loadWeb(); }).catch(fail)))));
+}
+setInterval(() => { if ($("#phone").classList.contains("on") || $("#guest").classList.contains("on")) loadWeb(); }, 1500);
+$("#webBtn").onclick = busy("#webBtn", "", async () => {
+  const r = await api("/api/web/link", { Owner: true }), img = el("img");
+  webLink = r; img.alt = "QR code do site para o iPhone"; img.src = r.qr;
+  $("#webQR").classList.remove("paired"); $("#webQR").replaceChildren(img); $("#webCopy").hidden = false; $("#webBtn").textContent = "Gerar outro";
+  loadWeb();
+});
+$("#webCopy").onclick = () => webLink && copyText(webLink.url, "Link copiado. Ele dá acesso total ao PC: abra só no seu iPhone");
 
 // library
 let games = null;
@@ -778,10 +836,10 @@ const loadGuests = () => api("/api/guests").then(list => {
   if (joined) endInvite("✓ " + joined.name + " já pode jogar neste PC.");
   if (!changed("guests", list)) return;
   $("#guestList").replaceChildren(...list.map(g => row(g.name, "Só jogos, só controle", button("Remover", "btn ghost", async () => {
-    if (!await ask({ title: "Remover " + g.name + "?", text: "Essa pessoa deixa de acessar este PC. Para voltar, vai precisar de um código novo.", ok: "Remover", danger: true })) return;
+    if (!await ask({ title: "Remover " + g.name + "?", text: "Essa pessoa deixa de acessar este PC. Para voltar, vai precisar de um convite novo.", ok: "Remover", danger: true })) return;
     api("/api/guests/remove", { UUID: g.uuid }).then(() => { toast(g.name + " não acessa mais o PC"); loadGuests(); }).catch(fail);
   }))));
-  if (!list.length) $("#guestList").append(el("div", "empty", "Ninguém ainda. Crie um código para convidar."));
+  if (!list.length) $("#guestList").append(el("div", "empty", "Ninguém ainda. Crie um convite."));
 }).catch(e => { delete drawn.guests; if (!guests) $("#guestList").replaceChildren(el("div", "empty", upper(e.message))); });
 let inviteMsg = "", inviteUntil = 0, inviteT;
 const copyText = async (text, ok) => {
@@ -798,21 +856,30 @@ const endInvite = why => {
   clearInterval(inviteT); inviteUntil = 0;
   $("#inviteBox").hidden = true; $("#inviteState").textContent = why;
 };
-$("#inviteBtn").onclick = () => api("/api/invite", { Name: $("#inviteName").value }).then(r => {
-  $("#inviteOut").textContent = r.code;
-  inviteMsg = "Para jogar no meu PC:\n1. Instale o PRO2SIR: https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe\n2. Abra \"Outro PC\", escolha \"Jogar em outro PC\" e cole esta mensagem inteira.\n" + r.code;
+let inviteURL = "";
+$("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
+  const name = $("#inviteName").value;
+  let noLink = "";
+  inviteURL = await api("/api/web/link", { Owner: false, Name: name }).then(r => r.url, e => { noLink = upper(e.message); return ""; });
+  const r = await api("/api/invite", { Name: name });
+  $("#inviteOut").textContent = r.code; $("#inviteCopyLink").hidden = !inviteURL;
+  inviteMsg = "Para jogar no meu PC:\n" + (inviteURL ? "\nNo iPhone, toque aqui (vale 24 horas):\n" + inviteURL + "\n" : "") +
+    "\nNo computador: instale o PRO2SIR (https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe), abra \"Outro PC\", escolha \"Jogar em outro PC\" e cole esta mensagem inteira em até 10 minutos.\n" + r.code;
   $("#inviteBox").hidden = $("#inviteState").hidden = false;
   inviteUntil = Date.now() + 10 * 60000; // inviteValid in invite.go
   clearInterval(inviteT);
   let n = 0;
   const tick = () => {
-    if (Date.now() > inviteUntil) return endInvite("O código venceu. Crie outro.");
-    $("#inviteState").textContent = "Esperando a pessoa colar o código. Vale por mais " + clock(inviteUntil - Date.now()) + ".";
+    if (Date.now() > inviteUntil) return endInvite(inviteURL ? "O código do PC venceu. O link do iPhone continua valendo." : "O código venceu. Crie outro.");
+    $("#inviteState").textContent = "Esperando a pessoa entrar. O código do PC vale por mais " + clock(inviteUntil - Date.now()) + ".";
     if (++n % 5 === 0) loadGuests(); // did the guest get in?
   };
   tick(); inviteT = setInterval(tick, 1000);
-  copyText(inviteMsg, "Código criado e copiado: é só colar na conversa. Vale por 10 minutos");
-}).catch(fail);
+  loadWeb();
+  copyText(inviteMsg, "Convite criado e copiado: é só colar na conversa");
+  if (noLink) toast("O convite vale só para PC. " + noLink, true);
+});
+$("#inviteCopyLink").onclick = () => copyText(inviteURL, "Link copiado");
 $("#inviteCopy").onclick = () => copyText(inviteMsg, "Mensagem copiada");
 $("#inviteCopyCode").onclick = () => copyText($("#inviteOut").textContent, "Código copiado");
 
@@ -932,7 +999,7 @@ $$("[data-emu]").forEach(b => b.onclick = async () => {
 });
 
 $("#games").append(el("div", "empty", "Procurando jogos…"));
-pickTab("s-general"); pressed($$("#guest [data-tab]"), b => b.dataset.tab === "g-share"); $("#g-join").hidden = true;
+pickTab("s-general"); pickTab("p-android"); pressed($$("#guest [data-tab]"), b => b.dataset.tab === "g-share"); $("#g-join").hidden = true;
 openPage("home"); refresh(); loadGames(); loadGuests(); loadNeeds(); setInterval(refresh, 2000);
 </script>
 </body>

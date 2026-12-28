@@ -110,6 +110,10 @@ func main() {
 		fail(uninstall())
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "--allow-site" { // our own second start, with the administrator's permission
+		fail(addSiteRule())
+		return
+	}
 	path, err := configPath()
 	if err != nil {
 		fail(err)

@@ -26,6 +26,7 @@ type Sunshine struct {
 	acceptWait time.Duration // how long a device takes to show up in the list after its PIN is accepted
 	loginMu    sync.Mutex
 	logins     atomic.Int32
+	pinMu      sync.Mutex // one device pairing at a time: the service can't tell whose request a PIN is for
 	changeMu   sync.Mutex // one change of games or settings at a time: two syncs at once would add a game twice
 }
 

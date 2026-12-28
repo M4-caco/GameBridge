@@ -3,6 +3,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,64 +159,121 @@ func TestGuestPairingForReal(t *testing.T) {
 	}
 	exec.Command("taskkill", "/F", "/IM", "Moonlight.exe").Run()
 
-	// an iPhone's Moonlight makes its own PIN and the owner types it here. This Moonlight does the same.
 	for _, g := range must(s.devices()) {
 		s.RemoveGuest(g.UUID)
 	}
-	if _, err := host.StartPair(); err != nil { // a QR code left open would answer the iPhone with its own PIN
+	testSite(t, host, s)
+}
+
+// testSite plays from the page: a real browser, the real service, no install and no typing.
+func testSite(t *testing.T, host *App, s *Sunshine) {
+	if err := addSiteRule(); err != nil { // the CI user is an administrator
+		t.Fatal("firewall:", err)
+	}
+	if err := allowSite(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.StartIPhone(); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(time.Second)
-	for _, c := range []struct {
-		typed string
-		ok    bool
-	}{{"9999", false}, {"4271", true}} {
-		paired := make(chan error, 1)
-		go func() { paired <- pairOnce("localhost", "4271") }()
-		time.Sleep(5 * time.Second) // now it shows the PIN and waits
-		if err := s.PairPIN(c.typed, "iPhone"); (err == nil) != c.ok {
-			t.Fatalf("typed %s: %v", c.typed, err)
-		} else {
-			t.Logf("typed %s: %v", c.typed, err)
+	host.web.addrs = testAddrs
+	defer host.web.Close()
+	go http.ListenAndServe("127.0.0.1:8099", http.FileServer(http.Dir("../site"))) // stands for GitHub Pages
+	link := func(guest bool, name string) string {
+		r, err := host.web.CreateWebLink(guest, name)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if err := <-paired; (err == nil) != c.ok {
-			t.Fatalf("typed %s: the device says %v", c.typed, err)
-		}
+		return strings.Replace(r["url"].(string), siteURL, "http://localhost:8099/", 1)
 	}
-	if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+	browser := func(link, profile, step string) *exec.Cmd {
+		c := exec.Command("node", "testdata/site.js", link, filepath.Join(os.TempDir(), profile), step)
+		return c
+	}
+	run := func(link, profile, step string) string {
+		out, err := browser(link, profile, step).CombinedOutput()
+		t.Logf("%s %s: %s", profile, step, out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	perms := func() map[string]int {
+		var r struct {
+			Clients []map[string]any `json:"named_certs"`
+		}
+		if err := s.do("GET", "/api/clients/list", nil, &r); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int{}
+		for _, c := range r.Clients {
+			out[c["name"].(string)] = int(c["perm"].(float64))
+		}
+		return out
+	}
+
+	if _, err := host.CreateInvite("Ana"); err != nil { // a code left open must not spoil it
 		t.Fatal(err)
 	}
-	if len(r.Clients) != 1 || r.Clients[0]["name"] != "iPhone" || int(r.Clients[0]["perm"].(float64)) != permAll || r.Clients[0]["always_use_virtual_display"] != true {
-		t.Fatalf("the owner's iPhone must have every permission: %v", r.Clients)
-	}
-	connected := func() int {
-		b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
-		return strings.Count(string(b), "CLIENT CONNECTED")
-	}
-	was := connected()
-	// "Full" on an iPhone 17 Pro: the game's screen must have the phone's own shape, or it opens with black bars
-	play := exec.Command(moonlightExe(), "stream", moonlightHost("localhost"), "Jogo Teste", "--resolution", "2622x1206")
-	play.Dir = moonlightDir()
+	own := link(false, "")
+	var out syncBuffer
+	play := browser(own, "dono", "play")
+	play.Stdout, play.Stderr = &out, &out
 	if err := play.Start(); err != nil {
 		t.Fatal(err)
 	}
-	screens := ""
-	for i := 0; i < 20 && !(connected() > was && strings.Contains(screens, "Width=2622,Height=1206")); i++ {
-		out, _ := exec.Command("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | % { \"$($_.DeviceName) $($_.Bounds)\" }").CombinedOutput()
-		screens = string(out)
+	screens, button := "", false
+	for i := 0; i < 150 && !strings.Contains(out.String(), "STILL") && !strings.Contains(out.String(), "FAILED"); i++ {
 		time.Sleep(time.Second)
+		if !strings.Contains(out.String(), "PLAYING") {
+			continue
+		}
+		if p, slot, ok := readPad(); ok && !button {
+			t.Logf("virtual controller %d: %+v", slot, p)
+			button = p.Buttons == 0x1000 && p.LX > 10000 // A held and the stick half way, as Windows sees them
+		}
+		if screens == "" {
+			b, _ := exec.Command("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | % { \"$($_.DeviceName) $($_.Bounds)\" }").CombinedOutput()
+			screens = string(b)
+		}
 	}
-	t.Logf("screens while playing: %s", screens)
-	if connected() == was {
-		t.Fatal("the stream did not start for the iPhone")
+	err := play.Wait()
+	t.Logf("owner's phone: %s\nscreens while playing: %s", out.String(), screens)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(screens, "Width=2622,Height=1206") {
-		t.Fatal("the game's screen does not have the iPhone's size")
+	if !strings.Contains(out.String(), `"w":2622,"h":1206`) || !strings.Contains(screens, "Width=2622,Height=1206") {
+		t.Fatal("the picture and the PC's screen must have the iPhone's size")
 	}
-	t.Log("streaming to the device paired as iPhone")
+	if !button {
+		t.Fatal("the phone's A button did not reach the PC's virtual controller")
+	}
+	if p := perms(); p["iPhone"] != permAll {
+		t.Fatalf("permissions: %v", p)
+	}
+	// again, with the address alone: no link
+	if o := run("http://localhost:8099/", "dono", "list"); !strings.Contains(o, "Jogo Teste") {
+		t.Fatal("it must come back by itself")
+	}
+	// the link was used: another phone can't use it
+	if o := run(own, "ladrao", "refused"); !strings.Contains(o, "RESULT") {
+		t.Fatal("a used link must not work")
+	}
+
+	if o := run(link(true, "Bia"), "bia", "play"); !strings.Contains(o, "STILL") {
+		t.Fatal("the guest must play")
+	}
+	if p := perms(); p[guestPrefix+"Bia"] != permGuest {
+		t.Fatalf("a guest's phone must be games and controller only: %v", p)
+	}
+	for _, d := range host.Cfg().WebDevices {
+		if found, err := host.web.ForgetDevice(d.UUID); !found || err != nil {
+			t.Fatal(found, err)
+		}
+	}
+	if o := run("http://localhost:8099/", "bia", "refused"); !strings.Contains(o, "RESULT") {
+		t.Fatal("a removed phone must not get in")
+	}
+	if p := perms(); len(p) != 0 {
+		t.Fatalf("removed phones left in the service: %v", p)
+	}
 }
 
 func must[T any](v T, err error) T {

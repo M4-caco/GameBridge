@@ -102,7 +102,9 @@ func (s *Sunshine) ApprovePairings(pin, name string, until time.Time, every time
 	before, listErr := s.clientIDs()
 	answers := 0
 	for time.Now().Before(until) && live() { // live: false once a newer PIN replaced this one
+		s.pinMu.Lock()
 		accepted, err := s.sendPIN(pin, name)
+		s.pinMu.Unlock()
 		if err != nil && answers == 0 {
 			return approved, err
 		}

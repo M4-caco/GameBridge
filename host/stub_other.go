@@ -41,6 +41,8 @@ func setAutostart(bool) error                                            { retur
 func isAutostart() bool                                                  { return false }
 func pickFolder(string) (string, bool)                                   { return "", false }
 func allowSunshineInFirewall() error                                     { return errWinOnly }
+func allowSite() error                                                   { return nil }
+func addSiteRule() error                                                 { return errWinOnly }
 func startDetached(string, ...string) error                              { return errWinOnly }
 func sampleMetrics() Metrics                                             { return Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1} }
 func installSelf(installOptions) error                                   { return errWinOnly }

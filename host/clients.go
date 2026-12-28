@@ -15,7 +15,7 @@ const permAll = 0x1F<<8 | 0x1F<<16 | 0x7<<24
 // to the desktop), no clipboard, files or commands.
 const permGuest = 1<<8 | 0x7<<24
 
-// guestPrefix marks devices paired as guests (another person's PC running Moonlight); see PairGuest.
+// guestPrefix marks devices paired as guests: another person's PC or phone.
 const guestPrefix = "Convidado: "
 
 func isGuest(name string) bool { return strings.HasPrefix(name, guestPrefix) }
