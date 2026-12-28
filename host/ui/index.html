@@ -398,12 +398,7 @@
       <h3>Barra de desempenho no jogo</h3>
       <div class="card">
         <div class="row"><div><div class="t">FPS, 1% low, GPU e memória</div><div class="d">Funcionam sozinhos depois de parear. Para escolher o que aparece, no celular: Configurações → Barra no jogo, ou o menu do jogo (Voltar, Guide ou segure Select).</div></div></div>
-        <div class="row"><div><div class="t">Temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa essa temperatura. O LibreHardwareMonitor (gratuito) informa, e o PRO2SIR lê dele.
-          <details><summary>Como ligar</summary><ol class="steps">
-            <li>Baixe, instale e abra como administrador.</li>
-            <li>Ligue <b>Options → Remote Web Server → Run</b>.</li>
-            <li>Ligue também <b>Start Minimized</b> e <b>Run On Windows Startup</b>.</li>
-          </ol></details></div></div><button class="btn ghost" data-open="lhm">Baixar</button></div>
+        <div class="row"><div><div class="t">Temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa essa temperatura. O PRO2SIR instala um leitor gratuito, que fica escondido e liga junto com o PC.</div></div><button class="btn ghost" id="cpuInstall">Instalar</button></div>
       </div>
     </section>
 
@@ -675,6 +670,7 @@ async function refresh() {
   $("#audioWarn").hidden = !s.audioMissing;
   renderRemote(s.remote || {});
   if (s.cpuTempOK) $("#cpuTempText").textContent = "Funcionando: a temperatura da CPU aparece na barra do celular.";
+  $("#cpuInstall").hidden = s.cpuTempOK;
   if (s.version) {
     const b = s.version.split(".").pop();
     $("#verFoot").textContent = "PRO2SIR build " + b;
@@ -842,6 +838,7 @@ $("#addBtn").onclick = async () => {
 
 // home warnings
 $("#fwFix").onclick = () => api("/api/firewall", {}).then(() => toast("Confirme a permissão do Windows. Depois, abra o jogo de novo no celular.")).catch(fail);
+$("#cpuInstall").onclick = () => api("/api/cpu/install", {}).then(() => toast("Aceite a permissão do Windows. Leva menos de um minuto")).catch(fail);
 $("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(fail);
 
 // this PC shares its games: codes and guests (someone else's PC, controller only)

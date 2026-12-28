@@ -3,6 +3,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -38,6 +39,21 @@ func TestGuestPairingForReal(t *testing.T) {
 	}
 	if log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log")); strings.Contains(string(log), "terminando a instala") {
 		t.Logf("the service's installer didn't create the service:\n%s", log)
+	}
+	if err := installHostParts(map[string]bool{"cpu": true}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if resp, err := http.Get("http://127.0.0.1:8085/data.json"); err == nil {
+			b, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			t.Logf("CPU reader after %d s: %d %.300s; temperature %d (a virtual machine has none)", i*2, resp.StatusCode, b, lhmCPUTemp())
+			break
+		}
+		if time.Sleep(2 * time.Second); i == 60 {
+			log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log"))
+			t.Fatalf("no CPU reader\n%s", log)
+		}
 	}
 	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
 	for _, n := range needs(false, checkParts()) {

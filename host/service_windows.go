@@ -102,8 +102,47 @@ const audioSteps = `
   Write-Host 'O som só no celular começa a valer depois de reiniciar o PC.' -ForegroundColor DarkYellow
 `
 
+// cpuSteps installs what reads the CPU's temperature, which Windows doesn't tell: LibreHardwareMonitor (open source) and
+// its signed driver, PawnIO. It runs as a system task from boot, so there is no window or icon, with its own page on
+// port 8085, where lhmCPUTemp reads. Both versions are pinned: they run with full rights.
+const cpuSteps = `
+  $get = {
+    param($url, $hash, $file)
+    Invoke-WebRequest $url -OutFile $file -UseBasicParsing
+    if ((Get-FileHash $file).Hash -ne $hash) { Remove-Item $file; throw 'o arquivo baixado não é o esperado' }
+  }
+  $pawn = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO' -ErrorAction SilentlyContinue
+  if (-not $pawn -or [version]$pawn.DisplayVersion -lt [version]'2.0') {
+    Write-Host 'Temperatura da CPU: instalando o driver...'
+    $file = Join-Path $env:TEMP 'PawnIO_setup.exe'
+    & $get 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe' '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032' $file
+    Start-Process $file -ArgumentList '-install','-silent' -Wait
+    Remove-Item $file -ErrorAction SilentlyContinue
+  }
+  Write-Host 'Temperatura da CPU: instalando o leitor...'
+  $task = 'PRO2SIR Sensores'
+  $dir = Join-Path $env:ProgramFiles $task
+  Stop-ScheduledTask $task -ErrorAction SilentlyContinue
+  Get-Process LibreHardwareMonitor -ErrorAction SilentlyContinue | Stop-Process -Force
+  $zip = Join-Path $env:TEMP 'pro2sir-sensores.zip'
+  & $get 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip' '086D9F1B5A99E643EDC2CFAAAC16051685B551E4C5AC0B32A57C58C0E529C001' $zip
+  Expand-Archive $zip -DestinationPath $dir -Force
+  Remove-Item $zip
+  $off = 'mainboard','ram','gpu','powerMonitor','fanController','hdd','nic','psu','battery' | ForEach-Object { '<add key="' + $_ + 'MenuItem" value="false" />' }
+  '<?xml version="1.0" encoding="utf-8"?><configuration><appSettings><add key="runWebServerMenuItem" value="true" /><add key="startMinMenuItem" value="true" />' + ($off -join '') + '</appSettings></configuration>' |
+    Set-Content (Join-Path $dir 'LibreHardwareMonitor.config') -Encoding UTF8
+  Register-ScheduledTask $task -Force -Action (New-ScheduledTaskAction (Join-Path $dir 'LibreHardwareMonitor.exe') -WorkingDirectory $dir) -Trigger (New-ScheduledTaskTrigger -AtStartup) -User 'SYSTEM' -RunLevel Highest -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
+  Start-ScheduledTask $task
+  $ok = $false
+  for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+    Start-Sleep 1
+    try { $ok = (Invoke-WebRequest 'http://127.0.0.1:8085/data.json' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch {}
+  }
+  if (-not $ok) { throw 'o leitor da temperatura não abriu; tente de novo' }
+`
+
 // installHostParts runs the chosen steps in one elevated window (one UAC prompt) that closes itself when done.
-// parts are Need IDs.
+// parts are Need IDs, or "cpu" (temperature, optional).
 func installHostParts(parts map[string]bool) error {
 	steps := ""
 	if parts["service"] {
@@ -116,6 +155,9 @@ func installHostParts(parts map[string]bool) error {
 	}
 	if parts["audio"] {
 		steps += audioSteps
+	}
+	if parts["cpu"] {
+		steps += cpuSteps
 	}
 	script := `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

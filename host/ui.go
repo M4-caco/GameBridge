@@ -161,6 +161,9 @@ func (u *UI) Handler() http.Handler {
 	api("POST /api/audio/install", func(r *http.Request) (any, error) {
 		return done, installHostParts(map[string]bool{"audio": true})
 	})
+	api("POST /api/cpu/install", func(r *http.Request) (any, error) {
+		return done, installHostParts(map[string]bool{"cpu": true})
+	})
 	api("POST /api/night", act(func(in struct{ On bool }) error { return applyNight(u.app.path, u.app.Cfg().Night, in.On) }))
 	api("POST /api/invite", with(func(in struct{ Name string }) (any, error) {
 		code, err := u.app.CreateInvite(in.Name)
