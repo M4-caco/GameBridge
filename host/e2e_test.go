@@ -394,6 +394,8 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if p := perms(); p[guestPrefix+"Bia"] != permGuest {
 		t.Fatalf("a guest's phone must be games and controller only: %v", p)
 	}
+	testStubbornGame(t, host, s, run, link)
+
 	// the game closes by itself: the service must notice, and the owner's choice about the monitors comes back
 	exec.Command("taskkill", "/F", "/IM", "notepad.exe").Run()
 	dd := ""
@@ -420,6 +422,45 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	}
 	if p := perms(); len(p) != 0 {
 		t.Fatalf("removed phones left in the service: %v", p)
+	}
+}
+
+// stubborn fills the first monitor that isn't the virtual one, whatever the main one is, as some games do.
+const stubborn = `Add-Type -OutputAssembly '%s' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition 'using System; using System.Drawing; using System.Windows.Forms;
+public class G : Form { static void Main() { var s = Screen.AllScreens; var on = s[0]; foreach (var x in s) if (x.DeviceName == "%s") on = x;
+ var f = new G { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = on.Bounds, BackColor = Color.Green, Text = "teimoso" };
+ var t = new Timer { Interval = 50 }; t.Tick += (a, b) => f.BackColor = Color.FromArgb(0, DateTime.Now.Millisecond / 4, 90); t.Start(); Application.Run(f); } }'`
+
+func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profile, step string) string, link func(bool, string) string) {
+	home := ""
+	for _, d := range displays() {
+		if !d.Virtual {
+			home = d.Name
+		}
+	}
+	exe := filepath.Join(t.TempDir(), "teimoso.exe")
+	if o, err := exec.Command("powershell", "-NoProfile", "-Command", fmt.Sprintf(stubborn, exe, home)).CombinedOutput(); err != nil || !fileExists(exe) {
+		t.Fatalf("%v %s", err, o)
+	}
+	s.do("POST", "/api/apps/close", nil, nil)
+	exec.Command("taskkill", "/F", "/IM", "notepad.exe").Run()
+	time.Sleep(5 * time.Second)
+	if err := s.do("POST", "/api/apps", map[string]any{"name": "A Teimoso", "cmd": `"` + exe + `"`, "index": -1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	defer exec.Command("taskkill", "/F", "/IM", "teimoso.exe").Run()
+	o := run("http://localhost:8099/", "bia", "play:A Teimoso")
+	for _, d := range displays() {
+		t.Logf("stubborn game: screen %+v", d)
+		if d.Primary && d.Virtual {
+			t.Error("the owner's screen must be the main one")
+		}
+	}
+	for _, w := range windowsOpen() {
+		t.Logf("stubborn game: window %s %v", exeName(w.Exe), w.Rect)
+	}
+	if !strings.Contains(o, "STILL") {
+		t.Error("the game that opened on the owner's screen must go to the guest's")
 	}
 }
 

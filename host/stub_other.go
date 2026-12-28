@@ -24,7 +24,7 @@ func physicalPixels() func()                                             { retur
 func displays() []display                                                { return nil }
 func windowsOpen() []window                                              { return nil }
 func running(uint32) bool                                                { return false }
-func moveWindow(uintptr, rect)                                           {}
+func moveWindow(uintptr, rect, bool) error                               { return errWinOnly }
 func makePrimary(string)                                                 {}
 func displayCount() int                                                  { return 0 }
 func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }

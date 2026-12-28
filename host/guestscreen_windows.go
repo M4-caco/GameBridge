@@ -22,6 +22,7 @@ var (
 	isIconic            = user32.NewProc("IsIconic")
 	isZoomed            = user32.NewProc("IsZoomed")
 	showWindowAsync     = user32.NewProc("ShowWindowAsync")
+	setWindowPlacement  = user32.NewProc("SetWindowPlacement")
 	setThreadDpi        = user32.NewProc("SetThreadDpiAwarenessContext")
 	perMonitorV2        = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 	enumCurrent         = uintptr(0xFFFFFFFF)
@@ -192,15 +193,33 @@ func running(pid uint32) bool {
 	return windows.GetExitCodeProcess(h, &code) == nil && code == 259 // STILL_ACTIVE
 }
 
-// moveWindow puts what is seen of the window exactly at r, without taking the focus.
-// A window of a program running as administrator doesn't obey; the guest then goes on seeing the loading screen.
-func moveWindow(h uintptr, r rect) {
+// moveWindow puts what is seen of the window exactly at r, without taking the focus. hard: a game that holds its screen
+// for itself only lets go of it minimized, and takes the one it is over when it comes back.
+// A window of a program running as administrator doesn't obey ("access denied").
+func moveWindow(h uintptr, r rect, hard bool) error {
 	if z, _, _ := isZoomed.Call(h); z != 0 {
 		showWindowAsync.Call(h, 4) // SW_SHOWNOACTIVATE: out of maximized
 	}
 	var full rect
 	getWindowRect.Call(h, uintptr(unsafe.Pointer(&full)))
 	seen := frame(h)
+	if hard {
+		showWindowAsync.Call(h, 6) // SW_MINIMIZE
+		time.Sleep(500 * time.Millisecond)
+		p := windowPlacement{size: uint32(unsafe.Sizeof(windowPlacement{})), show: 6, normal: r}
+		setWindowPlacement.Call(h, uintptr(unsafe.Pointer(&p)))
+		showWindowAsync.Call(h, 9) // SW_RESTORE
+		time.Sleep(500 * time.Millisecond)
+	}
 	r = rect{r.L + full.L - seen.L, r.T + full.T - seen.T, r.R + full.R - seen.R, r.B + full.B - seen.B}
-	setWindowPos.Call(h, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), 0x4214) // NOZORDER, NOACTIVATE, NOOWNERZORDER, ASYNC
+	if ok, _, err := setWindowPos.Call(h, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), 0x4214); ok == 0 { // NOZORDER, NOACTIVATE, NOOWNERZORDER, ASYNC
+		return err
+	}
+	return nil
+}
+
+type windowPlacement struct { // WINDOWPLACEMENT
+	size, flags, show uint32
+	_                 [4]int32
+	normal            rect
 }

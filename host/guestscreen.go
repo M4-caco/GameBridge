@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"log"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -115,6 +114,7 @@ func (g *openGame) gone(d time.Duration) bool {
 // guard watches the guest's screen until stop closes. show says when the picture may be sent.
 func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why string)) {
 	defer physicalPixels()()
+	defer g.ownersScreenMain()
 	began, lastScreen, shown, ever := time.Now(), time.Now(), false, false
 	var misfit, steady time.Time
 	moved, movedAt, fits, blocker := map[uintptr]int{}, map[uintptr]time.Time{}, 0, ""
@@ -155,14 +155,14 @@ func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why str
 			return
 		}
 		for _, w := range l.Out {
-			if name := filepath.Base(strings.ReplaceAll(w.Exe, `\`, "/")); name != blocker {
+			if name := exeName(w.Exe); name != blocker {
 				blocker = name
 				log.Printf("tela do convidado: %s estava nela", name)
 			}
 			if home != nil && moved[w.ID] < 5 && time.Since(movedAt[w.ID]) > time.Second {
 				moved[w.ID]++
 				movedAt[w.ID] = time.Now()
-				moveWindow(w.ID, inside(w.Rect, home.Rect))
+				moveWindow(w.ID, inside(w.Rect, home.Rect), false)
 			}
 		}
 		if l.Fit == nil {
@@ -172,18 +172,40 @@ func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why str
 		} else if time.Since(misfit) > 3*time.Second && fits < 10 { // time for it to settle by itself
 			misfit = time.Now()
 			fits++
-			moveWindow(l.Fit.ID, guest.Rect)
+			err := moveWindow(l.Fit.ID, guest.Rect, fits%3 == 0)
+			log.Printf("tela do convidado: %s em %v, levando para %v (%d): %v", exeName(l.Fit.Exe), l.Fit.Rect, guest.Rect, fits, err)
+			if fits == 9 && home != nil && l.Fit.Rect.covers(home.Rect) {
+				end("Este jogo só abre na tela do dono. Escolha outro jogo.")
+				return
+			}
 		}
-		// The virtual screen was the main one so the game would open on it. From here on it's the owner's again, with
-		// the taskbar and the windows he opens.
-		if !l.Covers || !guest.Primary || home == nil {
+		// The virtual screen was the main one so the game would open on it. Once it did, wherever, the main one is the
+		// owner's again, with the taskbar and the windows he opens.
+		if !l.Covers && l.Fit == nil || !guest.Primary || home == nil {
 			steady = time.Time{}
 		} else if steady.IsZero() {
 			steady = time.Now()
-		} else if time.Since(steady) > 2*time.Second {
+		} else if d := time.Since(steady); d > 8*time.Second || l.Covers && d > 2*time.Second {
 			steady = time.Time{}
 			makePrimary(home.Name)
 		}
+	}
+}
+
+func exeName(path string) string { return path[strings.LastIndex(path, `\`)+1:] }
+
+// ownersScreenMain makes the owner's monitor the main one again, whatever happened to the game.
+func (g *openGame) ownersScreenMain() {
+	virtual, home := false, ""
+	for _, d := range displays() {
+		if d.Virtual {
+			virtual = virtual || d.Primary
+		} else if home == "" || d.Name == g.home {
+			home = d.Name
+		}
+	}
+	if virtual && home != "" {
+		makePrimary(home)
 	}
 }
 
