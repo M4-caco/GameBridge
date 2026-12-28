@@ -8,7 +8,11 @@ const { chromium } = require("playwright-core");
   p.on("console", m => console.log("page:", m.text())); p.on("pageerror", e => console.log("page error:", e.message));
   await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
   await p.goto(link);
-  await p.waitForSelector("#library:not([hidden]) .game, #help:not([hidden])", { timeout: 40000 });
+  const ready = () => p.waitForSelector("#library:not([hidden]) .game, #help:not([hidden])", { timeout: 40000 });
+  await ready();
+  if ((await p.textContent("#helpTitle")).startsWith("Este link é para mandar")) { // this browser is on the PC itself
+    console.log("OWN PC"); await p.click("#retry"); await p.waitForSelector("#help", { state: "hidden" }); await ready();
+  }
   if (step === "refused") { console.log("RESULT", await p.textContent("#helpTitle")); return ctx.close(); }
   console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
   if (step === "list") return ctx.close();

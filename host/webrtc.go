@@ -333,7 +333,7 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 		return err
 	}
 	challenge := randomBytes(32)
-	s.ctl.OnOpen(func() { s.send(map[string]any{"t": "challenge", "challenge": challenge}) })
+	s.ctl.OnOpen(func() { s.send(map[string]any{"t": "challenge", "challenge": challenge, "own": s.fromHere()}) })
 	msgs := make(chan []byte, 64)
 	s.ctl.OnMessage(func(m webrtc.DataChannelMessage) {
 		select {
@@ -368,6 +368,17 @@ func (s *webSession) send(v any) {
 
 func (s *webSession) phoneFP() (fp [32]byte) {
 	return sha256.Sum256(s.pc.SCTP().Transport().GetRemoteCertificate())
+}
+
+// fromHere: the browser runs on this same PC. The page asks before it spends a link here: the owner may only have
+// clicked it before sending it.
+func (s *webSession) fromHere() bool {
+	p, err := s.pc.SCTP().Transport().ICETransport().GetSelectedCandidatePair()
+	if err != nil || p == nil {
+		return false
+	}
+	from := net.ParseIP(p.Remote.Address)
+	return from != nil && (from.IsLoopback() || firstIP(net.InterfaceAddrs, from.Equal) != "")
 }
 
 // near: the phone is on a home network with this PC, so there is room for the best picture.

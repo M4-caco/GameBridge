@@ -170,6 +170,8 @@ type hello struct {
 	Pub []byte `json:"pub,omitempty"` // entering with a link: the phone's new key
 	MAC []byte `json:"mac,omitempty"` // entering with a link: proof of its secret
 	Sig []byte `json:"sig"`           // the phone's key over transcript
+	// Kind is what the page runs on, to name the owner's device.
+	Kind string `json:"kind,omitempty"`
 }
 
 // transcript ties the proof to this one connection: a fresh challenge and both ends' certificates, so it can't be
@@ -245,6 +247,9 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 			err = errRefused
 		}
 		return d, err
+	}
+	if !link.Guest && (h.Kind == "Android" || h.Kind == "iPad" || h.Kind == "computador") {
+		link.Name = h.Kind
 	}
 	d = WebDevice{ID: hex.EncodeToString(randomBytes(8)), Name: link.Name, Guest: link.Guest, Keys: []WebKey{k}}
 	if err := w.register(&d); err != nil { // give the link back: the phone did nothing wrong

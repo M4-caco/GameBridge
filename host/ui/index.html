@@ -432,7 +432,7 @@
         <div class="card">
           <div class="row"><div>
             <div class="t">Crie um convite e mande para a pessoa</div>
-            <div class="d">A mensagem serve para o iPhone (um link, vale 24 horas) e para o PC (um código, vale 10 minutos). Cada um entra uma vez só.</div>
+            <div class="d">A mensagem leva um link, que abre no navegador (vale 24 horas), e um código para quem prefere instalar no PC (vale 10 minutos). Cada um entra uma vez só: não abra o link neste PC.</div>
             <div class="form">
               <label><span>Nome de quem vai jogar</span><input class="in" id="inviteName" placeholder="ex.: Ana"></label>
               <button class="btn" id="inviteBtn">Criar convite</button>
@@ -443,7 +443,7 @@
             </div>
             <div class="d state" id="inviteState" style="margin-top:10px" role="status" hidden></div>
           </div></div>
-          <div class="row"><div class="d">No iPhone, a pessoa só toca no link: abre no Safari, já conectado. No PC, ela instala o PRO2SIR, escolhe “Vai jogar em outro PC” e cola a mensagem inteira.</div></div>
+          <div class="row"><div class="d">A pessoa só toca no link: abre já conectado, no iPhone, no Android ou no computador. Se preferir, no PC ela instala o PRO2SIR, escolhe “Vai jogar em outro PC” e cola a mensagem inteira.</div></div>
           <div class="row"><div class="d state"><span class="dot" id="remoteDot2"></span><span>Vocês estão em casas diferentes? <span id="remoteTitle2"></span></span></div><button class="btn ghost" data-goto="away">Ver detalhes</button></div>
         </div>
         <h3>Quem pode jogar aqui</h3>
@@ -863,14 +863,14 @@ $("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
   inviteURL = await api("/api/web/link", { Owner: false, Name: name }).then(r => r.url, e => { noLink = upper(e.message); return ""; });
   const r = await api("/api/invite", { Name: name });
   $("#inviteOut").textContent = r.code; $("#inviteCopyLink").hidden = !inviteURL;
-  inviteMsg = "Para jogar no meu PC:\n" + (inviteURL ? "\nNo iPhone, toque aqui (vale 24 horas):\n" + inviteURL + "\n" : "") +
-    "\nNo computador: instale o PRO2SIR (https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe), abra \"Outro PC\", escolha \"Jogar em outro PC\" e cole esta mensagem inteira em até 10 minutos.\n" + r.code;
+  inviteMsg = "Para jogar no meu PC:\n" + (inviteURL ? "\nNo iPhone, no Android ou no computador, sem instalar nada: toque aqui (vale 24 horas, uma vez só)\n" + inviteURL + "\n" : "") +
+    "\nSe preferir instalar no computador: baixe o PRO2SIR (https://github.com/M4-caco/GameBridge/releases/download/latest/PRO2SIR-Setup.exe), abra \"Outro PC\", escolha \"Jogar em outro PC\" e cole esta mensagem inteira em até 10 minutos.\n" + r.code;
   $("#inviteBox").hidden = $("#inviteState").hidden = false;
   inviteUntil = Date.now() + 10 * 60000; // inviteValid in invite.go
   clearInterval(inviteT);
   let n = 0;
   const tick = () => {
-    if (Date.now() > inviteUntil) return endInvite(inviteURL ? "O código do PC venceu. O link do iPhone continua valendo." : "O código venceu. Crie outro.");
+    if (Date.now() > inviteUntil) return endInvite(inviteURL ? "O código do PC venceu. O link continua valendo." : "O código venceu. Crie outro.");
     $("#inviteState").textContent = "Esperando a pessoa entrar. O código do PC vale por mais " + clock(inviteUntil - Date.now()) + ".";
     if (++n % 5 === 0) loadGuests(); // did the guest get in?
   };
