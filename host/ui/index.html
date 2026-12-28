@@ -444,7 +444,7 @@
             </div>
             <div class="code" id="inviteBox" hidden>
               <div class="t" id="inviteState" role="status"></div>
-              <div class="btns"><button class="btn" id="inviteCopy">Copiar de novo</button></div>
+              <div class="btns" style="margin-top:12px"><button class="btn ghost" id="inviteCopy">Copiar de novo</button></div>
             </div>
             <details class="d" style="margin-top:12px"><summary>A pessoa já tem o PRO2SIR instalado no PC dela?</summary>
               <div style="margin:8px 0">Ela também pode jogar por ele: mande este código, que vale 10 minutos, para ela colar em Outro PC → Jogar em outro PC.</div>
@@ -854,6 +854,15 @@ const loadGuests = () => api("/api/guests").then(list => {
   if (!list.length) $("#guestList").append(el("div", "empty", "Ninguém ainda. Crie um convite."));
 }).catch(e => { delete drawn.guests; if (!guests) $("#guestList").replaceChildren(el("div", "empty", upper(e.message))); });
 let inviteMsg = "";
+const copyText = async (text, ok) => {
+  try { await navigator.clipboard.writeText(text); }
+  catch { // clipboard blocked: the old way
+    const t = el("textarea"); t.value = text; document.body.append(t); t.select();
+    const done = document.execCommand("copy"); t.remove();
+    if (!done) return ask({ title: "Copie daqui", text: "O Windows não deixou copiar sozinho. Aperte Ctrl+C.", ok: "Pronto", value: text });
+  }
+  toast(ok);
+};
 $("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
   const name = $("#inviteName").value.trim(), { url } = await api("/api/web/link", { Owner: false, Name: name });
   inviteMsg = "Vem jogar no meu PC! Ligue um controle e toque aqui:\n" + url + "\n\nNo iPhone, abra no Safari. O convite é só seu: vale 24 horas e entra uma vez.";
