@@ -273,6 +273,22 @@ func (w *Web) listGames(d WebDevice) ([]webGame, error) {
 	return out, nil
 }
 
+var errOtherGame = errors.New("o PC está com outro jogo aberto. Peça para o dono fechar")
+
+// launchVerb says how to get into game id while the PC has current open (0 = none). A guest can never close a game,
+// whatever the page asks for: the service itself would let it.
+func launchVerb(guest bool, current, id int, force bool) (verb string, closeFirst bool, err error) {
+	switch {
+	case current == 0:
+		return "launch", false, nil
+	case current == id:
+		return "resume", false, nil
+	case guest || !force:
+		return "", false, errOtherGame
+	}
+	return "launch", true, nil
+}
+
 // openStream launches (or goes back to) the game and sends it to the phone.
 func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, error) {
 	info, err := d.ask(true, "serverinfo", nil)
@@ -283,27 +299,31 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if err != nil {
 		return nil, errors.New("jogo desconhecido")
 	}
-	verb := "launch"
-	if info.Current == id {
-		verb = "resume"
-	} else if info.Current != 0 {
-		if d.Guest { // the service itself would let a guest close it
-			return nil, errors.New("o PC está com outro jogo aberto. Peça para o dono fechar")
-		}
-		if !p.Force {
-			name := "Um jogo"
-			if list, err := d.ask(true, "applist", nil); err == nil {
-				for _, a := range list.Apps {
-					if a.ID == info.Current {
-						name = a.Title
-					}
+	verb, closeFirst, err := launchVerb(d.Guest, info.Current, id, p.Force)
+	if err == errOtherGame && !d.Guest {
+		name := "Um jogo"
+		if list, err := d.ask(true, "applist", nil); err == nil {
+			for _, a := range list.Apps {
+				if a.ID == info.Current {
+					name = a.Title
 				}
 			}
-			return nil, errors.New("busy:" + name)
 		}
+		return nil, errors.New("busy:" + name)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if closeFirst {
 		if _, err := d.ask(true, "cancel", nil); err != nil {
 			return nil, err
 		}
+		for i := 0; i < 30 && gamestream.Busy(); i++ { // the phone that was in it is told the game closed
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	if gamestream.Busy() { // before asking the service for anything: whoever is playing must not notice
+		return nil, gamestream.ErrBusy
 	}
 	g := &gameStream{}
 	c := gamestream.Config{Address: "127.0.0.1", Version: info.Version, GfeVersion: info.Gfe, Codecs: info.Codecs,

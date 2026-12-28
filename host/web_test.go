@@ -253,3 +253,25 @@ func TestSiteAllowed(t *testing.T) {
 		t.Fatal(b)
 	}
 }
+
+// Only the owner closes a game that is open, and only after saying so.
+func TestGuestNeverClosesAGame(t *testing.T) {
+	for _, c := range []struct {
+		guest       bool
+		current, id int
+		force       bool
+		verb        string
+		closes, ok  bool
+	}{
+		{true, 0, 7, false, "launch", false, true},
+		{true, 7, 7, true, "resume", false, true},
+		{true, 5, 7, false, "", false, false},
+		{true, 5, 7, true, "", false, false},
+		{false, 5, 7, false, "", false, false},
+		{false, 5, 7, true, "launch", true, true},
+	} {
+		if verb, closes, err := launchVerb(c.guest, c.current, c.id, c.force); verb != c.verb || closes != c.closes || (err == nil) != c.ok {
+			t.Errorf("%+v: %q %v %v", c, verb, closes, err)
+		}
+	}
+}

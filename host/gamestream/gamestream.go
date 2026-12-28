@@ -101,6 +101,9 @@ func Stop() {
 
 func active() *Config { stateMu.RLock(); defer stateMu.RUnlock(); return current }
 
+// Busy: a game is being sent to some phone.
+func Busy() bool { return active() != nil }
+
 // NeedKeyframe asks for a whole picture.
 func NeedKeyframe() {
 	if active() != nil {

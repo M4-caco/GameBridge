@@ -282,6 +282,27 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if p := perms(); p[guestPrefix+"Bia"] != permGuest {
 		t.Fatalf("a guest's phone must be games and controller only: %v", p)
 	}
+	// a guest's page asking to close the game that is open: the PC refuses and the game stays
+	if err := s.do("POST", "/api/apps", map[string]any{"name": "Outro Jogo", "cmd": "calc.exe", "index": -1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range host.Cfg().WebDevices {
+		if !d.Guest {
+			continue
+		}
+		before := must(d.ask(true, "serverinfo", nil)).Current
+		for _, g := range must(host.web.listGames(d)) {
+			if g.Name != "Outro Jogo" {
+				continue
+			}
+			if _, err := host.web.openStream(d, playRequest{Game: g.ID, W: 1280, H: 720, FPS: 60, Kbps: 5000, Force: true}, nil); err != errOtherGame {
+				t.Fatalf("a guest closed a game: %v", err)
+			}
+		}
+		if after := must(d.ask(true, "serverinfo", nil)).Current; before == 0 || after != before {
+			t.Fatalf("open game %d, then %d", before, after)
+		}
+	}
 	for _, d := range host.Cfg().WebDevices {
 		if found, err := host.web.ForgetDevice(d.UUID); !found || err != nil {
 			t.Fatal(found, err)

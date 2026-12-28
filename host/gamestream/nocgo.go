@@ -25,5 +25,6 @@ func Start(Config) error {
 	return errors.New("esta versão foi montada sem a parte que joga pelo site")
 }
 func Stop()                                                             {}
+func Busy() bool                                                        { return false }
 func NeedKeyframe()                                                     {}
 func Pad(int, uint16, uint32, uint8, uint8, int16, int16, int16, int16) {}

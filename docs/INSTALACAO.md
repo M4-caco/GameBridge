@@ -37,7 +37,7 @@ Em `profiles`, `process` é o nome do executável do jogo (veja "Janela ativa" n
 
 ## Jogar no PC de outra pessoa (convidado)
 
-1. No PC com os jogos: PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar código** → **Copiar mensagem** e mande para a pessoa.
+1. No PC com os jogos: PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **Copiar mensagem** e mande para a pessoa. A mensagem serve para PC e para iPhone.
 2. No outro PC: instalar o `PRO2SIR-Setup.exe`, escolher **Vai jogar em outro PC**, abrir e colar a mensagem inteira em **Outro PC → Jogar em outro PC**.
 
 Decisões técnicas:
@@ -50,21 +50,49 @@ Decisões técnicas:
 
 ## Jogar no iPhone
 
-1. No PC: PRO2SIR → Celular → **iPhone** → **Conectar iPhone**. Aponte a câmera do iPhone para o QR code: ele abre o **Moonlight** (gratuito) na App Store. Instale.
-2. Com o iPhone no Wi-Fi de casa, abra o Moonlight e toque em **Permitir** quando ele pedir acesso à rede local.
-3. Toque no seu PC. Aparece um número de 4 dígitos: digite no PRO2SIR e clique em **Conectar**. Se o PC não aparecer, toque em **Add Host Manually** e digite o endereço mostrado no PRO2SIR.
-4. No Moonlight, toque em **Settings** e, em **Resolution**, escolha **Full** (a tela inteira do iPhone). **1080p** também serve, mas deixa faixas pretas dos lados, porque a tela do iPhone é mais larga.
-5. Toque no PC e escolha o jogo. Ele abre deitado e em tela cheia. Para sair: deslize a partir da borda esquerda, ou segure Select + Start + LB + RB no controle.
+Não precisa instalar nada: o jogo abre num site, no Safari.
 
-Sem controle conectado, o Moonlight mostra botões na tela (**On-Screen Controls**, em Settings). Fora de casa vale o mesmo do Android: PRO2SIR → Celular → Jogar fora de casa.
+**No seu iPhone**
 
-Isso é feito uma vez só. O iPhone recebe os mesmos jogos e as mesmas permissões do celular Android do dono. O iPhone de outra pessoa entra como convidado: Outro PC → Deixar alguém jogar aqui → **Convidar um iPhone, Mac, Linux ou TV**.
+1. No PC: PRO2SIR → Celular → **iPhone** → **Gerar QR code**. Na primeira vez o Windows pede a sua permissão: clique em Sim.
+2. Aponte a câmera do iPhone para o QR code e toque no link amarelo. O site abre já conectado e mostra os jogos.
+3. Conecte um controle Bluetooth no iPhone, toque num jogo e deite o iPhone. O jogo abre em tela cheia.
+4. Para sair: segure Select + Start + LB + RB no controle, ou feche a tela cheia e toque em **Sair do jogo**.
 
-Decisões técnicas (pesquisa de dezembro de 2026):
+Da próxima vez é só abrir o mesmo site. Para ter um ícone, toque em **Pôr na Tela de Início** no site e siga o aviso.
 
-- **Por que não pelo navegador.** O Safari do iPhone não deixa uma página ocupar a tela toda, só um vídeo no tocador da Apple ([WebKit 206854](https://bugs.webkit.org/show_bug.cgi?id=206854)). Um site na Tela de Início tira as barras do Safari, mas no iOS 27, aberto com o iPhone deitado, perde uma faixa de 59 pontos da tela ([WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)), e a barra de status volta a aparecer ([WebKit 301994](https://bugs.webkit.org/show_bug.cgi?id=301994)). Também seria preciso instalar um certificado no iPhone, manter mais um programa e abrir mais uma porta no PC. Os programas prontos para isso (moonlight-web-stream e Moonlight-Web, os dois GPL-3) ficam como opção se o iOS corrigir essas falhas.
-- **Por que não um app PRO2SIR para iPhone.** Sem conta paga de desenvolvedor da Apple, um app instalado por fora da App Store para de abrir depois de 7 dias.
-- **Por que o Moonlight da App Store.** É o mesmo motor do app Android do PRO2SIR, nativo e só na horizontal, sem barra de status. A conexão usa o pareamento e a criptografia que o serviço de transmissão já tem: nenhuma porta nova e nenhum programa a mais no PC.
-- O iPhone cria o próprio número, então o PRO2SIR cancela o QR code e o convite abertos: eles responderiam ao iPhone com o número errado. O PRO2SIR só diz “conectado” quando o iPhone aparece na lista do serviço.
-- O que o iPhone não tem: a barra de desempenho e os menus próprios do app Android do PRO2SIR. O Moonlight está em inglês.
-- O que foi testado: o job **Teste real** pareia pelo número (errado e certo), confere as permissões e que a tela do jogo no PC fica do tamanho da tela do iPhone. À parte, o código do Moonlight 9.0.2 (a versão da App Store) rodou no simulador de iPhone (iOS 26) e mostrou a imagem de um computador deitada e sem barra nenhuma. Ainda não foi testado num iPhone de verdade, nem com controle.
+**No iPhone de outra pessoa**
+
+PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **Copiar mensagem**. A pessoa toca no link da mensagem. O link vale 24 horas e entra uma vez só. Ela vê os jogos e joga com controle; não mexe no resto do PC. Para tirar o acesso: **Remover**, na mesma tela.
+
+### Como funciona
+
+- **O site** (pasta `site/`, publicada pelo GitHub Pages) é uma página parada: não tem segredo, não tem servidor nosso e não carrega nada de terceiros. Depois da primeira visita ela fica guardada no iPhone.
+- **A ligação** é direta entre o iPhone e o PC, por WebRTC, sem ninguém no meio (a mesma ideia do WebRTC Direct da libp2p). O link diz, depois do `#`, onde está o PC, qual certificado ele tem de mostrar e um segredo de uso único. O navegador não manda essa parte para servidor nenhum.
+- **O PC** abre uma porta só, UDP 47997, e só quando há um link valendo ou um iPhone conectado. O vídeo H.264 e o som Opus saem do serviço de transmissão e vão para o iPhone sem recodificar. Quem recebe do serviço é a biblioteca moonlight-common-c (GPL-3), a mesma do app Android, dentro do próprio PRO2SIR.exe: não há programa a mais no PC.
+- **Tela cheia:** o Safari do iPhone só deixa um vídeo ocupar a tela toda, então o jogo abre no tocador do próprio iPhone, a partir do toque no jogo.
+
+### Segurança: o que cada proteção segura
+
+| Ameaça | Proteção |
+|---|---|
+| Alguém na rede ou na internet procura a porta | Nada responde. O PC só atende um pacote assinado com a chave de um link que ainda vale ou de um iPhone conectado |
+| Alguém se passa pelo PC | O certificado do PC está no link e fica gravado no iPhone. Com outro certificado, a ligação não se completa |
+| Alguém copia o link | Ele entra uma vez só, vence (10 minutos o seu, 24 horas o do convite), pode ser cancelado e trava depois de 5 tentativas erradas. Quem abrir primeiro entra: mande só para a pessoa certa |
+| O aplicativo de conversa abre o link para fazer a prévia | A prévia não recebe a parte depois do `#`, então não gasta o link |
+| Alguém grava a conversa e repete | Cada ligação tem um desafio novo, e a resposta vale só para aqueles dois certificados |
+| Alguém copia os dados do site no iPhone | A chave do iPhone é criada nele e o navegador não deixa exportá-la. O PC guarda só a parte pública |
+| Um convidado muda a página para mandar mais do que deve | O limite está no PC: cada iPhone é um aparelho separado no serviço de transmissão, e o convidado só tem permissão de ver jogos e usar controle |
+| iPhone perdido, convidado que não deve mais entrar | **Remover** derruba a ligação na hora e apaga o acesso |
+
+O que isso não protege: um PC ou iPhone já invadido, e a conta do GitHub que publica o site (quem a controlar pode trocar a página).
+
+### Por que assim (pesquisa de dezembro de 2026)
+
+- Um site servido pelo próprio PC precisaria de um certificado instalado no iPhone, porque o Safari só libera controle e tela ligada em página segura. Com a página no GitHub e a ligação por WebRTC, isso não é preciso.
+- Instalado na Tela de Início, um site no iOS 27 perde uma faixa da tela com o iPhone deitado ([WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)). O tocador de vídeo do iPhone não tem esse problema, por isso o ícone também usa o tocador.
+- O ícone da Tela de Início tem uma memória separada da do Safari. Por isso o botão do site cria um link próprio para ele, com o mesmo acesso e removido junto.
+
+### Publicar o site (uma vez)
+
+No GitHub: repositório → **Settings** → **Pages** → em **Source**, escolha **GitHub Actions**. O job **Publicar o site** envia a pasta `site/` a cada mudança na `main`.
