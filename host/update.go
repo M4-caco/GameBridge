@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/gamebridge/host/gamestream"
 )
 
 // Auto-update: CI publishes every build to the release tagged "latest" (a prerelease, so not
@@ -98,6 +100,9 @@ func autoUpdate(quit func()) {
 	}
 	time.Sleep(15 * time.Second)
 	for {
+		for gamestream.Busy() { // someone is playing from the page: it would drop them
+			time.Sleep(time.Minute)
+		}
 		if started, latest, err := updateNow(quit); err != nil {
 			log.Printf("atualização: %v", err)
 			if errors.Is(err, syscall.Errno(225)) { // ERROR_VIRUS_INFECTED: insisting only makes the antivirus act again

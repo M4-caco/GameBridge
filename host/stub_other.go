@@ -20,6 +20,12 @@ func unprotect(string) (string, error) { return "", errWinOnly }
 
 func readPad() (Pad, int, bool)                                          { return Pad{}, -1, false }
 func foregroundExe() string                                              { return "" }
+func physicalPixels() func()                                             { return func() {} }
+func displays() []display                                                { return nil }
+func windowsOpen() []window                                              { return nil }
+func running(uint32) bool                                                { return false }
+func moveWindow(uintptr, rect)                                           {}
+func makePrimary(string)                                                 {}
 func displayCount() int                                                  { return 0 }
 func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }
 func pickExe() (string, bool)                                            { return "", false }

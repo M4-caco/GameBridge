@@ -1,0 +1,206 @@
+package main
+
+import (
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+var (
+	enumDisplayDevices  = user32.NewProc("EnumDisplayDevicesW")
+	enumDisplaySettings = user32.NewProc("EnumDisplaySettingsW")
+	changeDisplay       = user32.NewProc("ChangeDisplaySettingsExW")
+	getWindowLong       = user32.NewProc("GetWindowLongPtrW")
+	getLayered          = user32.NewProc("GetLayeredWindowAttributes")
+	getWindowRect       = user32.NewProc("GetWindowRect")
+	setWindowPos        = user32.NewProc("SetWindowPos")
+	isIconic            = user32.NewProc("IsIconic")
+	isZoomed            = user32.NewProc("IsZoomed")
+	showWindowAsync     = user32.NewProc("ShowWindowAsync")
+	setThreadDpi        = user32.NewProc("SetThreadDpiAwarenessContext")
+	perMonitorV2        = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
+	enumCurrent         = uintptr(0xFFFFFFFF)
+	windowListed        = syscall.NewCallback(func(h, list uintptr) uintptr {
+		*(*[]uintptr)(unsafe.Pointer(list)) = append(*(*[]uintptr)(unsafe.Pointer(list)), h)
+		return 1
+	})
+)
+
+// physicalPixels makes this goroutine see every screen in its own real pixels, until the returned function is called.
+func physicalPixels() func() {
+	runtime.LockOSThread()
+	old, _, _ := setThreadDpi.Call(perMonitorV2)
+	return func() { setThreadDpi.Call(old); runtime.UnlockOSThread() }
+}
+
+type displayDevice struct {
+	size    uint32
+	name    [32]uint16
+	text    [128]uint16
+	flags   uint32
+	id, key [128]uint16
+}
+
+type devMode struct { // DEVMODEW, the display half
+	device             [32]uint16
+	spec, driver, size uint16
+	extra              uint16
+	fields             uint32
+	x, y               int32
+	_                  [2]uint32
+	_                  [5]int16
+	_                  [32]uint16
+	_                  uint16
+	bits, w, h         uint32
+	_                  [10]uint32
+}
+
+func currentMode(name string) (m devMode, ok bool) {
+	m.size = uint16(unsafe.Sizeof(m))
+	r, _, _ := enumDisplaySettings.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(name))), enumCurrent, uintptr(unsafe.Pointer(&m)))
+	return m, r != 0
+}
+
+// displays are the screens that are on. The virtual one is the streaming service's.
+func displays() (out []display) {
+	for i := uintptr(0); ; i++ {
+		d := displayDevice{}
+		d.size = uint32(unsafe.Sizeof(d))
+		if r, _, _ := enumDisplayDevices.Call(0, i, uintptr(unsafe.Pointer(&d)), 0); r == 0 {
+			return out
+		}
+		if d.flags&1 == 0 { // not part of the desktop
+			continue
+		}
+		name := windows.UTF16ToString(d.name[:])
+		if m, ok := currentMode(name); ok {
+			out = append(out, display{Name: name, Rect: rect{m.x, m.y, m.x + int32(m.w), m.y + int32(m.h)},
+				Virtual: strings.Contains(windows.UTF16ToString(d.text[:]), "SudoMaker"), Primary: d.flags&4 != 0})
+		}
+	}
+}
+
+// makePrimary makes name the main screen. The main one is at 0,0: all of them move together.
+func makePrimary(name string) {
+	home, ok := currentMode(name)
+	if !ok {
+		return
+	}
+	for _, d := range displays() {
+		m, ok := currentMode(d.Name)
+		if !ok {
+			return
+		}
+		m.fields, m.x, m.y = 0x20, m.x-home.x, m.y-home.y // DM_POSITION
+		how := uintptr(0x10000001)                        // CDS_NORESET | CDS_UPDATEREGISTRY: applied together, below
+		if d.Name == name {
+			how |= 0x10 // CDS_SET_PRIMARY
+		}
+		changeDisplay.Call(uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(d.Name))), uintptr(unsafe.Pointer(&m)), 0, how, 0)
+	}
+	changeDisplay.Call(0, 0, 0, 0, 0)
+}
+
+// frame is what is seen of a window, without the invisible border around it.
+func frame(h uintptr) (r rect) {
+	if windows.DwmGetWindowAttribute(windows.HWND(h), 9, unsafe.Pointer(&r), 16) != nil { // DWMWA_EXTENDED_FRAME_BOUNDS
+		getWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
+	}
+	return r
+}
+
+type process struct {
+	exe     string
+	started time.Time
+}
+
+// windowsOpen lists the windows someone looking at the screens would see, topmost first.
+func windowsOpen() (out []window) {
+	var all []uintptr
+	windows.EnumWindows(windowListed, unsafe.Pointer(&all))
+	known := map[uint32]process{}
+	for _, h := range all {
+		if !windows.IsWindowVisible(windows.HWND(h)) {
+			continue
+		}
+		if r, _, _ := isIconic.Call(h); r != 0 {
+			continue
+		}
+		style, _, _ := getWindowLong.Call(h, ^uintptr(19)) // GWL_EXSTYLE (-20)
+		if style&(0x20|0x80|0x8000000) != 0 {              // click-through, tool window (taskbar, tips), never focused (overlays)
+			continue
+		}
+		if style&0x80000 != 0 { // layered: drawn by itself (an overlay), or fully transparent
+			alpha, flags := byte(0), uint32(0)
+			if r, _, _ := getLayered.Call(h, 0, uintptr(unsafe.Pointer(&alpha)), uintptr(unsafe.Pointer(&flags))); r == 0 || flags&2 != 0 && alpha == 0 {
+				continue
+			}
+		}
+		cloaked := uint32(0)
+		windows.DwmGetWindowAttribute(windows.HWND(h), 14, unsafe.Pointer(&cloaked), 4) // hidden by Windows itself
+		class := make([]uint16, 64)
+		windows.GetClassName(windows.HWND(h), &class[0], 64)
+		if cloaked != 0 || slices.Contains([]string{"Progman", "WorkerW"}, windows.UTF16ToString(class)) { // the desktop
+			continue
+		}
+		w := window{ID: h, Rect: frame(h)}
+		if w.Rect.area() == 0 {
+			continue
+		}
+		windows.GetWindowThreadProcessId(windows.HWND(h), &w.PID)
+		p, ok := known[w.PID]
+		if !ok {
+			p = lookProcess(w.PID)
+			known[w.PID] = p
+		}
+		w.Exe, w.Started = p.exe, p.started
+		out = append(out, w)
+	}
+	return out
+}
+
+func lookProcess(pid uint32) (p process) {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return p
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf))
+	if windows.QueryFullProcessImageName(h, 0, &buf[0], &n) == nil {
+		p.exe = windows.UTF16ToString(buf[:n])
+	}
+	var born, a, b, c windows.Filetime
+	if windows.GetProcessTimes(h, &born, &a, &b, &c) == nil {
+		p.started = time.Unix(0, born.Nanoseconds())
+	}
+	return p
+}
+
+func running(pid uint32) bool {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	code := uint32(0)
+	return windows.GetExitCodeProcess(h, &code) == nil && code == 259 // STILL_ACTIVE
+}
+
+// moveWindow puts what is seen of the window exactly at r, without taking the focus.
+// A window of a program running as administrator doesn't obey; the guest then goes on seeing the loading screen.
+func moveWindow(h uintptr, r rect) {
+	if z, _, _ := isZoomed.Call(h); z != 0 {
+		showWindowAsync.Call(h, 4) // SW_SHOWNOACTIVATE: out of maximized
+	}
+	var full rect
+	getWindowRect.Call(h, uintptr(unsafe.Pointer(&full)))
+	seen := frame(h)
+	r = rect{r.L + full.L - seen.L, r.T + full.T - seen.T, r.R + full.R - seen.R, r.B + full.B - seen.B}
+	setWindowPos.Call(h, 0, uintptr(r.L), uintptr(r.T), uintptr(r.R-r.L), uintptr(r.B-r.T), 0x4214) // NOZORDER, NOACTIVATE, NOOWNERZORDER, ASYNC
+}

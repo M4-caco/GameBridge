@@ -19,6 +19,7 @@ type Game struct {
 	ID       string   `json:"-"` // Steam appid, Epic AppName or exe path
 	Image    string   `json:"image-path,omitempty"`
 	Art      string   `json:"-"` // remote cover URL known from the launcher (Epic), if any
+	Dir      string   `json:"-"` // where it is installed, when the launcher says
 	orig     string   // name as found by the scan, before a user rename
 	Cmd      string   `json:"cmd,omitempty"`
 	Detached []string `json:"detached,omitempty"`
@@ -139,10 +140,17 @@ func ScanSteam(steamRoot string) ([]Game, error) {
 			if id == "" || name == "" || id == "228980" || strings.HasPrefix(name, "Steamworks") || strings.HasPrefix(name, "Proton") {
 				continue // runtimes/redistributables, not games
 			}
-			games = append(games, Game{Name: name, Source: "Steam", ID: id, Detached: []string{"steam://rungameid/" + id}})
+			games = append(games, Game{Name: name, Source: "Steam", ID: id, Detached: []string{"steam://rungameid/" + id}, Dir: steamDir(lib, st)})
 		}
 	}
 	return games, nil
+}
+
+func steamDir(lib string, manifest map[string]any) string {
+	if d, _ := manifest["installdir"].(string); d != "" {
+		return filepath.Join(lib, "steamapps", "common", d)
+	}
+	return ""
 }
 
 // ScanEpic reads the Epic Games Launcher *.item manifests.
@@ -159,14 +167,14 @@ func ScanEpic(manifestDir string) ([]Game, error) {
 			continue
 		}
 		var m struct {
-			DisplayName, AppName, CatalogNamespace, CatalogItemId string
-			BIsIncompleteInstall                                  bool `json:"bIsIncompleteInstall"`
+			DisplayName, AppName, CatalogNamespace, CatalogItemId, InstallLocation string
+			BIsIncompleteInstall                                                   bool `json:"bIsIncompleteInstall"`
 		}
 		if json.Unmarshal(b, &m) != nil || m.DisplayName == "" || m.AppName == "" || m.BIsIncompleteInstall {
 			continue
 		}
 		url := fmt.Sprintf("com.epicgames.launcher://apps/%s%%3A%s%%3A%s?action=launch&silent=true", m.CatalogNamespace, m.CatalogItemId, m.AppName)
-		games = append(games, Game{Name: m.DisplayName, Source: "Epic", ID: m.AppName, Detached: []string{url}, Art: art[m.CatalogItemId]})
+		games = append(games, Game{Name: m.DisplayName, Source: "Epic", ID: m.AppName, Detached: []string{url}, Art: art[m.CatalogItemId], Dir: m.InstallLocation})
 	}
 	return games, nil
 }

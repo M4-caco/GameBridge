@@ -109,6 +109,7 @@ class Connection {
     }
     const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
     if (m.t === "ended") return onEnded(m.msg);
+    if (m.t === "hold") return onHold(m.on);
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
     if (!w) return;
@@ -327,10 +328,14 @@ async function play(g, force) {
     if (!(e instanceof Unreachable)) toast(e.message);
     return;
   }
-  const seen = c.pc.getReceivers().find(r => r.track.kind === "video");
-  for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) { // the first real picture
-    const n = [...(await seen.getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
-    if (game === mine && n > (c.before || 0)) {
+  whenPicture(c);
+}
+
+const decoded = async c => [...(await c.pc.getReceivers().find(r => r.track.kind === "video").getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
+async function whenPicture(c) { // the game's picture takes the card's place when the first new one arrives
+  for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) {
+    const n = await decoded(c);
+    if (game === mine && !game.held && !game.live && n > (c.before || 0)) {
       clearInterval(cardT); video.srcObject = c.media; video.play().catch(() => {});
       game.live = true; overlay();
     }
@@ -349,6 +354,13 @@ async function leave(quiet) {
   conn.before = [...(await conn.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video")?.framesDecoded || 0;
   showCard("PRO2SIR");
   if (!quiet) library().catch(() => {});
+}
+async function onHold(on) { // for a moment there is something else than the game on the PC's screen
+  const mine = game, c = conn; if (!mine) return;
+  mine.held = on;
+  if (!on) return whenPicture(c);
+  mine.live = false; showCard("Voltando ao jogo…"); overlay();
+  c.before = await decoded(c);
 }
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }

@@ -335,12 +335,42 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if gamestream.Busy() { // before asking the service for anything: whoever is playing must not notice
 		return nil, gamestream.ErrBusy
 	}
-	g := &gameStream{web: w}
+	var game *openGame
+	w.setOpening(true)
+	defer w.setOpening(false)
+	if d.Guest && verb == "launch" {
+		if err := w.ownerKeepsScreens(d); err != nil {
+			return nil, err
+		}
+	}
+	if d.Guest || verb == "launch" {
+		name := ""
+		if list, err := d.ask(true, "applist", nil); err == nil {
+			for _, a := range list.Apps {
+				if a.ID == id {
+					name = a.Title
+				}
+			}
+		}
+		game = w.opened(id, name, verb == "launch")
+	}
+	g := &gameStream{web: w, done: make(chan struct{})}
+	pass := &gate{open: !d.Guest, key: !d.Guest} // a guest's opens when the game is on the screen
 	video := s.videoWriter()
 	c := gamestream.Config{Address: "127.0.0.1", Version: info.Version, GfeVersion: info.Gfe, Codecs: info.Codecs,
 		Width: p.W, Height: p.H, FPS: p.FPS, Kbps: p.Kbps,
-		Video: func(b []byte, ts uint32) { video(b, ts); w.viewers.video(b, ts) },
-		Audio: func(b []byte, l time.Duration) { s.writeAudio(b, l); w.viewers.audio(b, l) },
+		Video: func(b []byte, ts uint32) {
+			if pass.picture(b) {
+				video(b, ts)
+				w.viewers.video(b, ts)
+			}
+		},
+		Audio: func(b []byte, l time.Duration) {
+			if pass.sound() {
+				s.writeAudio(b, l)
+				w.viewers.audio(b, l)
+			}
+		},
 		Ended: func(code int) {
 			if code == 0 {
 				s.ended("O jogo foi fechado no PC.")
@@ -361,6 +391,20 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if err := gamestream.Start(c); err != nil {
 		return nil, err
 	}
+	if d.Guest {
+		first := true
+		go game.guard(g.done, func(show bool) {
+			pass.set(show)
+			if show {
+				gamestream.NeedKeyframe()
+			}
+			if !first {
+				s.send(map[string]any{"t": "hold", "on": !show})
+				w.viewers.hold(!show)
+			}
+			first = false
+		}, s.ended)
+	}
 	if p.Watch && !d.Guest {
 		return viewing{full: g}, nil
 	}
@@ -374,6 +418,8 @@ type gameStream struct {
 	last uint16
 	any  bool
 	mask uint16
+	done chan struct{} // closed when it stops
+	once sync.Once
 }
 
 // The browser's standard button order, in the protocol's bits: A B X Y LB RB (triggers) Select Start L3 R3 ↑ ↓ ← → Guide.
@@ -419,7 +465,13 @@ func (g *gameStream) Release() {
 }
 
 func (g *gameStream) NeedKeyframe() { gamestream.NeedKeyframe() }
-func (g *gameStream) Stop()         { gamestream.Stop(); g.web.viewers.end() }
+func (g *gameStream) Stop() {
+	g.once.Do(func() { close(g.done) })
+	gamestream.Stop()
+	g.web.viewers.end()
+}
+
+func (w *Web) setOpening(on bool) { w.mu.Lock(); w.opening = on; w.mu.Unlock() }
 
 // notGame are the service's own entries, which make no sense with only a controller.
 func notGame(title string) bool {

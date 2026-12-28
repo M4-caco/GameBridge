@@ -1,0 +1,76 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestGuestSeesOnlyTheGame(t *testing.T) {
+	screen, mine := rect{1920, 0, 4542, 1206}, rect{0, 0, 1920, 1080}
+	opened := time.Now()
+	fresh := func() *openGame {
+		return &openGame{places: []string{`d:\steam\steamapps\common\jogo\`}, since: opened, pids: map[uint32]bool{}}
+	}
+	game := window{ID: 1, PID: 10, Exe: `D:\Steam\steamapps\common\Jogo\bin\jogo.exe`, Started: opened.Add(time.Second), Rect: screen}
+	chat := window{ID: 2, PID: 20, Exe: `C:\Users\x\AppData\Local\Discord\Discord.exe`, Started: opened.Add(-time.Hour), Rect: rect{2000, 100, 2800, 900}}
+	small, away := game, game
+	small.Rect, away.Rect = rect{2000, 100, 3000, 900}, mine
+	chatHome, chatEdge, newChrome, other, late := chat, chat, chat, chat, chat
+	chatHome.Rect, chatEdge.Rect = mine, rect{0, 0, 1928, 1088}
+	newChrome.Exe, newChrome.Started, newChrome.Rect = `C:\Program Files\Google\Chrome\Application\chrome.exe`, opened.Add(time.Minute), screen
+	other.Exe, other.Started, other.Rect = `E:\Rockstar\Jogo2\jogo2.exe`, opened.Add(time.Minute), screen
+	late = other
+	late.Started = opened.Add(-time.Minute)
+
+	for name, c := range map[string]struct {
+		all       []window
+		show, fit bool
+		out       int
+	}{
+		"nothing yet":                       {nil, false, false, 0},
+		"the owner's program":               {[]window{chat}, false, false, 1},
+		"the game":                          {[]window{game}, true, false, 0},
+		"a program over the game":           {[]window{chat, game}, false, false, 1},
+		"a program behind the game":         {[]window{game, chat}, true, false, 1},
+		"a program on the owner's screen":   {[]window{chatHome, game}, true, false, 0},
+		"maximized next door":               {[]window{chatEdge, game}, true, false, 0},
+		"the game in a window":              {[]window{small}, false, true, 0},
+		"the game on the owner's screen":    {[]window{away}, false, true, 0},
+		"a small box of the game over it":   {[]window{small, game}, true, false, 0},
+		"a browser filling the screen":      {[]window{newChrome}, false, false, 1},
+		"a launcher's game from elsewhere":  {[]window{other}, true, false, 0},
+		"the same, but it was open already": {[]window{late}, false, false, 1},
+	} {
+		l := fresh().look(screen, c.all)
+		if l.Show != c.show || (l.Fit != nil) != c.fit || len(l.Out) != c.out {
+			t.Errorf("%s: %+v", name, l)
+		}
+	}
+	if r := inside(rect{2000, 100, 6000, 900}, mine); r.area() == 0 || r.overlap(mine) != r.area() {
+		t.Errorf("a window sent home must fit there: %v", r)
+	}
+}
+
+func TestGateStartsFromAWholePicture(t *testing.T) {
+	whole, part := []byte{0, 0, 0, 1, 0x67, 1, 0, 0, 1, 0x65, 9}, []byte{0, 0, 0, 1, 0x41, 9}
+	g := &gate{}
+	for i, s := range []struct {
+		open, want bool
+		b          []byte
+	}{{false, false, whole}, {true, false, part}, {true, true, whole}, {true, true, part}, {false, false, whole}, {true, false, part}} {
+		if g.open != s.open {
+			g.set(s.open)
+		}
+		if g.picture(s.b) != s.want || g.sound() != s.open {
+			t.Fatalf("step %d", i)
+		}
+	}
+}
+
+func TestProgram(t *testing.T) {
+	for cmd, want := range map[string]string{`"D:\Jogos X\a.exe" -w`: `D:\Jogos X\a.exe`, `D:\Jogos X\a.exe -w`: `D:\Jogos X\a.exe`, "notepad.exe": "notepad.exe", "": ""} {
+		if got := program(cmd); got != want {
+			t.Errorf("%q: %q", cmd, got)
+		}
+	}
+}

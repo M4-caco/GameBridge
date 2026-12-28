@@ -86,7 +86,7 @@ func syncNow(cfgPath string, c Config, s *Sunshine) (string, error) {
 	if terr := s.TrustClients(); terr != nil {
 		errs = append(errs, fmt.Errorf("permissões dos celulares: %w", terr))
 	}
-	if ok, terr := s.TuneStream(c.Night, c.KeepMonitors, appliedPath(cfgPath)); terr == nil {
+	if ok, _, terr := s.TuneStream(c.Night, c.KeepMonitors, appliedPath(cfgPath)); terr == nil {
 		audioMissing.Store(!ok)
 	} else {
 		errs = append(errs, fmt.Errorf("ajuste da tela virtual/áudio: %w", terr))

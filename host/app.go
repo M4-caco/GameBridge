@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
@@ -30,7 +31,8 @@ type App struct {
 	sunFor    [3]string // URL, user and encrypted password sun was made for
 	web       *Web      // playing from the page
 	playing   playingCache
-	livePIN   string // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	guestIn   atomic.Bool // a guest came to play: the monitors stay on whatever the owner chose for himself
+	livePIN   string      // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.
@@ -191,7 +193,9 @@ func (a *App) Sync() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return syncNow(a.path, a.Cfg(), s)
+	c := a.Cfg()
+	c.KeepMonitors = c.KeepMonitors || a.guestIn.Load()
+	return syncNow(a.path, c, s)
 }
 
 func (a *App) SetMapping(on bool) error {
@@ -455,13 +459,19 @@ func (a *App) changeStream(f func(*Config)) error {
 	if err := a.update(f); err != nil {
 		return err
 	}
+	_, err := a.tune()
+	return err
+}
+
+// tune applies the stream settings to the host.
+func (a *App) tune() (restarted bool, err error) {
 	s, err := a.client()
 	if err != nil {
-		return err
+		return false, err
 	}
 	c := a.Cfg()
-	_, err = s.TuneStream(c.Night, c.KeepMonitors, appliedPath(a.path))
-	return err
+	_, restarted, err = s.TuneStream(c.Night, c.KeepMonitors || a.guestIn.Load(), appliedPath(a.path))
+	return restarted, err
 }
 
 // SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.

@@ -46,6 +46,8 @@ type Web struct {
 	library  func(WebDevice) ([]webGame, error)
 	addrs    func() []string
 	viewers  viewers
+	game     *openGame // the last one opened from the page
+	opening  bool      // a game is on its way
 }
 
 // webStream is a running game.

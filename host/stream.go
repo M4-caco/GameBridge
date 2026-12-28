@@ -71,14 +71,14 @@ func mergeConfig(cur map[string]any, want map[string]string) (map[string]any, bo
 // restarts the host only when something changed.
 // applied is a file remembering which of our settings the service was last restarted with, so settings
 // written but never loaded (e.g. a restart that failed) still get a restart on the next sync.
-func (s *Sunshine) TuneStream(night Night, keepMonitors bool, applied string) (audioOK bool, err error) {
+func (s *Sunshine) TuneStream(night Night, keepMonitors bool, applied string) (audioOK, restarted bool, err error) {
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
 	steam, cable := virtualAudioDevices()
 	want, audioOK := streamSettings(steam, cable, keepMonitors)
 	var cur map[string]any
 	if err := s.do("GET", "/api/config", nil, &cur); err != nil {
-		return audioOK, err
+		return audioOK, false, err
 	}
 	if exe, err := os.Executable(); err == nil {
 		curPrep, _ := cur["global_prep_cmd"].(string)
@@ -89,19 +89,19 @@ func (s *Sunshine) TuneStream(night Night, keepMonitors bool, applied string) (a
 	next, changed := mergeConfig(cur, want)
 	wantJSON, _ := json.Marshal(want) // map keys come out sorted: stable
 	if old, _ := os.ReadFile(applied); !changed && string(old) == string(wantJSON) {
-		return audioOK, nil
+		return audioOK, false, nil
 	}
 	if changed {
 		if err := s.do("POST", "/api/config", next, nil); err != nil {
-			return audioOK, err
+			return audioOK, false, err
 		}
 	}
 	// the connection usually drops while the service restarts; only an HTTP refusal means it didn't
 	if err := s.do("POST", "/api/restart", nil, nil); err != nil && strings.Contains(err.Error(), "HTTP ") {
-		return audioOK, err
+		return audioOK, false, err
 	}
 	_ = os.WriteFile(applied, wantJSON, 0o600)
-	return audioOK, nil
+	return audioOK, true, nil
 }
 
 func appliedPath(cfgPath string) string {

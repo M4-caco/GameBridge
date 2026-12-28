@@ -161,6 +161,7 @@ func installHostParts(parts map[string]bool) error {
 	}
 	script := `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$PSHOME\Modules" # not another PowerShell's, if one started PRO2SIR
 $Host.UI.RawUI.WindowTitle = 'PRO2SIR - instalando o que falta'
 Start-Transcript ($PSCommandPath + '.log') -ErrorAction SilentlyContinue | Out-Null
 try {

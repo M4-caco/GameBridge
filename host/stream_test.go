@@ -69,7 +69,7 @@ func TestTuneStreamRestartsOnce(t *testing.T) {
 	}
 	applied := filepath.Join(t.TempDir(), "stream-applied.json")
 	for i := 0; i < 2; i++ {
-		if _, err := s.TuneStream(Night{}, false, applied); err != nil {
+		if _, _, err := s.TuneStream(Night{}, false, applied); err != nil {
 			t.Fatal(err)
 		}
 	}

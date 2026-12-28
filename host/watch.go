@@ -51,20 +51,28 @@ func (s *Sunshine) playing() (*Playing, error) {
 	if len(who) == 0 {
 		return nil, nil
 	}
+	game, err := s.openApp()
+	if err != nil {
+		return nil, err
+	}
+	return &Playing{Who: strings.Join(who, " e "), Game: game}, nil
+}
+
+// openApp is the game the service has open, or "".
+func (s *Sunshine) openApp() (string, error) {
 	var r struct {
 		Apps []struct{ Name, UUID string } `json:"apps"`
 		Open string                        `json:"current_app"`
 	}
 	if err := s.do("GET", "/api/apps", nil, &r); err != nil {
-		return nil, err
+		return "", err
 	}
-	p := &Playing{Who: strings.Join(who, " e ")}
 	for _, a := range r.Apps {
 		if a.UUID == r.Open && r.Open != "" {
-			p.Game = a.Name
+			return a.Name, nil
 		}
 	}
-	return p, nil
+	return "", nil
 }
 
 // viewers get the same picture and sound as whoever is playing from the page: the service encodes only once.
@@ -97,6 +105,15 @@ func (v *viewers) audio(opus []byte, length time.Duration) {
 	defer v.mu.Unlock()
 	for s := range v.all {
 		s.writeAudio(opus, length)
+	}
+}
+
+// hold tells everyone watching that the picture stops for a while, or is back.
+func (v *viewers) hold(on bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for s := range v.all {
+		s.send(map[string]any{"t": "hold", "on": on})
 	}
 }
 

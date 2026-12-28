@@ -314,6 +314,30 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		t.Fatal("a used link must not work")
 	}
 
+	// a guest: the PC's own screen stays on and is still the main one, and she sees the game and nothing else
+	s.do("POST", "/api/apps/close", nil, nil)
+	exec.Command("taskkill", "/F", "/IM", "notepad.exe").Run()
+	for i := 0; i < 30 && must(s.openApp()) != ""; i++ {
+		time.Sleep(time.Second)
+	}
+	time.Sleep(3 * time.Second)
+	defer physicalPixels()()
+	look := func(when string) (home, hers *display) {
+		all := displays()
+		for i, d := range all {
+			t.Logf("%s: screen %+v", when, d)
+			if d.Virtual {
+				hers = &all[i]
+			} else if home == nil || d.Primary {
+				home = &all[i]
+			}
+		}
+		for _, w := range windowsOpen() {
+			t.Logf("%s: window %s %v", when, filepath.Base(w.Exe), w.Rect)
+		}
+		return home, hers
+	}
+	before, _ := look("before the guest")
 	var bia syncBuffer
 	guest := browser(link(true, "Bia"), "bia", "reload")
 	guest.Stdout, guest.Stderr = &bia, &bia
@@ -323,7 +347,37 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	for i := 0; i < 90 && !strings.Contains(bia.String(), "PLAYING") && !strings.Contains(bia.String(), "FAILED"); i++ {
 		time.Sleep(time.Second)
 	}
-	time.Sleep(3 * time.Second)
+	time.Sleep(5 * time.Second)
+	home, hers := look("guest playing")
+	if home == nil || before == nil || *home != *before || !home.Primary {
+		t.Errorf("the owner's screen changed: %+v, was %+v", home, before)
+	}
+	covered := false
+	if hers != nil {
+		for _, w := range windowsOpen() {
+			covered = covered || strings.EqualFold(filepath.Base(w.Exe), "notepad.exe") && w.Rect.covers(hers.Rect)
+		}
+	}
+	if !covered {
+		t.Error("the game must fill the guest's own screen")
+	} else { // the owner opens something and it lands on her screen: it goes to his
+		secret := exec.Command("powershell", "-NoProfile", "-Command", fmt.Sprintf(`Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'segredo'; $f.StartPosition = 'Manual'; $f.SetBounds(%d, 200, 800, 600); $f.TopMost = $true; [Windows.Forms.Application]::Run($f)`, hers.Rect.L+300))
+		if err := secret.Start(); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for i := 0; i < 20 && !found; i++ {
+			time.Sleep(time.Second)
+			for _, w := range windowsOpen() {
+				found = found || w.PID == uint32(secret.Process.Pid) && w.Rect.overlap(home.Rect) == w.Rect.area()
+			}
+		}
+		look("after the owner's window")
+		secret.Process.Kill()
+		if !found {
+			t.Error("the owner's window must leave the guest's screen")
+		}
+	}
 	if p := host.Playing(); p == nil || *p != (Playing{"Bia", "Jogo Teste"}) {
 		t.Errorf("the owner must see that Bia is playing: %+v", p)
 	}
@@ -338,6 +392,22 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	}
 	if p := perms(); p[guestPrefix+"Bia"] != permGuest {
 		t.Fatalf("a guest's phone must be games and controller only: %v", p)
+	}
+	// the game closes by itself: the service must notice, and the owner's choice about the monitors comes back
+	exec.Command("taskkill", "/F", "/IM", "notepad.exe").Run()
+	dd := ""
+	for i := 0; i < 60 && dd != "ensure_only_display"; i++ {
+		time.Sleep(time.Second)
+		var cur map[string]any
+		if must(s.openApp()) == "" && s.do("GET", "/api/config", nil, &cur) == nil {
+			dd, _ = cur["dd_configuration_option"].(string)
+		}
+	}
+	if dd != "ensure_only_display" || host.guestIn.Load() {
+		t.Errorf("the owner's choice didn't come back: %q", dd)
+	}
+	for i := 0; i < 30 && s.Ping() != nil; i++ {
+		time.Sleep(time.Second)
 	}
 	for _, d := range host.Cfg().WebDevices {
 		if found, err := host.web.ForgetDevice(d.UUID); !found || err != nil {

@@ -1,0 +1,366 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"log"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gamebridge/host/gamestream"
+)
+
+// A guest sees the game and nothing else of this PC, and the owner's monitors stay as they are: the game goes to a
+// virtual screen of its own, and its picture is only let through while the game covers that screen.
+
+type rect struct{ L, T, R, B int32 }
+
+func (a rect) area() int64 { return int64(max(a.R-a.L, 0)) * int64(max(a.B-a.T, 0)) }
+func (a rect) overlap(b rect) int64 {
+	return rect{max(a.L, b.L), max(a.T, b.T), min(a.R, b.R), min(a.B, b.B)}.area()
+}
+func (a rect) covers(b rect) bool {
+	return a.L <= b.L+2 && a.T <= b.T+2 && a.R >= b.R-2 && a.B >= b.B-2
+}
+
+type window struct {
+	ID      uintptr
+	PID     uint32
+	Exe     string // full path
+	Started time.Time
+	Rect    rect
+}
+
+type display struct {
+	Name             string
+	Rect             rect
+	Virtual, Primary bool
+}
+
+// openGame is the game last opened from the page, and how to tell its windows from the owner's.
+type openGame struct {
+	id     int
+	places []string  // lower case: a folder (ends in \), a program's path, or just a program's name
+	since  time.Time // when it was opened; zero: before we were looking
+	home   string    // the owner's main monitor before the game
+
+	mu   sync.Mutex
+	pids map[uint32]bool
+	seen time.Time // last time one of them was running
+}
+
+var browsers = []string{"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
+
+func (g *openGame) owns(w window, screen rect) bool {
+	exe := strings.ToLower(w.Exe)
+	base := exe[strings.LastIndex(exe, `\`)+1:]
+	for _, p := range g.places {
+		if strings.HasSuffix(p, `\`) && strings.HasPrefix(exe, p) || p == exe || p == base && p != "" {
+			return true
+		}
+	}
+	// a launcher opened it from some other folder: a program that wasn't running before and fills the screen by itself
+	return exe != "" && !g.since.IsZero() && w.Started.After(g.since) && w.Started.Before(g.since.Add(5*time.Minute)) &&
+		w.Rect.covers(screen) && !strings.HasPrefix(exe, `c:\windows\`) && !slices.Contains(browsers, base)
+}
+
+// guestLook is what there is to do about the windows as they are now.
+type guestLook struct {
+	Covers, Show bool     // the game fills the guest's screen; and nothing of the owner's is over it
+	Fit          *window  // the game's window, when it doesn't fill the screen
+	Out          []window // the owner's windows that are on the guest's screen
+}
+
+// look reads the windows, topmost first.
+func (g *openGame) look(screen rect, all []window) (l guestLook) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	over := false
+	for i, w := range all {
+		if g.owns(w, screen) {
+			g.pids[w.PID] = true
+			if w.Rect.covers(screen) {
+				l.Show = l.Show || !l.Covers && !over
+				l.Covers = true
+			} else if w.Rect.area() >= 640*360 && (l.Fit == nil || w.Rect.area() > l.Fit.Rect.area()) {
+				l.Fit = &all[i]
+			}
+		} else if w.Rect.overlap(screen)*50 > screen.area() { // a maximized neighbour reaches a few pixels in
+			over = true
+			l.Out = append(l.Out, w)
+		}
+	}
+	if l.Covers {
+		l.Fit = nil
+	}
+	return l
+}
+
+// gone: the game was running and has not been for d.
+func (g *openGame) gone(d time.Duration) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for pid := range g.pids {
+		if running(pid) {
+			g.seen = time.Now()
+			return false
+		}
+	}
+	return len(g.pids) > 0 && time.Since(g.seen) > d
+}
+
+// guard watches the guest's screen until stop closes. show says when the picture may be sent.
+func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why string)) {
+	defer physicalPixels()()
+	began, lastScreen, shown, ever := time.Now(), time.Now(), false, false
+	var misfit, steady time.Time
+	moved, movedAt, fits, blocker := map[uintptr]int{}, map[uintptr]time.Time{}, 0, ""
+	for tick := time.NewTicker(60 * time.Millisecond); ; {
+		select {
+		case <-stop:
+			tick.Stop()
+			return
+		case <-tick.C:
+		}
+		var guest, home *display
+		screens := displays()
+		for i, d := range screens {
+			if d.Virtual {
+				guest = &screens[i]
+			} else if home == nil || d.Name == g.home {
+				home = &screens[i]
+			}
+		}
+		l := guestLook{}
+		if guest != nil {
+			lastScreen = time.Now()
+			l = g.look(guest.Rect, windowsOpen())
+		}
+		if l.Show != shown {
+			shown, ever = l.Show, ever || l.Show
+			show(shown)
+		}
+		if guest == nil {
+			if time.Since(lastScreen) > 20*time.Second {
+				end("O PC não conseguiu criar a tela do jogo. Tente de novo.")
+				return
+			}
+			continue
+		}
+		if !ever && time.Since(began) > 3*time.Minute {
+			end("O jogo não apareceu na tela. Peça para o dono olhar o PC.")
+			return
+		}
+		for _, w := range l.Out {
+			if name := filepath.Base(strings.ReplaceAll(w.Exe, `\`, "/")); name != blocker {
+				blocker = name
+				log.Printf("tela do convidado: %s estava nela", name)
+			}
+			if home != nil && moved[w.ID] < 5 && time.Since(movedAt[w.ID]) > time.Second {
+				moved[w.ID]++
+				movedAt[w.ID] = time.Now()
+				moveWindow(w.ID, inside(w.Rect, home.Rect))
+			}
+		}
+		if l.Fit == nil {
+			misfit, fits = time.Time{}, 0
+		} else if misfit.IsZero() {
+			misfit = time.Now()
+		} else if time.Since(misfit) > 3*time.Second && fits < 10 { // time for it to settle by itself
+			misfit = time.Now()
+			fits++
+			moveWindow(l.Fit.ID, guest.Rect)
+		}
+		// The virtual screen was the main one so the game would open on it. From here on it's the owner's again, with
+		// the taskbar and the windows he opens.
+		if !l.Covers || !guest.Primary || home == nil {
+			steady = time.Time{}
+		} else if steady.IsZero() {
+			steady = time.Now()
+		} else if time.Since(steady) > 2*time.Second {
+			steady = time.Time{}
+			makePrimary(home.Name)
+		}
+	}
+}
+
+// inside puts a window on another screen, no bigger than it.
+func inside(w, screen rect) rect {
+	wd, ht := min(w.R-w.L, screen.R-screen.L), min(w.B-w.T, screen.B-screen.T)
+	l, t := screen.L+(screen.R-screen.L-wd)/2, screen.T+(screen.B-screen.T-ht)/2
+	return rect{l, t, l + wd, t + ht}
+}
+
+// gate lets pictures through only while open, always starting from a whole one: it was drawn after the check.
+type gate struct {
+	mu   sync.Mutex
+	open bool
+	key  bool // the whole picture arrived
+	late int  // pictures since it was asked for
+}
+
+func (g *gate) set(open bool) { g.mu.Lock(); g.open, g.key, g.late = open, false, 0; g.mu.Unlock() }
+
+func (g *gate) picture(b []byte) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.key = g.key || g.open && wholePicture(b)
+	if g.open && !g.key {
+		if g.late++; g.late%30 == 0 { // the request got lost
+			gamestream.NeedKeyframe()
+		}
+	}
+	return g.open && g.key
+}
+
+func (g *gate) sound() bool { g.mu.Lock(); defer g.mu.Unlock(); return g.open }
+
+// wholePicture finds an IDR slice in an H.264 picture.
+func wholePicture(b []byte) bool {
+	for {
+		i := bytes.Index(b, []byte{0, 0, 1})
+		if i < 0 || i+3 >= len(b) {
+			return false
+		}
+		switch b[i+3] & 31 {
+		case 5:
+			return true
+		case 1:
+			return false
+		}
+		b = b[i+3:]
+	}
+}
+
+// placesOf is where the game called name lives.
+func (a *App) placesOf(name string) (places []string) {
+	add := func(exe string) {
+		exe = strings.ToLower(strings.ReplaceAll(exe, "/", `\`))
+		if slices.Contains(browsers, exe[strings.LastIndex(exe, `\`)+1:]) { // its other windows are the owner's
+			return
+		}
+		if i := strings.LastIndex(exe, `\`); i > 2 && !strings.HasPrefix(exe, `c:\windows\`) {
+			exe = exe[:i+1]
+		}
+		if exe != "" {
+			places = append(places, exe)
+		}
+	}
+	games, _ := scanAll(a.Cfg())
+	for _, g := range games {
+		if g.Name == name {
+			if g.Dir != "" {
+				add(g.Dir + `\`)
+			}
+			add(program(g.Cmd))
+		}
+	}
+	if s, err := a.client(); err == nil {
+		apps, _ := s.apps()
+		for _, x := range apps {
+			if x["name"] == name {
+				cmd, _ := x["cmd"].(string)
+				add(program(cmd))
+			}
+		}
+	}
+	return places
+}
+
+// program is the first word of a command line.
+func program(cmd string) string {
+	cmd = strings.TrimSpace(cmd)
+	if strings.HasPrefix(cmd, `"`) {
+		p, _, _ := strings.Cut(cmd[1:], `"`)
+		return p
+	}
+	if i := strings.Index(strings.ToLower(cmd), ".exe"); i > 0 { // a path with spaces and no quotes
+		return cmd[:i+4]
+	}
+	p, _, _ := strings.Cut(cmd, " ")
+	return p
+}
+
+// opened remembers the game that is about to open, or goes back to the one that is.
+func (w *Web) opened(id int, name string, now bool) *openGame {
+	w.mu.Lock()
+	g := w.game
+	w.mu.Unlock()
+	if now || g == nil || g.id != id {
+		g = &openGame{id: id, places: w.app.placesOf(name), pids: map[uint32]bool{}}
+		if now {
+			g.since = time.Now()
+		}
+		for _, d := range displays() {
+			if d.Primary && !d.Virtual {
+				g.home = d.Name
+			}
+		}
+		w.mu.Lock()
+		w.game = g
+		w.mu.Unlock()
+	}
+	return g
+}
+
+// ownerKeepsScreens makes the service leave the owner's monitors on for the next game. It only reads that when it
+// starts, so it may have to restart: only call this with no game open.
+func (w *Web) ownerKeepsScreens(d WebDevice) error {
+	if !w.app.guestIn.Swap(true) {
+		go w.tidyAfterGuest()
+	}
+	restarted, err := w.app.tune()
+	if err != nil {
+		log.Printf("tela do convidado: %v", err)
+		return errors.New("o PC não conseguiu preparar a tela do jogo; tente de novo")
+	}
+	if !restarted {
+		return nil
+	}
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) { // still the old one
+		if _, err := d.ask(true, "serverinfo", nil); err != nil {
+			break
+		}
+	}
+	for end := time.Now().Add(45 * time.Second); time.Now().Before(end); time.Sleep(300 * time.Millisecond) {
+		if _, err := d.ask(true, "serverinfo", nil); err == nil {
+			return nil
+		}
+	}
+	return errors.New("o PC está demorando para se preparar; tente de novo")
+}
+
+// tidyAfterGuest closes, for the service, a game that was closed on its own (it would count as open forever), and
+// once nothing is open puts the owner's choice about the monitors back.
+func (w *Web) tidyAfterGuest() {
+	for {
+		time.Sleep(5 * time.Second)
+		s, err := w.app.client()
+		if err != nil {
+			continue
+		}
+		open, err := s.openApp()
+		if err != nil {
+			continue
+		}
+		w.mu.Lock()
+		g, opening := w.game, w.opening
+		w.mu.Unlock()
+		switch {
+		case opening:
+		case open != "":
+			if g != nil && g.gone(20*time.Second) {
+				s.do("POST", "/api/apps/close", nil, nil)
+			}
+		case !gamestream.Busy():
+			w.app.guestIn.Store(false)
+			if _, err := w.app.tune(); err != nil {
+				log.Printf("tela do convidado: %v", err)
+			}
+			return
+		}
+	}
+}
