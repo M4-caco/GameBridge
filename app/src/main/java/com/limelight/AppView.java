@@ -453,7 +453,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         UiHelper.showDecoderCrashDialog(this);
 
         inForeground = true;
-        if (findViewById(R.id.gb_sys) != null) gbUpdateSys();
+        if (findViewById(R.id.gb_sys) != null) {
+            gbUpdateSys();
+            findViewById(R.id.gb_root).post(gbAskGuest);
+        }
         startComputerUpdates();
     }
 
@@ -462,6 +465,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         super.onPause();
 
         inForeground = false;
+        if (findViewById(R.id.gb_root) != null) findViewById(R.id.gb_root).removeCallbacks(gbAskGuest);
         stopComputerUpdates();
     }
 
@@ -784,6 +788,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             }
         });
         findViewById(R.id.gb_desktop).setOnClickListener(v -> gbDesktop());
+        findViewById(R.id.gb_watch).setOnClickListener(v -> gbWatchGuest());
         appGridAdapter.registerDataSetObserver(new android.database.DataSetObserver() {
             @Override
             public void onChanged() {
@@ -794,7 +799,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 }
                 gbBuildCarousel();
                 gbShowSelected(false);
-                findViewById(R.id.gb_desktop).setVisibility(appGridAdapter.getDesktop() != null ? View.VISIBLE : View.GONE);
+                gbShowDesktopButton();
             }
         });
         if (appGridAdapter.getCount() > 0 && listView.getCheckedItemPosition() == AbsListView.INVALID_POSITION) {
@@ -928,6 +933,59 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         ServerHelper.doStart(this, d.app, computer, managerBinder);
     }
 
+    // Who is playing on the PC as a guest (PRO2SIR on the PC tells); null = nobody.
+    private String gbGuest;
+    private final Runnable gbAskGuest = new Runnable() {
+        @Override
+        public void run() {
+            final android.content.SharedPreferences p = android.preference.PreferenceManager.getDefaultSharedPreferences(AppView.this);
+            final String token = computer == null ? null : GbHud.token(p, computer.uuid);
+            if (token != null && computer.activeAddress != null) {
+                final String url = GbHud.url(p, computer.activeAddress.address, computer.uuid);
+                new Thread(() -> {
+                    org.json.JSONObject m = GbHud.fetch(url, token), on = m == null ? null : m.optJSONObject("playing");
+                    final String who = on == null ? null : on.optString("who", null);
+                    runOnUiThread(() -> gbShowGuest(who));
+                }).start();
+            }
+            findViewById(R.id.gb_root).postDelayed(this, 4000);
+        }
+    };
+
+    private void gbShowGuest(String who) {
+        if (isFinishing() || java.util.Objects.equals(who, gbGuest)) return;
+        gbGuest = who;
+        TextView v = findViewById(R.id.gb_watch);
+        v.setVisibility(who == null ? View.GONE : View.VISIBLE);
+        if (who != null) {
+            v.setText("X  ● " + who + " está jogando · Assistir");
+            v.setContentDescription(who + " está jogando. Assistir");
+            gbPlay(gbMoveSound);
+        }
+        gbShowDesktopButton();
+        gbShowSelected(false);
+    }
+
+    // X: watch the guest while someone plays, the PC's desktop otherwise
+    private void gbShowDesktopButton() {
+        findViewById(R.id.gb_desktop).setVisibility(gbGuest == null && appGridAdapter != null && appGridAdapter.getDesktop() != null ? View.VISIBLE : View.GONE);
+    }
+
+    private void gbWatchGuest() {
+        for (int i = 0; appGridAdapter != null && i < appGridAdapter.getCount(); i++) {
+            AppObject a = (AppObject) appGridAdapter.getItem(i);
+            if (a.app.getAppId() == lastRunningAppId) {
+                gbWatch(a);
+                return;
+            }
+        }
+    }
+
+    private void gbWatch(AppObject app) {
+        if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null || managerBinder == null) return;
+        startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true));
+    }
+
     // Y / long press: PRO2SIR options panel for the selected game, grouped by what you want to do.
     private void gbOptions() {
         int pos = gbSel();
@@ -935,15 +993,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         final AppObject app = (AppObject) appGridAdapter.getItem(pos);
         String name = app.app.getAppName();
         boolean running = lastRunningAppId != 0 && lastRunningAppId == app.app.getAppId();
-        GbSheet s = new GbSheet(this, name, running ? "Aberto no PC agora" : null);
+        GbSheet s = new GbSheet(this, name, running ? (gbGuest != null ? gbGuest + " está jogando" : "Aberto no PC agora") : null);
         s.header("Jogo");
         if (running) {
             s.action("Voltar ao jogo", null, () -> gbAction(START_OR_RESUME_ID, app, null));
             // someone else (a guest on another PC) may be playing it: watch without touching the game
-            s.action("Assistir (só ver, sem mexer no jogo)", null, () -> {
-                if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null || managerBinder == null) return;
-                startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true));
-            });
+            s.action(gbGuest != null ? "Assistir " + gbGuest : "Assistir (só ver, sem mexer no jogo)", null, () -> gbWatch(app));
             s.danger("Fechar o jogo no PC", () -> gbAction(QUIT_ID, app, null));
         } else if (lastRunningAppId != 0) {
             s.action("Jogar (fecha o jogo aberto)", null, () -> gbAction(START_WITH_QUIT, app, null));
@@ -989,7 +1044,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 if (move) {
                     gbMove(right ? 1 : -1);
                 } else if (desk && e.getRepeatCount() == 0) {
-                    gbDesktop();
+                    if (gbGuest != null) gbWatchGuest(); else gbDesktop();
                 } else if (play && e.getRepeatCount() == 0) {
                     gbLaunch();
                 } else if (opts && e.getRepeatCount() == 0) {
@@ -1143,7 +1198,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         final AppObject app = (AppObject) appGridAdapter.getItem(pos);
         final String name = app.app.getAppName();
         ((TextView) findViewById(R.id.gb_selTitle)).setText(name);
-        ((TextView) findViewById(R.id.gb_desc)).setText(app.isRunning ? "● Em execução no PC" : "Pronto para jogar no PC");
+        ((TextView) findViewById(R.id.gb_desc)).setText(app.isRunning ? (gbGuest != null ? "● " + gbGuest + " está jogando" : "● Em execução no PC") : "Pronto para jogar no PC");
         gbFillCards();
         gbLayoutCarousel(animate);
         gbUpdateSys();

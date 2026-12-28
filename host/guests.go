@@ -5,6 +5,7 @@ import "strings"
 type Guest struct {
 	Name string `json:"name"`
 	UUID string `json:"uuid"`
+	On   bool   `json:"connected"` // playing right now
 }
 
 // devices is every paired device, guests or not.

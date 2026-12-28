@@ -33,6 +33,8 @@ type Metrics struct {
 	// Public addresses for playing away from home (learned by the phone while at home).
 	WAN  string `json:"wan,omitempty"`
 	IPv6 string `json:"v6,omitempty"`
+	// A guest in a game now, so the owner's phone can offer to watch.
+	Playing *Playing `json:"playing,omitempty"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -54,7 +56,7 @@ func currentMetrics() Metrics {
 
 // metricsHandler answers GET /metrics for a phone that knows the token from the pairing QR.
 // shortcut: plain HTTP with a token (read-only, non-sensitive numbers); move to TLS if it ever carries control.
-func metricsHandler(token string) http.Handler {
+func metricsHandler(token string, playing func() *Playing) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := r.Header.Get("X-GB-Token")
 		if r.URL.Path != "/metrics" || token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
@@ -66,14 +68,14 @@ func metricsHandler(token string) http.Handler {
 		m.Tailscale = tailscaleIP(net.InterfaceAddrs)
 		m.Displays = displayCount()
 		rem := currentRemote()
-		m.WAN, m.IPv6 = rem.Usable(), rem.IPv6
+		m.WAN, m.IPv6, m.Playing = rem.Usable(), rem.IPv6, playing()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})
 }
 
 // serveMetrics samples every 2 s and serves the numbers on the LAN.
-func serveMetrics(token string) {
+func serveMetrics(token string, playing func() *Playing) {
 	go func() {
 		for {
 			m := sampleMetrics()
@@ -89,7 +91,7 @@ func serveMetrics(token string) {
 		return
 	}
 	log.Printf("métricas na porta %s", metricsPort)
-	(&http.Server{Handler: metricsHandler(token), ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second}).Serve(ln)
+	(&http.Server{Handler: metricsHandler(token, playing), ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second}).Serve(ln)
 }
 
 // parseNvidiaSmi reads "temperature, utilization" from nvidia-smi's CSV output.

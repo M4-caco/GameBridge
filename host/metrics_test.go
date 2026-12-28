@@ -9,7 +9,7 @@ import (
 )
 
 func TestMetricsNeedsToken(t *testing.T) {
-	h := metricsHandler("segredo")
+	h := metricsHandler("segredo", func() *Playing { return nil })
 	for _, tok := range []string{"", "errado"} {
 		r := httptest.NewRequest("GET", "/metrics", nil)
 		r.Header.Set("X-GB-Token", tok)
@@ -27,7 +27,7 @@ func TestMetricsNeedsToken(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	w = httptest.NewRecorder()
-	metricsHandler("").ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil)) // empty server token never authorizes
+	metricsHandler("", func() *Playing { return nil }).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil)) // empty server token never authorizes
 	if w.Code != 403 {
 		t.Fatal("empty token accepted")
 	}

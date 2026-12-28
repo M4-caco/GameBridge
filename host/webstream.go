@@ -264,12 +264,16 @@ func (w *Web) listGames(d WebDevice) ([]webGame, error) {
 			}
 		}
 	}
+	by := ""
+	if p := w.app.Playing(); p != nil && !d.Guest {
+		by = p.Who
+	}
 	out := []webGame{}
 	for _, a := range list.Apps {
 		if notGame(a.Title) {
 			continue
 		}
-		out = append(out, webGame{ID: strconv.Itoa(a.ID), Name: a.Title, Open: a.ID == info.Current, Cover: covers[a.Title] != "", image: covers[a.Title]})
+		out = append(out, webGame{ID: strconv.Itoa(a.ID), Name: a.Title, Open: a.ID == info.Current, By: map[bool]string{true: by}[a.ID == info.Current], Cover: covers[a.Title] != "", image: covers[a.Title]})
 	}
 	return out, nil
 }
@@ -323,12 +327,20 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
+	if gamestream.Busy() && verb == "resume" && !d.Guest { // someone is in it from the page: see the same picture
+		w.viewers.add(s, s.videoWriter())
+		gamestream.NeedKeyframe() // a picture that doesn't depend on the ones before
+		return viewing{web: w, s: s}, nil
+	}
 	if gamestream.Busy() { // before asking the service for anything: whoever is playing must not notice
 		return nil, gamestream.ErrBusy
 	}
-	g := &gameStream{}
+	g := &gameStream{web: w}
+	video := s.videoWriter()
 	c := gamestream.Config{Address: "127.0.0.1", Version: info.Version, GfeVersion: info.Gfe, Codecs: info.Codecs,
-		Width: p.W, Height: p.H, FPS: p.FPS, Kbps: p.Kbps, Video: s.videoWriter(), Audio: s.writeAudio,
+		Width: p.W, Height: p.H, FPS: p.FPS, Kbps: p.Kbps,
+		Video: func(b []byte, ts uint32) { video(b, ts); w.viewers.video(b, ts) },
+		Audio: func(b []byte, l time.Duration) { s.writeAudio(b, l); w.viewers.audio(b, l) },
 		Ended: func(code int) {
 			if code == 0 {
 				s.ended("O jogo foi fechado no PC.")
@@ -346,11 +358,18 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 		return nil, err
 	}
 	c.RTSP = ans.RTSP
-	return g, gamestream.Start(c)
+	if err := gamestream.Start(c); err != nil {
+		return nil, err
+	}
+	if p.Watch && !d.Guest {
+		return viewing{full: g}, nil
+	}
+	return g, nil
 }
 
 // gameStream passes the phone's controllers on.
 type gameStream struct {
+	web  *Web
 	mu   sync.Mutex
 	last uint16
 	any  bool
@@ -400,7 +419,7 @@ func (g *gameStream) Release() {
 }
 
 func (g *gameStream) NeedKeyframe() { gamestream.NeedKeyframe() }
-func (g *gameStream) Stop()         { gamestream.Stop() }
+func (g *gameStream) Stop()         { gamestream.Stop(); g.web.viewers.end() }
 
 // notGame are the service's own entries, which make no sense with only a controller.
 func notGame(title string) bool {
