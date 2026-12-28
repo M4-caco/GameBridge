@@ -3,7 +3,8 @@
 const { chromium } = require("playwright-core");
 (async () => {
   const [link, profile, step] = process.argv.slice(2);
-  const ctx = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true, viewport: { width: 874, height: 402 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  const ctx = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true, viewport: { width: 874, height: 402 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" });
   const p = await ctx.newPage();
   p.on("console", m => console.log("page:", m.text())); p.on("pageerror", e => console.log("page error:", e.message));
   await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
