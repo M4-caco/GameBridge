@@ -50,7 +50,7 @@ Decisões técnicas:
 
 ## Jogar no iPhone
 
-Não precisa instalar nada: o jogo abre num site, no Safari.
+Não precisa instalar nada: o jogo abre num site, no Safari. O mesmo site também abre no Android e no computador (Chrome ou Edge).
 
 **No seu iPhone**
 
@@ -65,10 +65,25 @@ Da próxima vez é só abrir o mesmo site. Para ter um ícone, toque em **Pôr n
 
 PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **Copiar mensagem**. A pessoa toca no link da mensagem. O link vale 24 horas e entra uma vez só. Ela vê os jogos e joga com controle; não mexe no resto do PC. Para tirar o acesso: **Remover**, na mesma tela.
 
+**De outra casa**
+
+O mesmo link serve: o site tenta o caminho direto e, se não der, combina outro com o PC (veja “Como funciona”). O dono pode desligar isso em Celular → **Jogar no navegador fora de casa**. Se não conectar, a página diz se o PC não respondeu ou se a internet não deixou.
+
+| Internet de quem joga | Internet do PC | Conecta? |
+|---|---|---|
+| Casa comum | Casa comum | Sim |
+| Qualquer uma com IPv6 | Qualquer uma com IPv6 | Sim, se os roteadores deixarem passar a resposta do que saiu (o normal) |
+| Sem IPv6, e a operadora troca a porta a cada destino (muitos dados móveis e CGNAT) | Casa comum | **Não**, a não ser que o roteador do PC mande a porta UDP 47997 para ele |
+| Casa comum | Sem IPv6, e a operadora troca a porta a cada destino | **Não** |
+| Rede que bloqueia UDP (empresa, escola, hotel) | Qualquer uma | **Não** |
+
+Para funcionar em todas seria preciso um servidor repetindo o jogo inteiro no meio do caminho. O PRO2SIR não usa nenhum.
+
 ### Como funciona
 
 - **O site** (pasta `site/`, publicada pelo GitHub Pages) é uma página parada: não tem segredo, não tem servidor nosso e não carrega nada de terceiros. Depois da primeira visita ela fica guardada no iPhone.
 - **A ligação** é direta entre o iPhone e o PC, por WebRTC, sem ninguém no meio (a mesma ideia do WebRTC Direct da libp2p). O link diz, depois do `#`, onde está o PC, qual certificado ele tem de mostrar e um segredo de uso único. O navegador não manda essa parte para servidor nenhum.
+- **De outra rede** o roteador do PC barra quem chega sem ser chamado. Os dois lados precisam mandar pacotes um para o outro ao mesmo tempo, e para isso trocam os endereços por servidores públicos de mensagens (rede Nostr, sem conta: `relay.primal.net`, `nos.lol`, `nostr.mom`, `relay.ditto.pub`, `relay.snort.social`; basta um funcionar). O endereço de cada lado vem de um servidor STUN do Google ou da Cloudflare. O jogo nunca passa por eles. O PC só fica ligado a eles enquanto há um link valendo ou um aparelho conectado, e a opção está ligada.
 - **O PC** abre uma porta só, UDP 47997, e só quando há um link valendo ou um iPhone conectado. O vídeo H.264 e o som Opus saem do serviço de transmissão e vão para o iPhone sem recodificar. Quem recebe do serviço é a biblioteca moonlight-common-c (GPL-3), a mesma do app Android, dentro do próprio PRO2SIR.exe: não há programa a mais no PC.
 - **Tela cheia:** o Safari do iPhone só deixa um vídeo ocupar a tela toda, então o jogo abre no tocador do próprio iPhone, a partir do toque no jogo.
 
@@ -81,6 +96,7 @@ PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite** → **C
 | Alguém copia o link | Ele entra uma vez só, vence (10 minutos o seu, 24 horas o do convite), pode ser cancelado e trava depois de 5 tentativas erradas. Quem abrir primeiro entra: mande só para a pessoa certa |
 | O aplicativo de conversa abre o link para fazer a prévia | A prévia não recebe a parte depois do `#`, então não gasta o link |
 | Alguém grava a conversa e repete | Cada ligação tem um desafio novo, e a resposta vale só para aqueles dois certificados |
+| Um servidor de mensagens lê, muda ou repete o que passa por ele | Tudo vai cifrado e autenticado (AES-256-GCM) com uma chave que sai do link ou do aparelho conectado. Mensagem mudada, repetida ou velha é ignorada, e mesmo depois dela valem o certificado e a prova de identidade das linhas acima. O servidor vê os endereços de internet dos dois lados, o horário e um nome de assunto que não diz nada |
 | Alguém copia os dados do site no iPhone | A chave do iPhone é criada nele e o navegador não deixa exportá-la. O PC guarda só a parte pública |
 | Um convidado muda a página para mandar mais do que deve | O limite está no PC: cada iPhone é um aparelho separado no serviço de transmissão, e o convidado só tem permissão de ver jogos e usar controle |
 | iPhone perdido, convidado que não deve mais entrar | **Remover** derruba a ligação na hora e apaga o acesso |
@@ -97,7 +113,8 @@ O que isso não protege: um PC ou iPhone já invadido, e a conta do GitHub que p
 
 - No Windows do CI, com o serviço de transmissão de verdade e o Chrome no tamanho de um iPhone: abrir pelo link, ver os jogos, jogar com imagem em 2622x1206, botão do controle chegando ao serviço, voltar sem link, recarregar no meio do jogo, link usado recusado, convidado com permissão só de jogar e sem conseguir fechar o jogo do dono, iPhone removido recusado.
 - No simulador de iPhone (iOS 26), com o Safari de verdade e um vídeo de teste: um toque abre o tocador do iPhone em tela cheia, sem barra nenhuma, com som, e o controle (simulado) continua sendo enviado.
-- **Ainda não testado:** num iPhone de verdade, com controle Bluetooth, fora de casa, e abrir pelo ícone da Tela de Início.
+- De outra rede, com o Chrome e um vídeo de teste, em duas redes separadas montadas no Linux do CI, cada uma com o seu roteador (`host/testdata/nat.sh`): conecta e joga entre duas casas comuns e, com IPv6 dos dois lados, em todas as combinações. Sem IPv6 e com um dos lados trocando de porta a cada destino, não conecta, e a página explica. Os servidores públicos de verdade foram testados à parte.
+- **Ainda não testado:** num iPhone de verdade, com controle Bluetooth, entre duas casas de verdade, em dados móveis, e abrir pelo ícone da Tela de Início.
 - O tocador do iPhone deixa uma margem preta fina em volta da imagem, para não passar por baixo do recorte da câmera.
 
 ### Publicar o site (uma vez)

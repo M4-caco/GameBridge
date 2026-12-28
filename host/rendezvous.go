@@ -28,7 +28,7 @@ import (
 
 // The page lists the same relays (site/relay.js, and its CSP); any one in common is enough.
 var (
-	relays      = []string{"wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom"}
+	relays      = []string{"wss://relay.primal.net", "wss://nos.lol", "wss://nostr.mom", "wss://relay.ditto.pub", "wss://relay.snort.social"}
 	stunServers = []string{"stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"}
 )
 
@@ -208,8 +208,10 @@ func (r *rendezvous) listen(url string) error {
 			return nil
 		}
 		if !slices.Equal(topics, had) || time.Since(asked) > time.Minute {
-			c.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if err := websocket.JSON.Send(c, []any{"REQ", "p", map[string]any{"kinds": []int{relayKind}, "#x": topics, "since": time.Now().Unix() - 60}}); err != nil {
+			r.mu.Lock()
+			err := send(c, []any{"REQ", "p", map[string]any{"kinds": []int{relayKind}, "#x": topics, "since": time.Now().Unix() - 60}})
+			r.mu.Unlock()
+			if err != nil {
 				return err
 			}
 			had, asked = topics, time.Now()
@@ -274,9 +276,14 @@ func (r *rendezvous) say(s *sealer, m relayMsg) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for c := range r.conns {
-		c.SetWriteDeadline(time.Now().Add(2 * time.Second))
-		websocket.JSON.Send(c, e) // a dead relay is noticed by listen
+		send(c, e) // a dead relay is noticed by listen
 	}
+}
+
+func send(c *websocket.Conn, v any) error {
+	c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	defer c.SetWriteDeadline(time.Time{}) // or a later automatic pong would fail and end the connection
+	return websocket.JSON.Send(c, v)
 }
 
 // away answers an offer that came by a relay. Unlike the direct way, both sides look for a path (full ICE) and the

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -79,7 +80,6 @@ func TestRendezvous(t *testing.T) {
 	srv := httptest.NewServer(testRelay())
 	defer srv.Close()
 	relays, stunServers = []string{"ws" + strings.TrimPrefix(srv.URL, "http")}, nil
-	defer func() { relays = nil }()
 	p := newPhone(t, link(t, w, WebLink{Name: "iPhone"}, time.Hour))
 	id, knock := idOf(p.secret), knockOf(p.secret)
 
@@ -179,5 +179,14 @@ func TestRendezvous(t *testing.T) {
 	w.app.update(func(c *Config) { c.WebHomeOnly = true })
 	if len(w.relays.sealers()) != 0 {
 		t.Fatal("still listening after the owner turned it off")
+	}
+}
+
+// The page must know the PC's relays, and its CSP must let it reach them and nothing else.
+func TestSameRelaysOnThePage(t *testing.T) {
+	js, _ := os.ReadFile("../site/relay.js")
+	page, _ := os.ReadFile("../site/index.html")
+	if !strings.Contains(string(js), `["`+strings.Join(relays, `", "`)+`"]`) || !strings.Contains(string(page), "connect-src 'self' "+strings.Join(relays, " ")+";") {
+		t.Fatal("relays differ between rendezvous.go, relay.js and index.html")
 	}
 }

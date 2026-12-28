@@ -1,7 +1,7 @@
 // The way in from another network (host/rendezvous.go has the PC's side and the why): the page and the PC swap addresses
 // through public message relays, sealed with a key that only the link or this phone's pairing gives.
 // The same relays are in the PC and in this page's CSP.
-const relays = ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom"];
+const relays = ["wss://relay.primal.net", "wss://nos.lol", "wss://nostr.mom", "wss://relay.ditto.pub", "wss://relay.snort.social"];
 export const stun = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
 const kind = 21997;
 
