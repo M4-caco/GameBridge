@@ -298,8 +298,27 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		t.Fatal("a used link must not work")
 	}
 
-	if o := run(link(true, "Bia"), "bia", "reload"); !strings.Contains(o, "STILL") || !strings.Contains(o, "RELOADED") {
-		t.Fatal("the guest must play")
+	var bia syncBuffer
+	guest := browser(link(true, "Bia"), "bia", "reload")
+	guest.Stdout, guest.Stderr = &bia, &bia
+	if err := guest.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 90 && !strings.Contains(bia.String(), "PLAYING") && !strings.Contains(bia.String(), "FAILED"); i++ {
+		time.Sleep(time.Second)
+	}
+	time.Sleep(3 * time.Second)
+	if p := host.Playing(); p == nil || *p != (Playing{"Bia", "Jogo Teste"}) {
+		t.Errorf("the owner must see that Bia is playing: %+v", p)
+	}
+	watched := run("http://localhost:8099/", "dono", "watch") // the owner sees the same picture meanwhile
+	if m := regexp.MustCompile(`STILL .*"w":2622.*"frames":(\d+)`).FindStringSubmatch(watched); m == nil || len(m[1]) < 2 || !strings.Contains(watched, "Bia em Jogo Teste") {
+		t.Error("the owner must be able to watch")
+	}
+	err = guest.Wait()
+	t.Logf("guest: %s", bia.String())
+	if err != nil || !strings.Contains(bia.String(), "STILL") || !strings.Contains(bia.String(), "RELOADED") {
+		t.Fatal("the guest must play, also while being watched")
 	}
 	if p := perms(); p[guestPrefix+"Bia"] != permGuest {
 		t.Fatalf("a guest's phone must be games and controller only: %v", p)

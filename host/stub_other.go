@@ -26,6 +26,7 @@ func pickExe() (string, bool)                                            { retur
 func brandWindow(string)                                                 {}
 func brandProcess(uint32, string, <-chan struct{})                       {}
 func openAppWindow(string)                                               {}
+func openEdge(string, string)                                            {}
 func sunshineService() (bool, bool)                                      { return false, false }
 func startSunshine() error                                               { return errWinOnly }
 func installHostParts(map[string]bool) error                             { return errWinOnly }

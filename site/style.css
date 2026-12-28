@@ -19,7 +19,7 @@ header { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
 main { max-width: 1100px; margin: 0 auto; }
 
 .card, dialog { background: linear-gradient(145deg, rgba(48,48,48,.55), rgba(26,26,26,.6)); border: 1px solid var(--line); border-radius: 20px; }
-.center { max-width: 480px; margin: 8vh auto 0; padding: 28px 24px; display: grid; gap: 16px; }
+.center { max-width: 480px; margin: 8vh auto 0; padding: 28px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 #wait { justify-items: center; text-align: center; }
 .spin { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--glass-hi); border-top-color: var(--orange); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -30,6 +30,7 @@ main { max-width: 1100px; margin: 0 auto; }
 .btn:active { transform: scale(.98); }
 .btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .line { display: flex; gap: 8px; margin-top: 8px; }
+.line input { flex: 1; min-width: 0; }
 #paste { border-top: 1px solid var(--line); padding-top: 16px; }
 input, select { min-height: 48px; border: 2px solid transparent; border-radius: 14px; background-color: var(--glass); padding: 8px 14px; min-width: 0; }
 input { flex: 1; -webkit-user-select: text; user-select: text; }

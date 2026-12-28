@@ -132,7 +132,7 @@ func (u *UI) Handler() http.Handler {
 		return map[string]any{
 			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
-			"mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
+			"playing": u.app.Playing(), "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
@@ -167,6 +167,12 @@ func (u *UI) Handler() http.Handler {
 		return map[string]string{"code": code}, err
 	}))
 	api("POST /api/guest/connect", with(func(in struct{ Code string }) (any, error) {
+		for _, word := range strings.Fields(in.Code) { // an invite to the page works here too
+			if strings.HasPrefix(word, siteURL+"#") && !strings.ContainsAny(word, "\"<>") {
+				openEdge(word, "1280,760")
+				return map[string]string{"name": ""}, nil
+			}
+		}
 		name, err := u.app.GuestConnect(in.Code)
 		return map[string]string{"name": name}, err
 	}))
@@ -266,6 +272,13 @@ func (u *UI) Handler() http.Handler {
 	}) (any, error) {
 		return u.app.web.CreateWebLink(!in.Owner, in.Name)
 	}))
+	api("POST /api/web/watch", func(r *http.Request) (any, error) {
+		url, err := u.app.web.WatchURL()
+		if err == nil {
+			openEdge(url, "1280,760")
+		}
+		return done, err
+	})
 	api("POST /api/web/cancel", act(func(in struct{ ID string }) error { return u.app.web.CancelLink(in.ID) }))
 	api("POST /api/web/remove", act(func(in struct{ ID string }) error {
 		_, err := u.app.web.ForgetDevice(in.ID)

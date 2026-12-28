@@ -70,7 +70,7 @@
     <p class="lead">O PRO2SIR baixa e instala sozinho tudo o que ele precisar.</p>
     <div class="roles">
       <button class="role" data-role="host"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm3 12h8v2H8v-2Z"/></svg><div class="t">Tem os jogos</div><div class="d">Os jogos rodam aqui e aparecem no celular ou em outro PC.</div></button>
-      <button class="role" data-role="guest"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg><div class="t">Vai jogar em outro PC</div><div class="d">Usa os jogos e a placa de vídeo de outra pessoa. Só precisa do código dela.</div></button>
+      <button class="role" data-role="guest"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 6h9c2.6 0 3.9 1.8 4.4 4.3l.9 4.6c.4 2-1.8 3.2-3.2 1.6L16.8 14H7.2l-1.8 2.5c-1.4 1.6-3.6.4-3.2-1.6l.9-4.6C3.6 7.8 4.9 6 7.5 6Zm-.5 3v1.5H5.5v1H7V13h1v-1.5h1.5v-1H8V9H7Zm9.5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg><div class="t">Vai jogar em outro PC</div><div class="d">Usa os jogos e a placa de vídeo de outra pessoa. Só precisa do convite dela.</div></button>
     </div>
     <div class="foot"><button class="ghost" data-go="s1">Voltar</button><button class="primary" data-go="s2">Continuar</button></div>
   </section>
@@ -121,8 +121,8 @@ $("#install").onclick = async () => {
     const r = await post("/install", {autostart: opt("autostart"), desktop: opt("desktop"), guest: role === "guest"});
     if (r.warning) { $("#doneTitle").textContent = "Quase pronto"; $("#doneIcon").textContent = "!"; }
     $("#doneText").textContent = r.warning ? "O PRO2SIR está instalado, mas uma parte não baixou agora (" + r.warning + "). " + (role === "guest" ? "Ele tenta de novo quando você conectar." : "Para tentar de novo, abra Configurações → Programas no PRO2SIR.")
-      : role === "guest" ? "Abra o PRO2SIR e cole o código que a outra pessoa mandou. Daqui em diante ele se atualiza sozinho."
-      : "Se a janela de instalação do serviço ainda estiver aberta, espere ela fechar. Depois é só parear o celular pelo QR code ou criar um código para outro PC.";
+      : role === "guest" ? "Abra o PRO2SIR e cole o convite que a outra pessoa mandou. Daqui em diante ele se atualiza sozinho."
+      : "Se a janela de instalação do serviço ainda estiver aberta, espere ela fechar. Depois é só parear o celular pelo QR code ou convidar alguém.";
     go("s4");
   } catch (e) { go("s2"); $("#err").textContent = e.message; }
   clearInterval(poll);

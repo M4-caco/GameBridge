@@ -170,8 +170,12 @@ const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
 function help(title, text, list = [], retry) {
   $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
   $("#helpList").replaceChildren(...list.map(t => el("li", t))); $("#helpList").hidden = !list.length;
+  $("#copy").hidden = true;
   $("#retry").textContent = "Tentar de novo"; $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
 }
+// On iOS other browsers need a permission to reach the home network, and Safari doesn't. Safari says Version/ and no other name.
+const iosNotSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && (!/Version\//.test(navigator.userAgent) || /(EdgiOS|OPT|DuckDuckGo|Ddg)\//.test(navigator.userAgent));
+$("#copy").onclick = () => navigator.clipboard.writeText(location.href).then(() => toast("Link copiado. Agora cole no Safari."), () => toast("Não deu para copiar. Toque no endereço, em cima, e copie."));
 let toastT;
 const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
 
@@ -203,6 +207,15 @@ async function start() {
     if (e instanceof Refused) return help("Este " + thing + " não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
     if (!navigator.onLine) return help("Este " + thing + " está sem internet", mobile ? "Ligue o Wi-Fi ou os dados móveis." : "Confira a conexão deste computador.", [], start);
+    if (iosNotSafari && e.why !== "silent") {
+      help("Abra no Safari", "O iPhone costuma impedir outros navegadores de chegar ao PC. O link continua valendo.", [
+        "Toque em “Copiar link”.",
+        "Abra o Safari, cole no endereço e toque em Ir.",
+        "Já é no Safari que não vai? Veja se o PC está ligado e se o iPhone está no mesmo Wi-Fi dele.",
+        "Prefere continuar aqui? Em Ajustes → Privacidade e Segurança → Rede Local, ligue este navegador."], start);
+      $("#copy").hidden = !link;
+      return;
+    }
     if (e.why === "blocked") return help("A internet não deixou conectar", "O PC está ligado e respondeu, mas a internet dos dois lados não deixa um falar direto com o outro.", [
       mobile ? "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi." : "Troque de rede: por exemplo, use a internet do celular neste computador.",
       "Desligue a VPN, se tiver uma.",
@@ -221,6 +234,7 @@ async function start() {
   await library();
 }
 
+let watchNow = new URLSearchParams(location.search).has("assistir");
 const covers = new Map();
 async function library() {
   show("library");
@@ -229,11 +243,15 @@ async function library() {
   const tiles = games.map(g => {
     const b = el("button"), cover = el("div", g.name.trim()[0]?.toUpperCase());
     b.className = "game"; cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
-    b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", "Aberto agora"));
+    b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", g.by ? "● " + g.by + " está jogando. Toque para assistir" : "Aberto agora"));
     b.onclick = () => play(g);
     return { g, b, cover };
   });
   $("#games").replaceChildren(...tiles.map(t => t.b));
+  if (watchNow) { // opened by "Assistir" in the PC's window
+    watchNow = false; const g = games.find(g => g.by);
+    if (g) play(g); else toast("Ninguém está jogando agora.");
+  }
   for (const { g, cover } of tiles) { // one at a time, so a tap on a game never waits behind pictures
     if (!g.cover) continue;
     if (!covers.has(g.id)) { while (game && !c.closed) await wait(500); if (c.closed) return; covers.set(g.id, await c.ask({ t: "cover", id: g.id }).then(b => b && URL.createObjectURL(b), () => null)); }
@@ -279,7 +297,7 @@ async function goFull() {
   overlay();
 }
 function overlay() {
-  const live = !game || inFull() || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
+  const live = !game || inFull() || (game.watch && game.live && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
   stage.classList.toggle("live", live);
   $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
 }
@@ -296,11 +314,12 @@ function size() {
 async function play(g, force) {
   const c = conn;
   if (!c || c.closed) return start();
-  game = { id: g.id, name: g.name, live: false }; stage.hidden = false;
-  goFull(); showCard("Abrindo " + g.name + "…"); overlay();
+  game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by }; stage.hidden = false;
+  if (game.watch && !mobile) sound.play().catch(() => {}); else goFull(); // on a computer, watching stays in its window
+  showCard("Abrindo " + g.name + "…"); overlay();
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
   try {
-    c.send({ t: "play", Play: { game: g.id, force: !!force, ...size() } });
+    c.send({ t: "play", Play: { game: g.id, force: !!force, watch: !!g.by, ...size() } });
     await c.next("playing");
   } catch (e) {
     leave(true);
@@ -334,6 +353,7 @@ async function leave(quiet) {
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
+video.onclick = () => sound.play().catch(() => {}); video.ondblclick = () => game && goFull(); // sound may need a click first
 $("#full").onclick = goFull; $("#leave").onclick = () => leave();
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });

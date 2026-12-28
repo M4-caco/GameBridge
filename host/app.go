@@ -29,7 +29,8 @@ type App struct {
 	sun       *Sunshine // client for the saved login; kept because a new one has to log in again
 	sunFor    [3]string // URL, user and encrypted password sun was made for
 	web       *Web      // playing from the page
-	livePIN   string    // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	playing   playingCache
+	livePIN   string // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.

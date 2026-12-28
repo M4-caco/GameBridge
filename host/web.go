@@ -164,6 +164,10 @@ func (w *Web) knock(id string) string {
 	return ""
 }
 
+func (w *Web) guestLink(id string) bool {
+	return slices.ContainsFunc(w.app.Cfg().WebLinks, func(l WebLink) bool { return l.ID == id && l.Guest })
+}
+
 // hello is how a phone proves who it is, right after the encrypted channel opens.
 type hello struct {
 	ID  string `json:"id"`            // the link's or the key's
@@ -248,7 +252,7 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 		}
 		return d, err
 	}
-	if !link.Guest && (h.Kind == "Android" || h.Kind == "iPad" || h.Kind == "computador") {
+	if !link.Guest && link.Name != thisPC && (h.Kind == "Android" || h.Kind == "iPad" || h.Kind == "computador") {
 		link.Name = h.Kind
 	}
 	d = WebDevice{ID: hex.EncodeToString(randomBytes(8)), Name: link.Name, Guest: link.Guest, Keys: []WebKey{k}}

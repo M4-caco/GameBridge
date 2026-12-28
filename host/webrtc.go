@@ -45,6 +45,7 @@ type Web struct {
 	register func(*WebDevice) error
 	library  func(WebDevice) ([]webGame, error)
 	addrs    func() []string
+	viewers  viewers
 }
 
 // webStream is a running game.
@@ -345,7 +346,9 @@ func (s *webSession) open(e webrtc.SettingEngine, conf webrtc.Configuration, off
 		return "", err
 	}
 	challenge := randomBytes(32)
-	s.ctl.OnOpen(func() { s.send(map[string]any{"t": "challenge", "challenge": challenge, "own": s.fromHere()}) })
+	s.ctl.OnOpen(func() {
+		s.send(map[string]any{"t": "challenge", "challenge": challenge, "own": s.fromHere() && s.web.guestLink(s.id)})
+	})
 	msgs := make(chan []byte, 64)
 	s.ctl.OnMessage(func(m webrtc.DataChannelMessage) {
 		select {
@@ -430,12 +433,14 @@ type playRequest struct {
 	FPS   int    `json:"fps"`
 	Kbps  int    `json:"kbps"`
 	Force bool   `json:"force"` // close the game that is open now
+	Watch bool   `json:"watch"` // only see it
 }
 
 type webGame struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Open  bool   `json:"open,omitempty"` // running now
+	By    string `json:"by,omitempty"`   // the guest playing it, for the owner to watch
 	Cover bool   `json:"cover,omitempty"`
 	image string
 }
