@@ -51,7 +51,7 @@ func TestGuestPairingForReal(t *testing.T) {
 			break
 		}
 		if time.Sleep(2 * time.Second); i == 60 {
-			log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log"))
+			log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-cpu.ps1.log"))
 			t.Fatalf("no CPU reader\n%s", log)
 		}
 	}

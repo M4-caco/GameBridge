@@ -174,7 +174,11 @@ try {
   Read-Host 'Aperte Enter para fechar'
 }
 `
-	p := filepath.Join(os.TempDir(), "pro2sir-instalar.ps1")
+	name := "pro2sir-instalar.ps1"
+	if parts["cpu"] {
+		name = "pro2sir-cpu.ps1" // may run while the other window is still open: they can't share the script and its log
+	}
+	p := filepath.Join(os.TempDir(), name)
 	if err := os.WriteFile(p, append([]byte{0xEF, 0xBB, 0xBF}, script...), 0o600); err != nil { // BOM: PowerShell 5 reads UTF-8 accents
 		return err
 	}
