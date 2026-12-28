@@ -1,4 +1,4 @@
-// PRO2SIR on the phone. This page has no secrets and no server: it talks straight to the PC over WebRTC.
+// PRO2SIR in the browser: made for the iPhone, works on others. This page has no secrets and no server: it talks straight to the PC over WebRTC.
 // The link's part after "#" never leaves the phone; it says where the PC is, which certificate it must show, and
 // carries a secret that works once. From then on the phone has a key of its own.
 const $ = s => document.querySelector(s);
@@ -15,6 +15,10 @@ async function hmac(key, msg) {
   const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", k, msg));
 }
+
+// what this device is, for the texts: the page also works on Android and on computers
+const kind = /iPhone|iPod/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent) ? "iPad" : "computador";
+const mobile = kind !== "computador", thing = mobile ? "aparelho" : "computador";
 
 // ---- what the phone remembers: one entry for each PC, by its certificate
 const db = new Promise((ok, no) => {
@@ -46,6 +50,7 @@ function readLink(text) {
 // ---- the connection
 class Refused extends Error {}
 class Unreachable extends Error {}
+class OwnPC extends Error {}
 
 let conn = null; // the live connection
 class Connection {
@@ -74,6 +79,7 @@ class Connection {
       if (pc.connectionState === "disconnected") { await wait(8000); if (pc.connectionState === "disconnected") this.lost(); }
     };
     this.ctl.onclose = () => this.lost();
+    this.own = c.own; // this browser runs on the PC itself
     return unb64(c.challenge);
   }
   lost() { if (this.closed) return; this.close(); if (conn === this) onLost(); }
@@ -101,10 +107,13 @@ class Connection {
 
 const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, msg));
 
+let useHere = false; // use the link on the PC that made it
+
 // enterWithLink registers this phone. It remembers its key before saying hello, so a page closed halfway wastes nothing.
 async function enterWithLink(link, id, halfway) {
   const c = new Connection(), knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
   const challenge = await c.open({ ...link, id, knock: await knock("knock") });
+  if (c.own && !useHere) { c.close(); throw new OwnPC(); } // the link stays good
   let pc = halfway;
   if (!pc) {
     const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]); // can't be copied out of this phone
@@ -113,7 +122,7 @@ async function enterWithLink(link, id, halfway) {
     await remember(pc);
   }
   const msg = await c.transcript(challenge, pc.pub);
-  const w = await c.ask({ t: "hello", hello: { id, pub: b64(pc.pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(pc.key, msg)) } }, "welcome");
+  const w = await c.ask({ t: "hello", hello: { id, kind, pub: b64(pc.pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(pc.key, msg)) } }, "welcome");
   return ready(c, w, pc);
 }
 
@@ -148,7 +157,8 @@ const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
 function help(title, text, list = [], retry) {
   $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
   $("#helpList").replaceChildren(...list.map(t => el("li", t))); $("#helpList").hidden = !list.length;
-  $("#copy").hidden = true; $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
+  $("#copy").hidden = true;
+  $("#retry").textContent = "Tentar de novo"; $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
 }
 // On iOS other browsers need a permission to reach the home network, and Safari doesn't. Safari says Version/ and no other name.
 const iosNotSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && (!/Version\//.test(navigator.userAgent) || /(EdgiOS|OPT|DuckDuckGo|Ddg)\//.test(navigator.userAgent));
@@ -160,7 +170,7 @@ async function start() {
   const link = location.hash.length > 1 ? readLink(location.hash) : null;
   waiting("Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
   try {
-    if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", "Abra este link no Safari, com o iPhone atualizado.");
+    if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", kind === "iPhone" ? "Abra este link no Safari, com o iPhone atualizado." : "Abra este link no Chrome, no Edge ou no Safari, atualizado.");
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
     const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
     if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
@@ -176,9 +186,12 @@ async function start() {
       return enter();
     });
   } catch (e) {
-    if (e instanceof Refused) return help("Este celular não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
+    if (e instanceof OwnPC) {
+      help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
+      return $("#retry").textContent = "Usar neste computador mesmo";
+    }
+    if (e instanceof Refused) return help("Este " + thing + " não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
-    if (!navigator.onLine) return help("Este celular está sem internet", "Ligue o Wi-Fi ou os dados móveis.", [], start);
     if (iosNotSafari) {
       help("Abra no Safari", "O iPhone costuma impedir outros navegadores de chegar ao PC. O link continua valendo.", [
         "Toque em “Copiar link”.",
@@ -188,11 +201,12 @@ async function start() {
       $("#copy").hidden = !link;
       return;
     }
+    if (!navigator.onLine) return help("Este " + thing + " está sem internet", mobile ? "Ligue o Wi-Fi ou os dados móveis." : "Confira a conexão deste computador.", [], start);
     return help("Não consegui chegar ao PC", "", [
       "O PC precisa estar ligado, com o PRO2SIR aberto.",
-      "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
-      "Fora de casa, a internet dos dois lados precisa deixar os aparelhos se falarem direto. Teste com outra rede, por exemplo os dados móveis.",
-      link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : "Se o dono do PC removeu este celular, peça um link novo."], start);
+      `Em casa, este ${thing} precisa estar na mesma rede do PC, com a VPN desligada.`,
+      "Fora de casa, a internet dos dois lados precisa deixar os aparelhos se falarem direto. Teste com outra rede" + (mobile ? ", por exemplo os dados móveis." : ", por exemplo a internet do celular."),
+      link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`], start);
   }
   $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
   await library();
@@ -371,7 +385,7 @@ function move(dir) {
   }
   best?.focus(); best?.scrollIntoView({ block: "nearest" });
 }
-const padText = () => $("#padState").textContent = pads().length ? "Controle conectado" : "Ligue o controle por Bluetooth e aperte um botão";
+const padText = () => $("#padState").textContent = pads().length ? "Controle conectado" : mobile ? "Ligue o controle por Bluetooth e aperte um botão" : "Ligue um controle neste computador e aperte um botão";
 addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
 
 // ---- the rest
