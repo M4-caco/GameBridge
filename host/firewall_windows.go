@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"syscall"
 	"time"
 	"unsafe"
@@ -97,7 +98,7 @@ func addSiteRule() error {
 		}
 		defer rule.release()
 		const udp, in, allow, yes, anyNetwork = 17, 1, 1, 0xFFFF, 0x7FFFFFFF
-		for _, f := range []func() error{
+		for step, f := range []func() error{
 			func() error { return rule.callText(8, siteRule) },
 			func() error { return rule.callText(12, selfExe()) },
 			func() error { return rule.call(16, udp) },
@@ -109,7 +110,7 @@ func addSiteRule() error {
 			func() error { return rules.call(8, uintptr(unsafe.Pointer(rule))) }, // Add
 		} {
 			if err := f(); err != nil {
-				return err
+				return fmt.Errorf("regra do firewall, etapa %d: %w", step, err)
 			}
 		}
 		return nil
