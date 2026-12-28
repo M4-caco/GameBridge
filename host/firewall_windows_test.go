@@ -10,7 +10,7 @@ func TestAddSiteRule(t *testing.T) {
 		}
 		t.Fatal(err)
 	}
-	if ok, blocks := siteAllowed(firewallRules(), selfExe()); !ok {
+	if ok, blocks := siteAllowed(firewallRules(), longExe()); !ok {
 		t.Fatalf("Windows doesn't show the rule (blocked by %v)", blocks)
 	}
 }

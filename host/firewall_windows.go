@@ -29,16 +29,29 @@ func firewallRules() []string {
 	return out
 }
 
+// longExe is this program without 8.3 short names (C:\Users\JOAODA~1), which the firewall refuses.
+func longExe() string {
+	short, err := windows.UTF16PtrFromString(selfExe())
+	if err != nil {
+		return selfExe()
+	}
+	b := make([]uint16, 1024)
+	if n, err := windows.GetLongPathName(short, &b[0], uint32(len(b))); err != nil || n == 0 || int(n) > len(b) {
+		return selfExe()
+	}
+	return windows.UTF16ToString(b)
+}
+
 // allowSite makes sure Windows lets phones reach PRO2SIR. The first time it asks for the administrator's permission.
 func allowSite() error {
-	if ok, _ := siteAllowed(firewallRules(), selfExe()); ok {
+	if ok, _ := siteAllowed(firewallRules(), longExe()); ok {
 		return nil
 	}
 	if err := shellExec("runas", selfExe(), "--allow-site", windows.SW_HIDE); err != nil {
 		return errors.New("para o celular chegar a este PC, o Windows precisa da sua permissão: tente de novo e clique em Sim")
 	}
 	for i := 0; i < 40; i++ {
-		if ok, _ := siteAllowed(firewallRules(), selfExe()); ok {
+		if ok, _ := siteAllowed(firewallRules(), longExe()); ok {
 			return nil
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -88,7 +101,7 @@ func addSiteRule() error {
 			return err
 		}
 		defer rules.release()
-		_, blocks := siteAllowed(firewallRules(), selfExe())
+		_, blocks := siteAllowed(firewallRules(), longExe())
 		for _, name := range append(blocks, siteRule) {
 			rules.callText(9, name) // Remove
 		}
@@ -100,7 +113,7 @@ func addSiteRule() error {
 		const udp, in, allow, yes, anyNetwork = 17, 1, 1, 0xFFFF, 0x7FFFFFFF
 		for step, f := range []func() error{
 			func() error { return rule.callText(8, siteRule) },
-			func() error { return rule.callText(12, selfExe()) },
+			func() error { return rule.callText(12, longExe()) },
 			func() error { return rule.call(16, udp) },
 			func() error { return rule.callText(18, "47997") }, // webPort
 			func() error { return rule.call(28, in) },
