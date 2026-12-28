@@ -386,6 +386,7 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if err := gamestream.Start(c); err != nil {
 		return nil, err
 	}
+	log.Printf("site: %s recebendo o jogo", d.Name)
 	if d.Guest {
 		first := true
 		go game.guard(g.done, func(show bool) {

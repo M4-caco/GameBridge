@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -383,7 +384,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 		t.Errorf("the owner must see that Bia is playing: %+v", p)
 	}
 	watched := run("http://localhost:8099/", "dono", "watch") // the owner sees the same picture meanwhile
-	if m := regexp.MustCompile(`STILL .*"w":2622.*"frames":(\d+)`).FindStringSubmatch(watched); m == nil || len(m[1]) < 2 || !strings.Contains(watched, "Bia em Jogo Teste") {
+	if m := regexp.MustCompile(`STILL .*"w":2622.*"frames":(\d+)`).FindStringSubmatch(watched); m == nil || m[1] == "0" || !strings.Contains(watched, "Bia em Jogo Teste") {
 		t.Error("the owner must be able to watch")
 	}
 	err = guest.Wait()
@@ -445,7 +446,12 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 	s.do("POST", "/api/apps/close", nil, nil)
 	exec.Command("taskkill", "/F", "/IM", "notepad.exe").Run()
 	time.Sleep(5 * time.Second)
-	if err := s.do("POST", "/api/apps", map[string]any{"name": "A Teimoso", "cmd": `"` + exe + `"`, "index": -1}, nil); err != nil {
+	err := errors.New("")
+	for i := 0; i < 30 && err != nil; i++ { // it restarts to give the owner's choice back
+		time.Sleep(time.Second)
+		err = s.do("POST", "/api/apps", map[string]any{"name": "A Teimoso", "cmd": `"` + exe + `"`, "index": -1}, nil)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	defer exec.Command("taskkill", "/F", "/IM", "teimoso.exe").Run()

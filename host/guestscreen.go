@@ -344,6 +344,7 @@ func (w *Web) ownerKeepsScreens(d WebDevice) error {
 	if !w.app.guestIn.Swap(true) {
 		go w.tidyAfterGuest()
 	}
+	start := time.Now()
 	restarted, err := w.app.tune()
 	if err != nil {
 		log.Printf("tela do convidado: %v", err)
@@ -354,11 +355,13 @@ func (w *Web) ownerKeepsScreens(d WebDevice) error {
 	}
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) { // still the old one
 		if _, err := d.ask(true, "serverinfo", nil); err != nil {
+			log.Printf("tela do convidado: o serviço parou depois de %v", time.Since(start).Round(time.Millisecond))
 			break
 		}
 	}
 	for end := time.Now().Add(45 * time.Second); time.Now().Before(end); time.Sleep(300 * time.Millisecond) {
 		if _, err := d.ask(true, "serverinfo", nil); err == nil {
+			log.Printf("tela do convidado: monitores prontos em %v", time.Since(start).Round(time.Millisecond))
 			return nil
 		}
 	}

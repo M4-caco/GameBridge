@@ -137,7 +137,7 @@ jobs:
       - name: Registro do serviço
         if: failure()
         shell: pwsh
-        run: Get-Content 'C:\Program Files\Apollo\config\sunshine.log' -Tail 80 -ErrorAction SilentlyContinue
+        run: Get-ChildItem 'C:\Program Files\Apollo\config\*.log' | % { $_.Name; Select-String -Path $_ -Pattern 'Error|Warning|Fatal|Executing|session|CLIENT|Virtual Display|Configuration UI|Terminat|shutdown|version|Changing|topology' | % Line | Select-Object -Last 150 }
 
   release:
     name: Publicar downloads
