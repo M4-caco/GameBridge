@@ -341,8 +341,6 @@ func (u *UI) Handler() http.Handler {
 			openURL("https://github.com/ClassicOldSong/Apollo/releases/latest")
 		case "windowsupdate":
 			openURL("ms-settings:windowsupdate")
-		case "lhm":
-			openURL("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest")
 		case "vbcable":
 			openURL("https://vb-audio.com/Cable/")
 		case "config":

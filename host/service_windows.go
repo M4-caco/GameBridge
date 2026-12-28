@@ -162,7 +162,7 @@ func installHostParts(parts map[string]bool) error {
 	script := `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Host.UI.RawUI.WindowTitle = 'PRO2SIR - instalando o que falta'
-Start-Transcript ($PSCommandPath + '.log') | Out-Null
+Start-Transcript ($PSCommandPath + '.log') -ErrorAction SilentlyContinue | Out-Null
 try {
   Write-Host 'PRO2SIR: instalando o que falta neste PC. Não feche esta janela.' -ForegroundColor DarkYellow
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
