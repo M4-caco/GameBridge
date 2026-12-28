@@ -148,8 +148,11 @@ const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
 function help(title, text, list = [], retry) {
   $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
   $("#helpList").replaceChildren(...list.map(t => el("li", t))); $("#helpList").hidden = !list.length;
-  $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
+  $("#copy").hidden = true; $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
 }
+// On iOS other browsers need a permission to reach the home network, and Safari doesn't. Safari says Version/ and no other name.
+const iosNotSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && (!/Version\//.test(navigator.userAgent) || /(EdgiOS|OPT|DuckDuckGo|Ddg)\//.test(navigator.userAgent));
+$("#copy").onclick = () => navigator.clipboard.writeText(location.href).then(() => toast("Link copiado. Agora cole no Safari."), () => toast("Não deu para copiar. Toque no endereço, em cima, e copie."));
 let toastT;
 const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
 
@@ -176,6 +179,15 @@ async function start() {
     if (e instanceof Refused) return help("Este celular não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
     if (!navigator.onLine) return help("Este celular está sem internet", "Ligue o Wi-Fi ou os dados móveis.", [], start);
+    if (iosNotSafari) {
+      help("Abra no Safari", "O iPhone costuma impedir outros navegadores de chegar ao PC. O link continua valendo.", [
+        "Toque em “Copiar link”.",
+        "Abra o Safari, cole no endereço e toque em Ir.",
+        "Já é no Safari que não vai? Veja se o PC está ligado e se o iPhone está no mesmo Wi-Fi dele.",
+        "Prefere continuar aqui? Em Ajustes → Privacidade e Segurança → Rede Local, ligue este navegador."], start);
+      $("#copy").hidden = !link;
+      return;
+    }
     return help("Não consegui chegar ao PC", "", [
       "O PC precisa estar ligado, com o PRO2SIR aberto.",
       "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",

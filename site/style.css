@@ -30,6 +30,7 @@ main { max-width: 1100px; margin: 0 auto; }
 .btn:active { transform: scale(.98); }
 .btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .line { display: flex; gap: 8px; margin-top: 8px; }
+.line input { flex: 1; min-width: 0; }
 #paste { border-top: 1px solid var(--line); padding-top: 16px; }
 input, select { min-height: 48px; border: 2px solid transparent; border-radius: 14px; background-color: var(--glass); padding: 8px 14px; min-width: 0; }
 input { flex: 1; -webkit-user-select: text; user-select: text; }
