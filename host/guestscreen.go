@@ -116,7 +116,7 @@ func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why str
 	defer physicalPixels()()
 	defer g.ownersScreenMain()
 	began, lastScreen, shown, ever := time.Now(), time.Now(), false, false
-	var misfit, steady time.Time
+	var misfit, steady, said time.Time
 	moved, movedAt, fits, blocker := map[uintptr]int{}, map[uintptr]time.Time{}, 0, ""
 	for tick := time.NewTicker(60 * time.Millisecond); ; {
 		select {
@@ -137,7 +137,15 @@ func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why str
 		l := guestLook{}
 		if guest != nil {
 			lastScreen = time.Now()
-			l = g.look(guest.Rect, windowsOpen())
+			all := windowsOpen()
+			l = g.look(guest.Rect, all)
+			if !shown && !l.Show && time.Since(said) > 15*time.Second { // for when someone says it only loads
+				said = time.Now()
+				log.Printf("tela do convidado: esperando o jogo; telas %+v", screens)
+				for _, w := range all {
+					log.Printf("tela do convidado:   %s %v", exeName(w.Exe), w.Rect)
+				}
+			}
 		}
 		if l.Show != shown {
 			shown, ever = l.Show, ever || l.Show

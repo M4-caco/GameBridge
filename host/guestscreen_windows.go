@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -26,10 +27,13 @@ var (
 	setThreadDpi        = user32.NewProc("SetThreadDpiAwarenessContext")
 	perMonitorV2        = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 	enumCurrent         = uintptr(0xFFFFFFFF)
-	windowListed        = syscall.NewCallback(func(h, list uintptr) uintptr {
-		*(*[]uintptr)(unsafe.Pointer(list)) = append(*(*[]uintptr)(unsafe.Pointer(list)), h)
-		return 1
-	})
+	enumWindows         = user32.NewProc("EnumWindows")
+
+	// The list is a global on purpose: Windows calls back while Go may be moving this goroutine's stack, so a pointer
+	// to a local list would go stale and the windows would be lost.
+	listMu       sync.Mutex
+	listed       []uintptr
+	windowListed = syscall.NewCallback(func(h, _ uintptr) uintptr { listed = append(listed, h); return 1 })
 )
 
 // physicalPixels makes this goroutine see every screen in its own real pixels, until the returned function is called.
@@ -120,12 +124,18 @@ type process struct {
 	started time.Time
 }
 
+func allWindows() []uintptr {
+	listMu.Lock()
+	defer listMu.Unlock()
+	listed = nil
+	enumWindows.Call(windowListed, 0)
+	return listed
+}
+
 // windowsOpen lists the windows someone looking at the screens would see, topmost first.
 func windowsOpen() (out []window) {
-	var all []uintptr
-	windows.EnumWindows(windowListed, unsafe.Pointer(&all))
 	known := map[uint32]process{}
-	for _, h := range all {
+	for _, h := range allWindows() {
 		if !windows.IsWindowVisible(windows.HWND(h)) {
 			continue
 		}
