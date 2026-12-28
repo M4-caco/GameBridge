@@ -427,7 +427,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 
 // stubborn fills the first monitor that isn't the virtual one, whatever the main one is, as some games do.
 const stubborn = `Add-Type -OutputAssembly '%s' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition 'using System; using System.Drawing; using System.Windows.Forms;
-public class G : Form { static void Main() { var s = Screen.AllScreens; var on = s[0]; foreach (var x in s) if (x.DeviceName == "%s") on = x;
+public class G : Form { static void Main() { var s = Screen.AllScreens; var on = s[0]; foreach (var x in s) if (x.DeviceName == @"%s") on = x;
  var f = new G { FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = on.Bounds, BackColor = Color.Green, Text = "teimoso" };
  var t = new Timer { Interval = 50 }; t.Tick += (a, b) => f.BackColor = Color.FromArgb(0, DateTime.Now.Millisecond / 4, 90); t.Start(); Application.Run(f); } }'`
 

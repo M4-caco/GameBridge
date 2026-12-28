@@ -80,7 +80,7 @@ public class ServerHelper {
             Toast.makeText(parent, parent.getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
             return;
         }
-        parent.startActivity(createStartIntent(parent, app, computer, managerBinder));
+        com.limelight.GbSheet.beforePlaying(parent, () -> parent.startActivity(createStartIntent(parent, app, computer, managerBinder)));
     }
 
     public static void doNetworkTest(final Activity parent) {

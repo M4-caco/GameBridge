@@ -983,7 +983,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     private void gbWatch(AppObject app) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null || managerBinder == null) return;
-        startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true));
+        GbSheet.beforePlaying(this, () -> startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true)));
     }
 
     // Y / long press: PRO2SIR options panel for the selected game, grouped by what you want to do.

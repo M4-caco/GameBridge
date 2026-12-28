@@ -137,6 +137,20 @@ public final class GbSheet {
         });
     }
 
+    /** On mobile data, says what playing uses and asks first; on anything else goes straight on. */
+    public static void beforePlaying(Activity a, Runnable play) {
+        if (!com.limelight.utils.NetHelper.isMobileData(a)) {
+            play.run();
+            return;
+        }
+        double gb = com.limelight.preferences.PreferenceConfiguration.readPreferences(a).bitrate * 3600 / 8e6; // kbps
+        new GbSheet(a, "Você está nos dados móveis", String.format(java.util.Locale.forLanguageTag("pt-BR"),
+                "Jogar gasta até %.1f GB por hora do seu plano. No Wi-Fi não gasta.", gb))
+                .action("Voltar", null, null)
+                .action("Jogar assim mesmo", null, play)
+                .show();
+    }
+
     /** A row that runs something and closes the menu. */
     GbSheet action(String label, String value, Runnable run) {
         row(label, value, TEXT, v -> { close(); if (run != null) run.run(); });

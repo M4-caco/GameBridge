@@ -8,6 +8,17 @@ import android.net.NetworkInfo;
 import android.os.Build;
 
 public class NetHelper {
+    /** The phone's mobile data, also through a VPN. */
+    public static boolean isMobileData(Context context) {
+        ConnectivityManager connMgr = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            NetworkCapabilities caps = connMgr.getNetworkCapabilities(connMgr.getActiveNetwork());
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+        }
+        NetworkInfo info = connMgr.getActiveNetworkInfo();
+        return info != null && info.getType() == ConnectivityManager.TYPE_MOBILE;
+    }
+
     public static boolean isActiveNetworkVpn(Context context) {
         ConnectivityManager connMgr = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

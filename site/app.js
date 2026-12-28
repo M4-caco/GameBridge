@@ -263,6 +263,7 @@ async function library() {
 const ask = (title, text, ok) => new Promise(done => {
   const d = $("#ask"); $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askOk").textContent = ok;
   d.returnValue = ""; d.onclose = () => done(d.returnValue === "ok"); d.showModal();
+  $("#askOk").onclick = e => { e.preventDefault(); d.close("ok"); done(true); }; // still inside the tap: the iPhone needs one for full screen
 });
 
 // ---- the game
@@ -312,9 +313,20 @@ function size() {
   return { w: W, h: H, fps: 60, kbps: Math.round(W * H * 60 * (near ? 0.13 : 0.06) / 1000) };
 }
 
+// Safari doesn't tell Wi-Fi from mobile data: there, being away from the PC's network is enough to warn.
+const net = navigator.connection;
+let dataOk = false; // the person said yes, until the network changes
+net?.addEventListener?.("change", () => dataOk = false);
+const mayCost = () => mobile && !dataOk && !conn.welcome.near && (net?.type ? net.type === "cellular" : true);
+
 async function play(g, force) {
   const c = conn;
   if (!c || c.closed) return start();
+  if (mayCost()) {
+    const use = (size().kbps * 3600 / 8e6).toFixed(1).replace(".", ",");
+    if (!await ask(net?.type ? "Você está nos dados móveis" : "Você está no Wi-Fi?", `Jogar gasta até ${use} GB por hora. ` + (net?.type ? "No Wi-Fi não gasta o seu plano." : "Nos dados móveis, isso sai do seu plano."), "Jogar assim mesmo")) return;
+    dataOk = true;
+  }
   game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by }; stage.hidden = false;
   if (game.watch && !mobile) sound.play().catch(() => {}); else goFull(); // on a computer, watching stays in its window
   showCard("Abrindo " + g.name + "…"); overlay();
