@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,9 +54,16 @@ func TestSiteWithTestPicture(t *testing.T) {
 		}
 		return out, nil
 	}
+	first := 0
 	w.open = func(d WebDevice, p playRequest, s *webSession) (webStream, error) {
 		time.Sleep(1500 * time.Millisecond) // as a game takes to open
-		f := &fakeStream{stop: make(chan bool)}
+		f, raw := &fakeStream{stop: make(chan bool)}, raw
+		first = cmp.Or(first, p.Kbps)
+		for _, kbps := range []int{1000, 2200, 4500} { // the same picture, lighter, if there are such files
+			if b, err := os.ReadFile(fmt.Sprint(file, "-", kbps)); err == nil && p.Kbps < first && (kbps <= p.Kbps || kbps == 1000) {
+				raw = b
+			}
+		}
 		go f.run(raw, p, s)
 		return f, nil
 	}
@@ -144,6 +152,7 @@ func plain(s string) (string, error) { return s, nil }
 type fakeStream struct {
 	stop chan bool
 	pads int
+	key  atomic.Bool // a whole picture was asked for: the file starts with one
 }
 
 func (f *fakeStream) Pad(p padState) {
@@ -152,7 +161,7 @@ func (f *fakeStream) Pad(p padState) {
 	}
 }
 func (f *fakeStream) Release()      {}
-func (f *fakeStream) NeedKeyframe() { log.Print("keyframe asked") }
+func (f *fakeStream) NeedKeyframe() { log.Print("keyframe asked"); f.key.Store(true) }
 func (f *fakeStream) Stop()         { close(f.stop) }
 
 func (f *fakeStream) run(raw []byte, p playRequest, s *webSession) {
@@ -162,9 +171,20 @@ func (f *fakeStream) run(raw []byte, p playRequest, s *webSession) {
 	pics := bytes.Split(raw, aud)[1:]
 	tick := time.NewTicker(time.Second / 60)
 	defer tick.Stop()
-	start := time.Now()
+	start, holds := time.Now(), []int{}
 	go f.tone(os.Getenv("PRO2SIR_TONE"), s)
 	for i := 0; ; i++ {
+		// as when the game's window moves on a real PC: the picture stops for a while and comes back
+		if at := time.Since(start); os.Getenv("PRO2SIR_HOLD") != "" && (at > 4*time.Second && len(holds) == 0 || at > 14*time.Second && len(holds) == 1) {
+			holds = append(holds, i)
+			s.send(map[string]any{"t": "hold", "on": true})
+			time.Sleep(3 * time.Second)
+			s.send(map[string]any{"t": "hold", "on": false})
+			f.key.Store(true)
+		}
+		if f.key.Swap(false) {
+			i = 0
+		}
 		select {
 		case <-f.stop:
 			return

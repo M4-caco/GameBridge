@@ -429,6 +429,7 @@ type webRequest struct {
 	Kind  string `json:"kind"` // cover: "hero" and "logo" are the game's other pictures
 	What  string `json:"what"` // pc: the setting to change; none = only ask
 	On    bool   `json:"on"`
+	Note  string `json:"note"`
 	Play  playRequest
 }
 
@@ -458,6 +459,7 @@ type webGame struct {
 func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 	defer s.close()
 	var games []webGame
+	notes := 0
 	late := time.NewTimer(25 * time.Second) // through the rendezvous both sides first search for a path
 	defer late.Stop()
 	check := time.NewTicker(time.Second)
@@ -551,6 +553,10 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			if err == nil {
 				keep, night := s.web.app.phoneState()
 				s.send(map[string]any{"t": "pc", "keep": keep, "night": night})
+			}
+		case "note": // how the page is doing: the only way to see what goes on in somebody else's phone
+			if notes++; notes <= 50 {
+				log.Printf("site: %s: %.600q", d.Name, r.Note)
 			}
 		case "icon":
 			var url string

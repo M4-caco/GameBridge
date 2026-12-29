@@ -1,14 +1,17 @@
-// Keeps the page on the phone, so it opens even when the site is down; a newer version is fetched for the next time.
+// Always the newest page, so phones never run an old one; the copy kept here opens it when the site is down or too slow.
 const NAME = "pro2sir";
 const FILES = ["./", "app.js", "relay.js", "style.css", "manifest.json", "icon.png"];
-self.addEventListener("install", e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener("install", e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   const fresh = fetch(e.request, { cache: "no-cache" }).then(async r => {
-    if (r.ok) await (await caches.open(NAME)).put(e.request, r.clone());
+    if (!r.ok) throw new Error(r.status);
+    await (await caches.open(NAME)).put(e.request, r.clone());
     return r;
   });
   e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fresh));
+  const kept = () => caches.match(e.request, { ignoreSearch: true });
+  const late = new Promise(ok => setTimeout(ok, 2000)).then(kept).then(hit => hit || fresh);
+  e.respondWith(Promise.race([fresh, late]).catch(async err => await kept() || Promise.reject(err)));
 });
