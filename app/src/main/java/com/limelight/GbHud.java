@@ -122,7 +122,7 @@ final class GbHud {
     }
 
     // The token itself never travels: see metricsHandler in host/metrics.go.
-    private static String sign(String token, String what) throws java.security.GeneralSecurityException {
+    static String sign(String token, String what) throws java.security.GeneralSecurityException {
         javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
         mac.init(new javax.crypto.spec.SecretKeySpec(token.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
         StringBuilder hex = new StringBuilder();

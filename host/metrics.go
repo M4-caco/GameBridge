@@ -145,7 +145,11 @@ func serveMetrics(a *App) {
 		return
 	}
 	log.Printf("métricas na porta %s", metricsPort)
-	(&http.Server{Handler: metricsHandler(a.metricsToken(), a.Playing, a.phoneState, a.phoneSet), ReadTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}).Serve(ln)
+	mux := http.NewServeMux()
+	mux.Handle("/", metricsHandler(a.metricsToken(), a.Playing, a.phoneState, a.phoneSet))
+	mux.Handle("/art", a.artHandler(a.metricsToken()))
+	mux.Handle("/art/list", a.artHandler(a.metricsToken()))
+	(&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second}).Serve(ln)
 }
 
 // parseNvidiaSmi reads "temperature, utilization" from nvidia-smi's CSV output.

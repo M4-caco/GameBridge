@@ -596,6 +596,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
             case GB_LOGO_CLEAR_ID:
                 GbArt.clearCustom(this, app.app.getAppName(), true);
+                gbArtAt = -60_000; // tell the PC
                 gbArtFor = "";
                 gbShowSelected(true);
                 return true;
@@ -610,6 +611,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
             case GB_BG_CLEAR_ID:
                 GbArt.clearCustom(this, app.app.getAppName(), false);
+                gbArtAt = -60_000; // tell the PC
                 gbArtFor = "";
                 gbShowSelected(true);
                 return true;
@@ -866,6 +868,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if ((requestCode == GB_PICK_BG || logo) && resultCode == RESULT_OK && data != null && data.getData() != null && gbBgFor != null) {
             try {
                 GbArt.setCustom(this, gbBgFor, getContentResolver().openInputStream(data.getData()), logo);
+                gbArtAt = -60_000; // tell the PC
                 gbArtFor = "";
                 gbShowSelected(true);
             } catch (Exception e) {
@@ -935,6 +938,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     // Who is playing on the PC as a guest (PRO2SIR on the PC tells); null = nobody.
     private String gbGuest;
+    private long gbArtAt = -60_000; // when the chosen pictures were last compared with the PC's
     private final Runnable gbAskGuest = new Runnable() {
         @Override
         public void run() {
@@ -942,6 +946,16 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             final String token = computer == null ? null : GbHud.token(p, computer.uuid);
             if (token != null && computer.activeAddress != null) {
                 final String url = GbHud.url(p, computer.activeAddress.address, computer.uuid);
+                if (appGridAdapter != null && android.os.SystemClock.elapsedRealtime() - gbArtAt > 60_000) {
+                    gbArtAt = android.os.SystemClock.elapsedRealtime();
+                    java.util.List<String> names = new java.util.ArrayList<>();
+                    for (int i = 0; i < appGridAdapter.getCount(); i++) names.add(((AppObject) appGridAdapter.getItem(i)).app.getAppName());
+                    GbArt.sync(getApplicationContext(), url.replace("/metrics", ""), token, names, () -> {
+                        if (isFinishing()) return;
+                        gbArtFor = "";
+                        gbShowSelected(true);
+                    });
+                }
                 new Thread(() -> {
                     org.json.JSONObject m = GbHud.fetch(url, token), on = m == null ? null : m.optJSONObject("playing");
                     final String who = on == null ? null : on.optString("who", null);

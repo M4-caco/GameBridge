@@ -29,6 +29,8 @@
 <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.500 7h9a5 5 0 0 1 4.900 4l.9 4.500a2.300 2.300 0 0 1-4 2l-1.800-2h-9l-1.800 2a2.300 2.300 0 0 1-4-2L2.600 11a5 5 0 0 1 4.900-4zM8 9.800v3M6.500 11.300h3M15 12.300h.01M17.500 10.300h.01"/></symbol>
 <symbol id="i-monitor" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 16v4M8 20h8"/></symbol>
 <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 17.500h6M10 20.500h4M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500"/></symbol>
+<symbol id="i-select" viewBox="0 0 24 24"><path d="M4 8h11v8H4zM9 8V5h11v8h-5"/></symbol>
+<symbol id="i-start" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
 <symbol id="i-pc" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.800h.01"/></symbol>
 </svg>
 <div id="art" aria-hidden="true"></div>
@@ -66,7 +68,7 @@
       <p id="gameState"></p>
       <div class="btns"><button class="btn" id="play">Jogar</button><button class="btn ghost" id="endOpen" hidden></button></div>
     </div>
-    <div id="games"></div>
+    <div id="games" tabindex="0" role="listbox" aria-label="Jogos"></div>
     <p id="none" hidden>Nenhum jogo para mostrar ainda. No PC, abra o PRO2SIR → Biblioteca.</p>
     <p id="padState" role="status"></p>
   </section>
@@ -76,6 +78,13 @@
   <video id="video" playsinline autoplay muted disableremoteplayback></video>
   <audio id="sound"></audio>
   <div id="hud" aria-hidden="true" hidden></div>
+  <div id="vpad" hidden aria-hidden="true">
+    <b data-n="6" class="lt">LT</b><b data-n="4" class="lb">LB</b><b data-n="7" class="rt">RT</b><b data-n="5" class="rb">RB</b>
+    <div class="stick l" data-stick="0"><i></i></div><div class="stick r" data-stick="2"><i></i></div>
+    <div class="cross" data-cross><i></i><i></i></div>
+    <div class="face" data-face><b data-k="3">Y</b><b data-k="2">X</b><b data-k="1">B</b><b data-k="0">A</b></div>
+    <b data-n="8" class="mid se"><svg><use href="#i-select"/></svg></b><b data-menu class="mid me"><svg><use href="#logo"/></svg></b><b data-n="9" class="mid st"><svg><use href="#i-start"/></svg></b>
+  </div>
   <div id="over"><div class="sheet">
     <h1 id="overTitle"></h1>
     <p id="overText"></p>
@@ -84,6 +93,7 @@
     <button class="row" id="ovQuality">Imagem <span></span></button>
     <button class="row" id="ovSound">Som <span></span></button>
     <button class="row" id="ovBar">Barra no jogo <span></span></button>
+    <button class="row" id="ovPad">Controle na tela <span></span></button>
     <h2>Sair</h2>
     <button class="row" id="leave">Voltar aos jogos <span>este continua aberto no PC</span></button>
     <button class="row danger" id="end" hidden>Fechar o jogo</button>

@@ -9,7 +9,7 @@ const { chromium } = require("playwright-core");
   p.on("console", m => console.log("page:", m.text())); p.on("pageerror", e => console.log("page error:", e.message));
   await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], index: 0, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
   await p.goto(link);
-  const ready = () => p.waitForSelector("#library:not([hidden]) .game, #help:not([hidden])", { timeout: 40000 });
+  const ready = () => p.waitForSelector("#library:not([hidden]) [aria-current=true], #help:not([hidden])", { timeout: 40000 });
   await ready();
   if ((await p.textContent("#helpTitle")).startsWith("Este link é para mandar")) { // this browser is on the PC itself
     console.log("OWN PC"); await p.click("#retry"); await p.waitForSelector("#help", { state: "hidden" }); await ready();
@@ -18,10 +18,10 @@ const { chromium } = require("playwright-core");
   console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
   if (step === "list") return ctx.close();
   const open = async which => { // the first tap picks a game that isn't in the middle yet
-    const picked = await p.getAttribute(which + " >> nth=0", "aria-current"); await p.tap(which + " >> nth=0");
-    if (picked !== "true") await p.tap("#play");
+    await p.evaluate(which => { const g = [...document.querySelectorAll(".game")].find(which.name ? g => g.textContent.includes(which.name) : which.open ? g => g.querySelector("small") : g => g); if (g.getAttribute("aria-current") !== "true") g.click(); }, which);
+    await p.tap("#play");
   };
-  await open(/^(play|quick|end|swap):/.test(step) ? `.game:has-text("${step.split(":")[1]}")` : step === "watch" ? ".game:has(small)" : ".game"); // the open one, or the first one: Jogo Teste
+  await open({ name: step.split(":")[1], open: step === "watch" }); // the open one, or the first one: Jogo Teste
   if (step.startsWith("swap:")) { await p.waitForSelector("#ask[open]", { timeout: 20000 }); console.log("ASKED", await p.textContent("#askText")); await p.click("#askOk"); }
   await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 90000 });
   await p.evaluate(() => { window.held = 1; });
@@ -31,7 +31,7 @@ const { chromium } = require("playwright-core");
   console.log("STILL", JSON.stringify(await at()));
   await p.screenshot({ path: profile + ".png" });
   if (step === "reload") { // in the middle of the game: the page comes back and gets the game again
-    await p.reload(); await p.waitForSelector(".game", { timeout: 40000 }); await open(".game");
+    await p.reload(); await p.waitForSelector(".game", { timeout: 40000 }); await open({});
     await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 60000 });
     console.log("RELOADED", JSON.stringify(await at()));
   }

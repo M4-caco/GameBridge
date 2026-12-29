@@ -214,3 +214,6 @@ func ensureCovers(cfgPath, steamRoot string, games []Game) {
 // noCoverMark remembers "no cover found". Its name changes when new cover sources are added, so games
 // that had none get another try (v2: Steam store lookup by name).
 const noCoverMark = ".nocover-v2"
+
+// ownCoverMark is next to a cover the owner chose.
+const ownCoverMark = ".own"

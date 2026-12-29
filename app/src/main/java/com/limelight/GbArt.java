@@ -108,13 +108,108 @@ final class GbArt {
             f.delete();
             throw new Exception("not an image");
         }
+        auto(f).delete();
         backup(ctx, f);
         MEMORY.evictAll();
+    }
+
+    private static File auto(File f) {
+        return new File(f.getPath() + ".auto");
+    }
+
+    /**
+     * Makes this phone and the PC have the same chosen backgrounds and logos: for each one the newest choice wins, going
+     * back to the automatic one included. Runs in the background; changed is called when something new came from the PC.
+     */
+    static void sync(final Context ctx, final String base, final String token, final java.util.List<String> names, final Runnable changed) {
+        POOL.execute(() -> {
+            boolean news = false;
+            try {
+                if (!restoreTried) {
+                    restoreTried = true;
+                    restore(ctx);
+                }
+                JSONObject pc = new JSONObject(new String(call(base, token, "GET", "/art/list", null), "UTF-8"));
+                for (String name : names) {
+                    JSONObject its = pc.optJSONObject(name);
+                    for (int i = 0; i < 2; i++) {
+                        boolean logo = i == 1;
+                        File f = custom(ctx, name, logo);
+                        String uri = "/art?kind=" + (logo ? "logo" : "hero") + "&name=" + URLEncoder.encode(name, "UTF-8");
+                        long there = its == null ? 0 : its.optLong(logo ? "logo" : "hero"), here = f.exists() ? f.lastModified() : auto(f).lastModified(); // there < 0: back to the automatic one
+                        if (Math.abs(Math.abs(there) - here) < 2000) continue; // some phones keep whole seconds
+                        if (here > Math.abs(there)) {
+                            call(base, token, "POST", uri + "&at=" + here, f.exists() ? small(f, logo) : new byte[0]);
+                            continue;
+                        }
+                        f.getParentFile().mkdirs();
+                        if (there > 0) {
+                            byte[] b = call(base, token, "GET", uri, null);
+                            try (FileOutputStream o = new FileOutputStream(f)) {
+                                o.write(b);
+                            }
+                            auto(f).delete();
+                            f.setLastModified(there);
+                        } else {
+                            f.delete();
+                            new FileOutputStream(auto(f)).close();
+                            auto(f).setLastModified(-there);
+                        }
+                        news = true;
+                    }
+                }
+            } catch (Exception ignored) { // the PC is off, away or not updated yet: next time
+            }
+            if (news) {
+                MEMORY.evictAll();
+                new Handler(Looper.getMainLooper()).post(changed);
+            }
+        });
+    }
+
+    private static byte[] small(File f, boolean logo) {
+        int w = logo ? 800 : 1920;
+        Bitmap b = decode(f, w);
+        if (b.getWidth() > w) b = Bitmap.createScaledBitmap(b, w, Math.max(1, b.getHeight() * w / b.getWidth()), true);
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        b.compress(logo ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90, o);
+        return o.toByteArray();
+    }
+
+    // see artHandler in host/art.go
+    private static byte[] call(String base, String token, String method, String uri, byte[] body) throws Exception {
+        StringBuilder sum = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(body == null ? new byte[0] : body)) sum.append(String.format("%02x", b));
+        HttpURLConnection c = (HttpURLConnection) new URL(base + uri).openConnection();
+        c.setConnectTimeout(3000);
+        c.setReadTimeout(20000);
+        c.setRequestMethod(method);
+        c.setRequestProperty("X-GB-Sign", GbHud.sign(token, method + " " + uri + " " + sum));
+        try {
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setFixedLengthStreamingMode(body.length);
+                c.getOutputStream().write(body);
+            }
+            if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                copy(in, out);
+            }
+            return out.toByteArray();
+        } finally {
+            c.disconnect();
+        }
     }
 
     static void clearCustom(Context ctx, String name, boolean logo) {
         File f = custom(ctx, name, logo);
         f.delete();
+        try {
+            f.getParentFile().mkdirs();
+            new FileOutputStream(auto(f)).close(); // the PC has to know since when
+        } catch (Exception ignored) {
+        }
         unbackup(ctx, f.getName());
         MEMORY.remove(norm(name));
     }
@@ -170,6 +265,7 @@ final class GbArt {
                     copy(i, o);
                 } catch (Exception ignored) {
                 }
+                new File(dir, n).setLastModified(10_000); // an old choice: what the PC has comes first
             }
         } catch (Exception ignored) {
         }

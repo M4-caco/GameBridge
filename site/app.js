@@ -110,6 +110,7 @@ class Connection {
     const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
     if (m.t === "ended") return onEnded(m.msg);
     if (m.t === "hold") return onHold(m.on);
+    if (m.t === "art") return artNews().catch(() => {});
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
     if (!w) return;
@@ -240,10 +241,10 @@ let watchNow = new URLSearchParams(location.search).has("assistir");
 // pictures come from the PC one at a time: covers, and the game's wide picture and logo ("hero", "logo")
 const pictures = new Map(), wanted = [];
 let fetching = false;
-function picture(id, kind = "") {
-  const key = conn.fp + id + kind;
+function picture(g, kind = "", later) {
+  const key = conn.fp + g.id + kind + (kind ? g[kind] : "");
   if (!pictures.has(key)) {
-    pictures.set(key, new Promise(done => wanted[kind ? "unshift" : "push"]({ c: conn, id, kind, done: url => { if (!url) pictures.delete(key); done(url); } })));
+    pictures.set(key, new Promise(done => wanted[kind && !later ? "unshift" : "push"]({ c: conn, id: g.id, kind, done: i => { if (!i) pictures.delete(key); done(i); } })));
     if (!fetching) fetchPictures();
   }
   return pictures.get(key);
@@ -252,75 +253,136 @@ async function fetchPictures() {
   fetching = true;
   for (let w; w = wanted.shift();) {
     while (game && !w.c.closed) await wait(500); // the game needs the connection for itself
-    w.done(w.c.closed ? null : await w.c.ask({ t: "cover", id: w.id, kind: w.kind }).then(b => b && URL.createObjectURL(b), () => null));
+    w.done(w.c.closed ? null : await w.c.ask({ t: "cover", id: w.id, kind: w.kind }).then(b => b && loaded(URL.createObjectURL(b))).catch(() => null));
   }
   fetching = false;
 }
 const loaded = async url => { const i = el("img"); i.alt = ""; i.src = url; await i.decode(); return i; };
-function setArt(img, blurred) { if (img) { img.className = blurred ? "blurred" : ""; } $("#art").replaceChildren(...img ? [img] : []); }
+function setArt(img, blurred) { // the new one fades in over the old one
+  const box = $("#art");
+  if (!img) return box.replaceChildren();
+  if (box.lastChild === img) return;
+  img.className = blurred ? "blurred" : ""; box.append(img);
+  setTimeout(() => { while (box.lastChild === img && box.firstChild !== img) box.firstChild.remove(); }, 450);
+}
 
 let games = [], chosen = -1;
 async function library() {
   show("library");
   const c = conn;
   ({ games } = await c.ask({ t: "games" }));
-  $("#none").hidden = games.length > 0; $("#info").hidden = !games.length;
+  $("#none").hidden = games.length > 0; $("#info").hidden = $("#games").hidden = !games.length;
   const open = games.find(g => g.close); // left open: it goes on running on the PC
   $("#endOpen").hidden = !open; $("#endOpen").textContent = "Encerrar " + open?.name; $("#endOpen").onclick = () => endGame(open.name);
-  let before = -1;
-  $("#games").replaceChildren(...games.map((g, i) => {
-    const b = el("button"), cover = el("span", g.name.trim()[0]?.toUpperCase());
-    b.className = "game"; cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
+  $("#games").replaceChildren(...games.map(g => {
+    const b = el("div"), cover = el("span", g.name);
+    b.className = "game"; b.setAttribute("role", "option"); cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
     b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", g.by ? "● " + g.by : "● Aberto"));
-    b.onpointerdown = () => before = chosen;
-    b.onfocus = () => choose(i);
-    b.onclick = e => { if (e.detail && before !== i) choose(i); else play(g); }; // a finger first picks, then plays
-    if (g.cover) picture(g.id).then(url => url && loaded(url)).then(img => img && cover.replaceChildren(img)).catch(() => {});
+    if (g.cover) picture(g).then(img => img && cover.replaceChildren(img.cloneNode()));
     return b;
   }));
   const first = games.findIndex(g => g.open), last = games.findIndex(g => g.name === localStorage.getItem("last"));
-  chosen = -1; if (games.length) choose(Math.max(0, first >= 0 ? first : last), true);
-  if (pads().length) $("#games").children[chosen]?.focus({ preventScroll: true });
+  chosen = -1; if (games.length) { pos = target = Math.max(0, first >= 0 ? first : last); choose(); place(); }
+  $("#games").focus({ preventScroll: true });
+  for (const g of games) for (const kind of ["hero", "logo"]) if (g[kind]) picture(g, kind, true); // so going through the list never waits
   if (watchNow) { // opened by "Assistir" in the PC's window
     watchNow = false; const g = games.find(g => g.by);
     if (g) play(g); else toast("Ninguém está jogando agora.");
   }
 }
-function choose(i, jump) {
-  if (i === chosen || !games[i]) return;
+
+// The list goes round, as in the phone's app: pos is where it is (between two games while it moves) and target where it
+// is going. Only position, size and light change, so nothing else on the screen moves.
+let pos = 0, target = 0, moving = 0, drag = null;
+const LIGHT = [1, .72, .42, .18, 0];
+function place() {
+  const row = $("#games"), n = games.length, cards = row.children, w = cards[0]?.offsetWidth, W = row.clientWidth;
+  if (!w) return;
+  for (let i = 0; i < n; i++) {
+    let d = i - pos;
+    if (n > 2) { d = (d % n + n) % n; if (d > n / 2) d -= n; } // the shortest way round
+    const a = Math.abs(d), near = Math.min(a, 1), k = Math.min(Math.floor(a), 3), side = Math.max(-1, Math.min(1, d));
+    let light = a >= 4 ? 0 : LIGHT[k] + (LIGHT[k + 1] - LIGHT[k]) * (a - k);
+    if (n > 2) light *= Math.max(0, Math.min(1, (n / 2 - a) * 2)); // where the two ends meet
+    const s = cards[i].style;
+    s.transform = `translate3d(${W / 2 - w / 2 + d * w * 1.12 + side * w * .22}px,0,0) scale(${1.38 - .43 * near - .05 * Math.max(0, a - 1)})`;
+    s.opacity = light; s.visibility = light < .02 ? "hidden" : "visible"; s.zIndex = 9 - Math.round(a);
+  }
+}
+function roll() {
+  let before = performance.now(); cancelAnimationFrame(moving);
+  const frame = now => {
+    const dt = Math.min(50, now - before); before = now;
+    pos = still.matches || Math.abs(target - pos) < .002 ? target : pos + (target - pos) * (1 - Math.exp(-dt / 75));
+    place(); moving = pos === target || drag?.moved ? 0 : requestAnimationFrame(frame);
+  };
+  moving = requestAnimationFrame(frame);
+}
+function step(by) {
+  if (!games.length) return;
+  target = Math.round(target) + by; if (games.length < 3) target = Math.max(0, Math.min(games.length - 1, target));
+  choose(); roll();
+}
+function choose() {
+  const n = games.length, i = (Math.round(target) % n + n) % n, g = games[i];
+  if (i === chosen) return;
   chosen = i;
-  const g = games[i], row = $("#games"), b = row.children[i];
-  [...row.children].forEach((x, n) => x.setAttribute("aria-current", n === i));
-  center(jump); setTimeout(center, 200); // again once it has grown
-  $("#gameName").replaceChildren(g.name);
+  [...$("#games").children].forEach((x, k) => { x.setAttribute("aria-current", k === i); x.setAttribute("aria-selected", k === i); });
   $("#gameState").textContent = g.by ? g.by + " está jogando agora" : g.open ? "Aberto no PC. Continue de onde parou" : "Pronto para jogar no PC";
   $("#play").textContent = g.by ? "Assistir" : g.open ? "Continuar" : "Jogar"; $("#play").onclick = () => play(g);
+  if (!g.logo) $("#gameName").replaceChildren(g.name);
   dress(g).catch(() => {});
 }
-function center(jump) {
-  const row = $("#games"), b = row.children[chosen];
-  if (b) row.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - row.clientWidth / 2, behavior: jump === true ? "instant" : "smooth" });
+async function dress(g) { // the game's own look behind the list
+  const mine = () => games[chosen] === g && !$("#library").hidden;
+  const logo = g.logo !== 0 && picture(g, "logo"), hero = g.hero !== 0 && picture(g, "hero"); // unknown: a PC not updated yet
+  if (g.logo) {
+    const l = await Promise.race([logo, wait(700)]);
+    if (mine()) { if (l) l.alt = g.name; $("#gameName").replaceChildren(l || g.name); }
+  }
+  await wait(90); if (!mine()) return; // still going through the list
+  const wide = hero && await hero;
+  if (!mine()) return;
+  if (wide && (g.hero || wide.naturalWidth > wide.naturalHeight)) return setArt(wide);
+  const c = g.cover && await picture(g); if (mine()) setArt(c || null, true);
 }
-addEventListener("resize", () => { center(true); setTimeout(center, 250); });
-async function dress(g, again) { // the game's own look behind the list
-  await wait(120); if (games[chosen] !== g) return; // still going through the list
-  const url = await picture(g.id, "hero"), img = url && await loaded(url), wide = img && img.naturalWidth > img.naturalHeight;
-  if (games[chosen] !== g || $("#library").hidden) return;
-  if (wide) setArt(img);
-  else { const c = g.cover && await picture(g.id), i = c && await loaded(c); if (games[chosen] === g) setArt(i || null, true); }
-  const logo = wide && await picture(g.id, "logo"), l = logo && await loaded(logo);
-  if (games[chosen] !== g) return;
-  if (l && l.naturalWidth > l.naturalHeight) { l.alt = g.name; $("#gameName").replaceChildren(l); }
-  if (!wide && !again) { await wait(5000); if (games[chosen] === g && !game) dress(g, true).catch(() => {}); } // the PC may still be getting it
+async function artNews() { // the PC just found more pictures
+  if (game || $("#library").hidden) return;
+  const now = (await conn.ask({ t: "games" })).games;
+  for (const g of games) { const m = now.find(x => x.id === g.id); if (m) { g.hero = m.hero; g.logo = m.logo; } }
+  if (games[chosen]) await dress(games[chosen]);
 }
-let scrolled;
-$("#games").addEventListener("scroll", () => { // dragged by a finger: the one in the middle is it
-  clearTimeout(scrolled);
-  scrolled = setTimeout(() => {
-    const row = $("#games"), mid = row.scrollLeft + row.clientWidth / 2, far = b => Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid), all = [...row.children];
-    if (all.length) choose(all.reduce((best, b, i) => far(b) < far(all[best]) ? i : best, 0));
-  }, 140);
-});
+{
+  const row = $("#games");
+  row.onpointerdown = e => { if (e.button) return; cancelAnimationFrame(moving); moving = 0; drag = { x: e.clientX, from: pos, at: e.timeStamp, last: pos, speed: 0, moved: false }; };
+  row.onpointermove = e => {
+    if (!drag || !drag.moved && Math.abs(e.clientX - drag.x) < 8) return;
+    if (!drag.moved) { drag.moved = true; row.setPointerCapture(e.pointerId); }
+    pos = target = drag.from - (e.clientX - drag.x) / (row.firstChild.offsetWidth * 1.12);
+    if (games.length < 3) pos = target = Math.max(-.3, Math.min(games.length - .7, pos));
+    const dt = e.timeStamp - drag.at; if (dt > 0) { drag.speed = .6 * drag.speed + .4 * (pos - drag.last) / dt; drag.last = pos; drag.at = e.timeStamp; }
+    place(); choose();
+  };
+  const end = e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.moved) { target = Math.round(pos + (e.timeStamp - d.at < 80 ? d.speed * 160 : 0)); row.dragged = true; setTimeout(() => row.dragged = false); }
+    step(0);
+  };
+  row.onpointerup = row.onpointercancel = end;
+  row.onclick = e => {
+    if (row.dragged) return;
+    const i = [...row.children].indexOf(e.target.closest(".game"));
+    if (i === chosen || i < 0 && !e.detail) return play(games[chosen]); // a finger first picks, then plays; A and Enter play
+    if (i < 0) return;
+    let by = i - chosen; const n = games.length; if (n > 2) { if (by > n / 2) by -= n; else if (by < -n / 2) by += n; }
+    step(by);
+  };
+  row.onkeydown = e => { const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (by) { e.preventDefault(); step(by); } else if (e.key === "Enter") play(games[chosen]); };
+  let rolled = 0;
+  row.addEventListener("wheel", e => { e.preventDefault(); const v = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(v) > 3 && e.timeStamp - rolled > 140) { rolled = e.timeStamp; step(Math.sign(v)); } }, { passive: false });
+  addEventListener("resize", place);
+}
 const tick = () => $("#clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 tick(); setInterval(tick, 5000);
 
@@ -390,8 +452,9 @@ async function goFull() {
   menu = false; sound.play().catch(() => {}); // both need a tap
   try {
     if (inFull() || app) return;
+    if (!document.fullscreenEnabled && padOnScreen()) { game.inline = true; return; } // the iPhone's player would cover the controller
     if (document.fullscreenEnabled) { fullForGame = true; await pageFull(); }
-    else video.webkitEnterFullscreen();
+    else { game.inline = false; video.webkitEnterFullscreen(); }
   } catch (e) { console.warn("tela cheia:", e); }
   finally { overlay(); }
 }
@@ -402,13 +465,14 @@ function openMenu() {
   overlay();
 }
 function overlay() {
-  const seen = !game || inFull() || app || (game.watch && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
+  const seen = !game || inFull() || app || game.inline || (game.watch && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
   const live = seen && !menu;
   stage.classList.toggle("live", live);
   $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = !game?.live ? "Abrindo no PC…" : !seen && !document.fullscreenEnabled ? "Para voltar à tela cheia, o iPhone pede um toque na tela." : "";
   if (game && !live && pads().length && !$("#over").contains(document.activeElement)) $("#full").focus();
   $("#full").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
   $("#ovQuality span").textContent = QUALITY[quality()]; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado"; $("#ovBar span").textContent = bar() ? "Ligada" : "Desligada";
+  $("#ovPad").hidden = !touch; $("#ovPad span").textContent = screenPad() ? "Aparece sem controle" : "Desligado";
   $("#hud").hidden = !(game?.live && bar());
 }
 let framesAt = null;
@@ -467,12 +531,14 @@ async function askGame(c, g, force) {
 }
 
 const decoded = async c => [...(await c.pc.getReceivers().find(r => r.track.kind === "video").getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
+let told = false;
 async function whenPicture(c) { // the game's picture takes the card's place when the first new one arrives
   for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) {
     const n = await decoded(c);
     if (game === mine && !game.held && !game.live && n > (c.before || 0)) {
       clearInterval(cardT); video.srcObject = c.media; video.play().catch(() => {});
       game.live = true; overlay();
+      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, em cima, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
     }
   }
 }
@@ -509,8 +575,8 @@ async function onHold(on) { // for a moment there is something else than the gam
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
-video.onclick = () => { sound.play().catch(() => {}); openMenu(); }; // sound may need a click first
-$("#over").onclick = e => { if (e.target.id === "over" && (inFull() || app || game?.watch)) { menu = false; overlay(); } };
+video.onclick = () => { sound.play().catch(() => {}); if (!padOnScreen()) openMenu(); }; // sound may need a click first
+$("#over").onclick = e => { if (e.target.id === "over" && (inFull() || app || game?.watch || game?.inline)) { menu = false; overlay(); } };
 $("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name);
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
@@ -521,7 +587,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---- controllers. A timer, not requestAnimationFrame: that one stops while the iPhone's own player is on screen.
-let seq = 0, lastPads = "", lastSent = 0, exitAt = 0, nav = {};
+let guideWas = false, seq = 0, lastPads = "", lastSent = 0, exitAt = 0, nav = {};
 // The browser may list a controller that isn't one ahead of the real one, and a game listens to the first: the first here
 // is the one whose buttons are used.
 const used = [];
@@ -531,12 +597,35 @@ function pads() {
   const on = used.map(i => all.find(p => p.index === i)).filter(Boolean);
   return on.length ? on.slice(0, 4) : all.slice(0, 1);
 }
+
+// a controller on the screen, for who has none: it is there while no real one is used
+const touch = navigator.maxTouchPoints > 0, screenPad = () => touch && localStorage.getItem("vpad") !== "0";
+const drawn = { index: -1, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+const padOnScreen = () => !!game && !game.watch && screenPad() && !pads().some(p => used.includes(p.index)); // one that was never used may not be a controller
+const players = () => padOnScreen() ? [drawn] : pads();
+for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross], [data-face], [data-menu]")) {
+  const d = e.dataset, press = (n, on) => { const b = drawn.buttons[n]; if (on && !b.pressed) navigator.vibrate?.(8); b.pressed = on; b.value = +on; };
+  let finger = null;
+  const touchAt = ev => { // where the finger is, from the middle: -1 to 1
+    const r = e.getBoundingClientRect(), x = ev ? (ev.clientX - r.left) / r.width * 2 - 1 : 0, y = ev ? (ev.clientY - r.top) / r.height * 2 - 1 : 0;
+    if (d.n) press(d.n, !!ev);
+    else if (d.stick) {
+      const k = Math.max(1, Math.hypot(x, y)); drawn.axes[+d.stick] = x / k; drawn.axes[+d.stick + 1] = y / k;
+      e.firstElementChild.style.transform = `translate(${x / k * 60}%, ${y / k * 60}%)`;
+    } else if (d.cross != null) [[12, y < -.3], [13, y > .3], [14, x < -.3], [15, x > .3]].forEach(([n, on]) => press(n, on));
+    else if (d.face != null) { const n = !ev ? -1 : Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 2 : y > 0 ? 0 : 3; for (const b of e.children) { press(b.dataset.k, +b.dataset.k === n); b.classList.toggle("on", +b.dataset.k === n); } }
+    e.classList.toggle("on", !!ev);
+  };
+  e.onpointerdown = ev => { ev.preventDefault(); sound.play().catch(() => {}); if (d.menu != null) return openMenu(); if (finger != null) return; finger = ev.pointerId; e.setPointerCapture(finger); touchAt(ev); };
+  e.onpointermove = ev => { if (ev.pointerId === finger) touchAt(ev); };
+  e.onpointerup = e.onpointercancel = e.onlostpointercapture = ev => { if (ev.pointerId === finger) { finger = null; touchAt(null); } };
+}
 function sendPads(none) {
-  const list = none ? [] : pads(), v = new DataView(new ArrayBuffer(2 + 15 * list.length));
+  const list = none ? [] : players(), v = new DataView(new ArrayBuffer(2 + 15 * list.length));
   const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
   list.forEach((p, i) => {
     const at = 2 + 15 * i; let bits = 0;
-    p.buttons.forEach((b, n) => { if (n < 17 && b.pressed) bits |= 1 << n; });
+    p.buttons.forEach((b, n) => { if (n < 16 && b.pressed) bits |= 1 << n; });
     v.setUint8(at, i); v.setUint32(at + 1, bits >>> 0);
     v.setUint8(at + 5, Math.round((p.buttons[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((p.buttons[7]?.value || 0) * 255));
     [0, 1, 2, 3].forEach(n => v.setInt16(at + 7 + 2 * n, axis(p.axes[n])));
@@ -547,7 +636,12 @@ function sendPads(none) {
   if (conn?.pad.readyState === "open") conn.pad.send(v.buffer);
 }
 setInterval(() => {
-  const p = pads()[0], live = stage.classList.contains("live");
+  const p = players()[0], live = stage.classList.contains("live"), guide = !!p?.buttons[16]?.pressed;
+  if ($("#vpad").hidden === (game && live && padOnScreen())) $("#vpad").hidden = !$("#vpad").hidden;
+  if (guide !== guideWas) { // the controller's home button opens this page's menu, and closes it
+    guideWas = guide;
+    if (guide && game) { if (live) { sendPads(true); nav = held(); openMenu(); } else if (inFull() || app || game.inline) { menu = false; overlay(); } return; }
+  }
   if ($("#padTest").open) {
     showPad(p);
     if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = held(); $("#padTest").close(); }
@@ -556,16 +650,16 @@ setInterval(() => {
   if (game && live) {
     sendPads(); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
     const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
-    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
+    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
     return;
   }
   if (p) navigate(p);
 }, 4);
-const held = () => Object.fromEntries(["a", "b", "y", "up", "down", "left", "right"].map(k => [k, Infinity]));
+const held = () => Object.fromEntries(["a", "b", "y", "up", "down", "left", "right", "l", "r"].map(k => [k, Infinity]));
 const topDialog = () => [...document.querySelectorAll("dialog[open]")].pop();
 function navigate(p) {
   const x = p.axes[0] || 0, y = p.axes[1] || 0, b = n => p.buttons[n]?.pressed;
-  const on = { a: b(0), b: b(1), y: b(3), up: b(12) || y < -.6, down: b(13) || y > .6, left: b(14) || b(4) || x < -.6, right: b(15) || b(5) || x > .6 };
+  const on = { a: b(0), b: b(1), y: b(3), up: b(12) || y < -.6, down: b(13) || y > .6, left: b(14) || x < -.6, right: b(15) || x > .6, l: b(4), r: b(5) };
   const now = performance.now();
   for (const k in on) {
     if (!on[k]) { nav[k] = 0; continue; }
@@ -573,15 +667,17 @@ function navigate(p) {
     if (nav[k] && (once || now < nav[k])) continue;
     nav[k] = now + (nav[k] ? 130 : 350);
     if (k === "a") document.activeElement?.click?.();
-    else if (k === "b") { if (topDialog()) topDialog().close(); else if (game && (inFull() || app)) { menu = false; overlay(); } }
+    else if (k === "b") { if (topDialog()) topDialog().close(); else if (game && (inFull() || app || game.inline)) { menu = false; overlay(); } }
     else if (k === "y") { if (!game && !topDialog() && !$("#library").hidden) $("#gear").click(); }
+    else if ("lr".includes(k)) { if (!game && !topDialog()) step(k === "l" ? -1 : 1); }
     else move(k);
   }
 }
 function move(dir) {
-  const all = [...document.querySelectorAll("button, select, input")].filter(e => e.getClientRects().length && (topDialog() || (game ? $("#over") : document.body)).contains(e));
+  if (document.activeElement === $("#games") && (dir === "left" || dir === "right")) return step(dir === "left" ? -1 : 1);
+  const all = [...document.querySelectorAll("button, select, input, #games")].filter(e => e.getClientRects().length && (topDialog() || (game ? $("#over") : document.body)).contains(e));
   const now = document.activeElement, from = all.includes(now) ? now.getBoundingClientRect() : null;
-  if (!from) return (topDialog() || game ? all[0] : $("#games").children[chosen] || all[0])?.focus({ preventScroll: true });
+  if (!from) return (topDialog() || game ? all[0] : $("#games"))?.focus({ preventScroll: true });
   const v = dir === "up" || dir === "down", sign = dir === "up" || dir === "left" ? -1 : 1;
   const mid = r => [r.left + r.width / 2, r.top + r.height / 2], [fx, fy] = mid(from);
   let best = null, bestD = Infinity;
@@ -589,9 +685,9 @@ function move(dir) {
     const [ex, ey] = mid(e.getBoundingClientRect()), ahead = (v ? ey - fy : ex - fx) * sign, side = Math.abs(v ? ex - fx : ey - fy);
     if (ahead > 8 && ahead + side * 3 < bestD) { best = e; bestD = ahead + side * 3; }
   }
-  best?.focus({ preventScroll: true }); if (!best?.matches(".game")) best?.scrollIntoView({ block: "nearest" });
+  best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
 }
-const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     L1 R1  Trocar     Y  Configurações" : mobile ? "Ligue o controle por Bluetooth e aperte um botão" : "Ligue um controle neste computador e aperte um botão";
+const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     L1 R1  Trocar     Y  Configurações" : mobile ? "Sem controle ligado: ele aparece na tela durante o jogo" : "Ligue um controle neste computador e aperte um botão";
 addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
 
 // ---- the rest
@@ -620,7 +716,7 @@ async function pickQuality() {
   localStorage.setItem("quality", q); overlay();
   if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard("Ajustando a imagem…"); askGame(c, game.g); }
 }
-$("#ovQuality").onclick = pickQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovBar").onclick = () => flip("bar", !bar());
+$("#ovQuality").onclick = pickQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovBar").onclick = () => flip("bar", !bar()); $("#ovPad").onclick = () => flip("vpad", !screenPad());
 
 const iosPage = navigator.standalone === false; // the iPhone's browser: only the icon on the Home Screen gives the page the whole screen
 $("#fullMenu").hidden = app || !(document.fullscreenEnabled || iosPage);
@@ -655,6 +751,7 @@ function drawTiles() {
     tile("bar", "Barra no jogo", bar() ? "Ligada" : "Desligada", false, () => { flip("bar", !bar()); drawTiles(); }),
     !$("#fullMenu").hidden && tile("full", "Tela cheia", iosPage && !document.fullscreenEnabled ? "Abrir pelo ícone" : document.fullscreenElement ? "Ligada" : "Desligada", !!document.fullscreenElement, () => $("#fullMenu").click()),
     tile("pad", "Controle", pads().length ? "Conectado" : "Não encontrado", false, () => $("#padTest").showModal()),
+    touch && tile("pad", "Controle na tela", screenPad() ? "Aparece sem controle" : "Desligado", false, () => { flip("vpad", !screenPad()); drawTiles(); }),
     pcSays && tile("monitor", "Manter monitor ligado", pcSays.keep ? "Ligado" : "Desliga no jogo", pcSays.keep, change("keep")),
     pcSays && tile("light", "Luzes do PC", pcSays.night ? "Apagam no jogo" : "Ficam acesas", pcSays.night, change("night")),
     tile("pc", "Este PC", conn?.welcome.pc || "", false, async () => {

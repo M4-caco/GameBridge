@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -289,7 +290,23 @@ func (a *App) SetTitle(key, title string) error {
 	if len(title) > 100 {
 		return errors.New("nome longo demais")
 	}
-	return a.setMeta(key, func(m *GameMeta) { m.Title = title })
+	name := func() string {
+		games, _ := scanAll(a.Cfg())
+		for _, g := range games {
+			if g.Key() == key {
+				return g.Name
+			}
+		}
+		return ""
+	}
+	was := name()
+	if err := a.setMeta(key, func(m *GameMeta) { m.Title = title }); err != nil {
+		return err
+	}
+	if now := name(); was != "" && now != "" && now != was {
+		moveArt(a.path, was, now)
+	}
+	return nil
 }
 
 // knownEmulators are Switch emulator executables found when the user picks a whole folder.
@@ -399,15 +416,15 @@ func (a *App) RemoveEmulator(i int) error {
 	})
 }
 
-// SetCover replaces a game's cover with an image file chosen by the user.
-func (a *App) SetCover(key, imagePath string) error {
-	f, err := os.Open(imagePath)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
+// SetCover replaces a game's cover; no picture = back to the automatic one, which the next sync gets.
+func (a *App) SetCover(key string, img []byte) error {
 	dst := coverPath(a.path, key)
-	if err := saveCover(dst, f); err != nil {
+	if len(img) == 0 {
+		os.Remove(dst)
+		os.Remove(dst + ownCoverMark)
+	} else if err := saveCover(dst, bytes.NewReader(img)); err != nil {
+		return err
+	} else if err := os.WriteFile(dst+ownCoverMark, nil, 0o600); err != nil {
 		return err
 	}
 	os.Remove(dst + noCoverMark)

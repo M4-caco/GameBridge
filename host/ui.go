@@ -34,9 +34,13 @@ var done = map[string]bool{"ok": true} // the answer of actions with nothing els
 
 // with makes a handler that decodes the request's JSON body into T.
 func with[T any](h func(in T) (any, error)) func(*http.Request) (any, error) {
+	return withUpTo(64<<10, h)
+}
+
+func withUpTo[T any](size int64, h func(in T) (any, error)) func(*http.Request) (any, error) {
 	return func(r *http.Request) (any, error) {
 		var in T
-		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(&in); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, size)).Decode(&in); err != nil {
 			return nil, err
 		}
 		return h(in)
@@ -103,6 +107,14 @@ func (u *UI) Handler() http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, coverPath(u.app.path, r.URL.Query().Get("k"))) // key is hashed: no path traversal
+	})
+	mux.HandleFunc("GET /art", func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); u.ok(q.Get("t")) {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFile(w, r, artFile(u.app.path, q.Get("kind"), q.Get("n")))
+			return
+		}
+		http.Error(w, "acesso negado", http.StatusForbidden)
 	})
 	api := func(pattern string, h func(r *http.Request) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -247,20 +259,25 @@ func (u *UI) Handler() http.Handler {
 		type item struct {
 			Name, Source, Exe, Key string
 			OnPhone, Hidden        bool
-			Cover                  int64 // cover file mtime, 0 = none (also busts the <img> cache)
+			Cover, Hero, Logo      int64    // file mtimes, 0 = none (also busts the <img> cache)
+			Own                    []string // the ones the owner chose
 		}
-		custom := map[string]string{}
-		for _, g := range c.CustomGames {
-			custom[g.Name] = g.Exe
-		}
-		out := []item{}
+		out, names := []item{}, []string{}
 		for _, g := range games {
-			it := item{Name: g.Name, Source: g.Source, Exe: custom[g.Name], Key: g.Key(), OnPhone: inSun[g.Name], Hidden: c.Games[g.Key()].Hidden}
+			it := item{Name: g.Name, Source: g.Source, Exe: map[bool]string{true: g.ID}[g.Source == "Custom"], Key: g.Key(), OnPhone: inSun[g.Name], Hidden: c.Games[g.Key()].Hidden}
 			if st, err := os.Stat(coverPath(u.app.path, g.Key())); err == nil {
 				it.Cover = st.ModTime().UnixMilli()
 			}
+			it.Hero, it.Logo = stamp(artFile(u.app.path, "hero", g.Name)), stamp(artFile(u.app.path, "logo", g.Name))
+			for kind, p := range map[string]string{"cover": coverPath(u.app.path, g.Key()) + ownCoverMark, "hero": ownArt(u.app.path, "hero", g.Name), "logo": ownArt(u.app.path, "logo", g.Name)} {
+				if fileExists(p) {
+					it.Own = append(it.Own, kind)
+				}
+			}
+			names = append(names, g.Name)
 			out = append(out, it)
 		}
+		go ensureArt(u.app.path, names)
 		warn := []string{}
 		for _, e := range errs {
 			warn = append(warn, e.Error())
@@ -310,12 +327,14 @@ func (u *UI) Handler() http.Handler {
 	}) error {
 		return u.thenSync(u.app.SetHidden(in.Key, in.Hidden))
 	}))
-	api("POST /api/games/cover", with(func(in struct{ Key string }) (any, error) {
-		p, ok := pickImage()
-		if !ok {
-			return map[string]bool{"picked": false}, nil
+	api("POST /api/games/art", withUpTo(8<<20, func(in struct { // without a picture: back to the automatic one
+		Key, Name, Kind string
+		Image           []byte
+	}) (any, error) {
+		if in.Kind == "cover" {
+			return done, u.thenSync(u.app.SetCover(in.Key, in.Image))
 		}
-		return map[string]bool{"picked": true}, u.thenSync(u.app.SetCover(in.Key, p))
+		return done, setArt(u.app.path, in.Kind, in.Name, in.Image, time.Now())
 	}))
 	api("POST /api/games/rename", act(func(in struct{ Key, Title string }) error { return u.thenSync(u.app.SetTitle(in.Key, in.Title)) }))
 	api("POST /api/emulators/add", func(r *http.Request) (any, error) {

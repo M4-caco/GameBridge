@@ -43,7 +43,6 @@ func installHostParts(map[string]bool) error                             { retur
 func checkParts() pcParts                                                { return pcParts{} }
 func hideWindow(*exec.Cmd)                                               {}
 func stableIPv6() string                                                 { return "" }
-func pickImage() (string, bool)                                          { return "", false }
 func installedApps() []InstalledApp                                      { return nil }
 func virtualAudioDevices() (bool, bool)                                  { return false, false }
 func applyNight(Night, bool) error                                       { return nil }

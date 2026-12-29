@@ -113,17 +113,14 @@ func TestCoverSaveAndHide(t *testing.T) {
 	img.Set(1, 1, color.RGBA{255, 106, 0, 255})
 	var b bytes.Buffer
 	jpeg.Encode(&b, img, nil)
-	src := filepath.Join(t.TempDir(), "capa.jpg")
-	os.WriteFile(src, b.Bytes(), 0o644)
-	if err := app.SetCover("Epic:Hogwarts", src); err != nil {
+	if err := app.SetCover("Epic:Hogwarts", b.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := os.ReadFile(coverPath(app.path, "Epic:Hogwarts"))
 	if !bytes.HasPrefix(out, []byte("\x89PNG")) {
 		t.Fatal("cover not stored as PNG")
 	}
-	os.WriteFile(src, []byte("not an image"), 0o644)
-	if err := app.SetCover("Epic:Hogwarts", src); err == nil {
+	if err := app.SetCover("Epic:Hogwarts", []byte("not an image")); err == nil {
 		t.Fatal("garbage accepted as cover")
 	}
 	app.SetHidden("Steam:123", true)

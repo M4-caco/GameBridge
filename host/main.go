@@ -37,18 +37,18 @@ func scanAll(c Config) ([]Game, []error) {
 	for _, e := range c.Emulators {
 		games = append(games, ScanEmulator(e)...)
 	}
-	for i, g := range games { // user-chosen names
-		games[i].orig = g.Name
-		if t := c.Games[g.Key()].Title; t != "" {
-			games[i].Name = t
-		}
-	}
 	for _, cg := range c.CustomGames {
 		if _, err := os.Stat(cg.Exe); err != nil {
 			errs = append(errs, fmt.Errorf("%s: executável não encontrado (%s)", cg.Name, cg.Exe))
 			continue
 		}
 		games = append(games, CustomToGame(cg))
+	}
+	for i, g := range games { // user-chosen names
+		games[i].orig = g.Name
+		if t := c.Games[g.Key()].Title; t != "" {
+			games[i].Name = t
+		}
 	}
 	sortGames(games)
 	return games, errs

@@ -48,10 +48,6 @@ func pickExe() (string, bool) {
 	return pickFile("Jogos e launchers (*.exe)\x00*.exe\x00", "Escolha o executável do jogo ou launcher")
 }
 
-func pickImage() (string, bool) {
-	return pickFile("Imagens (*.png;*.jpg;*.jpeg)\x00*.png;*.jpg;*.jpeg\x00", "Escolha a capa do jogo (de preferência em pé, 600x900)")
-}
-
 // pickFile shows the native "open file" dialog. filter uses the Win32 "label\0pattern\0" form.
 func pickFile(filterSpec, titleText string) (string, bool) {
 	runtime.LockOSThread() // the dialog runs its own message loop on this thread

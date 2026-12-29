@@ -449,6 +449,8 @@ type webGame struct {
 	By    string `json:"by,omitempty"`    // the guest playing it, for the owner to watch
 	Close bool   `json:"close,omitempty"` // this phone may close it
 	Cover bool   `json:"cover,omitempty"`
+	Hero  int64  `json:"hero"` // when these last changed; 0 = there is none
+	Logo  int64  `json:"logo"`
 	image string
 }
 
@@ -509,19 +511,24 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			err = s.addMedia(r.SDP)
 		case "games":
 			if games, err = s.web.library(d); err == nil {
-				s.send(map[string]any{"t": "games", "games": games})
 				names := make([]string, len(games))
 				for i, g := range games {
 					names[i] = g.Name
+					games[i].Hero, games[i].Logo = stamp(artFile(s.web.app.path, "hero", g.Name)), stamp(artFile(s.web.app.path, "logo", g.Name))
 				}
-				go ensureArt(s.web.app.path, names)
+				s.send(map[string]any{"t": "games", "games": games})
+				go func() {
+					if ensureArt(s.web.app.path, names) {
+						s.send(map[string]any{"t": "art"})
+					}
+				}()
 			}
 		case "cover":
 			for _, g := range games {
 				if g.ID == r.ID {
 					switch r.Kind {
 					case "hero", "logo":
-						g.image = artPath(s.web.app.path, r.Kind, g.Name)
+						g.image = artFile(s.web.app.path, r.Kind, g.Name)
 					}
 					s.sendCover(g)
 				}
