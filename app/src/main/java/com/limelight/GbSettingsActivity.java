@@ -290,6 +290,7 @@ public class GbSettingsActivity extends Activity {
                     toggle(GbHud.LABELS[i], null, GbHud.shown(prefs, key), on -> prefs.edit().putBoolean(key, on).apply());
                 }
                 note("Durante o jogo isso também muda no menu do jogo (Voltar, Guide ou segure Select). A temperatura da CPU precisa do LibreHardwareMonitor no PC.");
+                button("Histórico de jogo", () -> GbHistory.show(this));
                 break;
             case PAD:
                 String touch = prefs.getString(Game.GB_TOUCH, "direct");

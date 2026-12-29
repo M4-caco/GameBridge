@@ -123,6 +123,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private GbHud gbHud;
     private volatile GbAdapt gbAdapt; // null: adaptive quality is off
     private int gbAdaptTarget;
+    private long gbHistId = -2; // the history session this stream writes; -2 = none (handed over or not started)
     private final android.os.Handler gbHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private KeyEvent gbSelectDown;     // Select held: short press goes to the PC, long press opens the bar menu
     private boolean gbSelectMenuOpened;
@@ -230,7 +231,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
         android.content.SharedPreferences gbPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
-        String gbQ = gbPrefs.getString(GB_QUALITY, "auto");
+        String gbGame = getIntent().getStringExtra(EXTRA_APP_NAME), gbPc = getIntent().getStringExtra(EXTRA_PC_UUID);
+        GbProfiles.apply(gbPrefs, gbPc, gbGame, prefConfig); // this game's own resolution and FPS, if it has them
+        String gbQ = GbProfiles.quality(gbPrefs, gbPc, gbGame, gbPrefs.getString(GB_QUALITY, "auto"));
         gbApplyQuality(prefConfig, gbQ, ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
         gbAdaptTarget = prefConfig.bitrate;
         int gbAdapted = getIntent().getIntExtra(GB_ADAPT_KBPS, 0); // a lower bitrate picked by GbAdapt before reopening
@@ -1074,6 +1077,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        GbHistory.end(gbHistId);
         if (gbLoading != null) {
             gbLoading.dismiss();
         }
@@ -2510,6 +2514,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
+                int vf = decoderRenderer.getActiveVideoFormat();
+                gbHistId = GbHistory.begin(Game.this, getIntent().getStringExtra(EXTRA_APP_NAME), prefConfig.width, prefConfig.height, prefConfig.fps, prefConfig.bitrate,
+                        (vf & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : (vf & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264",
+                        com.limelight.utils.NetHelper.isMobileData(Game.this) ? "Dados móveis" : "Wi-Fi");
 
                 // The activity state could have changed before our runnable was scheduled
                 if (isFinishing() || isDestroyed()) {
@@ -2836,6 +2844,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void gbReconnect(int adaptKbps) {
         final Intent again = new Intent(getIntent());
+        GbHistory.resumeNext = true; // the reopened stream goes on with this history session
+        gbHistId = -2;
         if (adaptKbps > 0) again.putExtra(GB_ADAPT_KBPS, adaptKbps);
         else again.removeExtra(GB_ADAPT_KBPS);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
@@ -2967,6 +2977,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs, float lossPct, int rxKbps) {
         if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs, lossPct, rxKbps);
+        GbHistory.sample(fps, onePercentLow, pingMs, lossPct, rxKbps);
         GbAdapt a = gbAdapt;
         if (a != null && connected) {
             int kbps = a.step(android.os.SystemClock.uptimeMillis(), lossPct, pingMs, fps, prefConfig.fps, rxKbps);
@@ -2985,6 +2996,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         String mbps = String.format(java.util.Locale.ROOT, "%.0f Mbps", kbps / 1000f);
         Toast.makeText(this, kbps < prefConfig.bitrate ? "Conexão instável: qualidade baixa para " + mbps : "Conexão melhorou: qualidade sobe para " + mbps,
                 Toast.LENGTH_LONG).show();
+        GbHistory.event("qualidade " + mbps);
         gbReconnect(kbps >= gbAdaptTarget ? 0 : kbps);
     }
 
