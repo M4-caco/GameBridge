@@ -157,6 +157,10 @@
             android:name=".GbSettingsActivity"
             android:screenOrientation="sensorLandscape"
             android:label="Configurações" />
+        <activity
+            android:name=".GbPadsActivity"
+            android:screenOrientation="sensorLandscape"
+            android:label="Controles conectados" />
         <!-- QR scanner: allow portrait (the library forces landscape) -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"

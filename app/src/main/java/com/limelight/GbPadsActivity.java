@@ -1,0 +1,161 @@
+package com.limelight;
+
+import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.limelight.binding.input.ControllerHandler;
+import com.limelight.utils.UiHelper;
+
+import java.util.Locale;
+
+/**
+ * Connected controllers and a live tester: what Android receives from each button, stick and trigger, before the
+ * app's own mapping. Every button is tested here, B included, so leaving is: hold B, or touch "Voltar".
+ */
+public class GbPadsActivity extends Activity {
+    private GbPadView pad;
+    private TextView list, last;
+    private long bDownAt;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        UiHelper.gbImmersive(this);
+        float dp = getResources().getDisplayMetrics().density;
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundResource(R.drawable.gb_home_bg);
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setPadding(px(36), px(22), px(36), px(18));
+        root.addView(all);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(text("Controles conectados", 18, true, GbSheet.TEXT));
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        TextView back = text("Segure B  Voltar", 12, true, 0x99FFFFFF);
+        back.setPadding(px(12), px(8), px(4), px(8));
+        back.setOnClickListener(v -> finish());
+        top.addView(back);
+        all.addView(top);
+
+        LinearLayout body = new LinearLayout(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
+        blp.topMargin = px(14);
+        all.addView(body, blp);
+
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(px(18), px(14), px(18), px(14));
+        side.setBackground(glass(px(20)));
+        list = text("", 13, false, GbSheet.TEXT);
+        side.addView(list);
+        last = text("Aperte qualquer botão do controle.", 13, true, GbSheet.ORANGE);
+        last.setPadding(0, px(14), 0, 0);
+        side.addView(last);
+        body.addView(side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+
+        pad = new GbPadView(this);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3);
+        plp.leftMargin = px(12);
+        pad.setBackground(glass(px(20)));
+        body.addView(pad, plp);
+
+        setContentView(root);
+        listDevices();
+    }
+
+    private void listDevices() {
+        StringBuilder sb = new StringBuilder();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d == null || !ControllerHandler.isGameControllerDevice(d) || d.isVirtual()) continue;
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(d.getName());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                sb.append(String.format(Locale.ROOT, "\nID %04x:%04x", d.getVendorId(), d.getProductId()));
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && d.getControllerNumber() > 0) sb.append(" · jogador ").append(d.getControllerNumber());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                android.hardware.BatteryState b = d.getBatteryState();
+                if (b.isPresent() && !Float.isNaN(b.getCapacity())) sb.append(String.format(Locale.ROOT, " · bateria %.0f%%", b.getCapacity() * 100));
+            }
+            sb.append(d.getVibrator().hasVibrator() ? "\nVibra" : "\nSem vibração").append(d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null
+                    || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null ? " · gatilhos analógicos" : " · gatilhos como botão");
+        }
+        list.setText(sb.length() == 0 ? "Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão." : sb);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getDevice() == null || !ControllerHandler.isGameControllerDevice(e.getDevice())) return super.dispatchKeyEvent(e); // phone's own back
+        int k = e.getKeyCode();
+        boolean b = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BACK; // some controllers send B as Back
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() == 0) {
+                pad.down.add(k);
+                if (b) bDownAt = e.getEventTime();
+                last.setText("Último: " + KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "") + (e.getDevice() != null ? " · " + e.getDevice().getName() : ""));
+            }
+        } else if (e.getAction() == KeyEvent.ACTION_UP) {
+            pad.down.remove(k);
+            if (b && e.getEventTime() - bDownAt > 1200) finish();
+        }
+        pad.changed();
+        listDevices(); // a controller may have just connected
+        return true;
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK) return super.dispatchGenericMotionEvent(e);
+        pad.lx = e.getAxisValue(MotionEvent.AXIS_X);
+        pad.ly = e.getAxisValue(MotionEvent.AXIS_Y);
+        pad.rx = e.getAxisValue(MotionEvent.AXIS_Z) != 0 ? e.getAxisValue(MotionEvent.AXIS_Z) : e.getAxisValue(MotionEvent.AXIS_RX);
+        pad.ry = e.getAxisValue(MotionEvent.AXIS_RZ) != 0 ? e.getAxisValue(MotionEvent.AXIS_RZ) : e.getAxisValue(MotionEvent.AXIS_RY);
+        pad.lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+        pad.rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+        pad.hatX = e.getAxisValue(MotionEvent.AXIS_HAT_X);
+        pad.hatY = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+        pad.changed();
+        return true;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) UiHelper.gbImmersive(this);
+    }
+
+    private TextView text(String s, int sp, boolean bold, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        return t;
+    }
+
+    private GradientDrawable glass(int radius) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66303030, 0x55181818});
+        g.setCornerRadius(radius);
+        g.setStroke(Math.max(1, px(1)), 0x24FFFFFF);
+        return g;
+    }
+
+    private int px(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}

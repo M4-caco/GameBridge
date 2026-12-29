@@ -305,6 +305,7 @@ public class GbSettingsActivity extends Activity {
                 info("Menu durante o jogo", "Voltar, Guide ou segure Select");
                 info("Fundo e logo de cada jogo", "Y no jogo → Personalizar");
                 info("Ver outra tela do PC", "Menu do jogo → Trocar de tela");
+                button("Testar controles conectados", () -> startActivity(new Intent(this, GbPadsActivity.class)));
                 break;
             case AWAY:
                 note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");
