@@ -399,13 +399,14 @@ function openMenu() {
   if (!game) return;
   menu = true;
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen(); // the iPhone's player hides everything else
-  overlay(); if (pads().length) $("#full").focus();
+  overlay();
 }
 function overlay() {
   const seen = !game || inFull() || app || (game.watch && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
   const live = seen && !menu;
   stage.classList.toggle("live", live);
-  $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
+  $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = !game?.live ? "Abrindo no PC…" : !seen && !document.fullscreenEnabled ? "Para voltar à tela cheia, o iPhone pede um toque na tela." : "";
+  if (game && !live && pads().length && !$("#over").contains(document.activeElement)) $("#full").focus();
   $("#full").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
   $("#ovQuality span").textContent = QUALITY[quality()]; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado"; $("#ovBar span").textContent = bar() ? "Ligada" : "Desligada";
   $("#hud").hidden = !(game?.live && bar());
@@ -549,17 +550,18 @@ setInterval(() => {
   const p = pads()[0], live = stage.classList.contains("live");
   if ($("#padTest").open) {
     showPad(p);
-    if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = { b: 1 }; $("#padTest").close(); }
+    if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = held(); $("#padTest").close(); }
     return;
   }
   if (game && live) {
-    sendPads();
+    sendPads(); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
     const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
-    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = { a: 1, b: 1 }; if (out) leave(); else { sendPads(true); openMenu(); } }
+    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
     return;
   }
   if (p) navigate(p);
 }, 4);
+const held = () => Object.fromEntries(["a", "b", "y", "up", "down", "left", "right"].map(k => [k, Infinity]));
 const topDialog = () => [...document.querySelectorAll("dialog[open]")].pop();
 function navigate(p) {
   const x = p.axes[0] || 0, y = p.axes[1] || 0, b = n => p.buttons[n]?.pressed;
