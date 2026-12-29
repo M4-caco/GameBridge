@@ -42,9 +42,19 @@ func TestSiteWithTestPicture(t *testing.T) {
 	w.addrs = func() []string { return testAddrs() }
 	w.register = func(d *WebDevice) error { return nil }
 	w.library = func(WebDevice) ([]webGame, error) {
-		return []webGame{{ID: "1", Name: "Jogo de Teste"}, {ID: "2", Name: "Outro Jogo"}}, nil
+		out := []webGame{}
+		for i, name := range []string{"Jogo de Teste", "Outro Jogo", "Vale das Sombras", "Corrida Neon", "Reino Partido", "Estrela Perdida"} {
+			pic := filepath.Join(dir, fmt.Sprint(i, ".jpg")) // made-up covers and wide pictures, if there are any
+			if b, err := os.ReadFile(filepath.Join(dir, fmt.Sprint(i, "-hero.jpg"))); err == nil {
+				os.MkdirAll(filepath.Dir(artPath(app.path, "hero", name)), 0o700)
+				os.WriteFile(artPath(app.path, "hero", name), b, 0o600)
+			}
+			out = append(out, webGame{ID: fmt.Sprint(i + 1), Name: name, Open: i == 1, Close: i == 1, Cover: fileExists(pic), image: pic})
+		}
+		return out, nil
 	}
 	w.open = func(d WebDevice, p playRequest, s *webSession) (webStream, error) {
+		time.Sleep(1500 * time.Millisecond) // as a game takes to open
 		f := &fakeStream{stop: make(chan bool)}
 		go f.run(raw, p, s)
 		return f, nil

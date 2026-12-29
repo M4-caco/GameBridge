@@ -166,7 +166,7 @@ async function ready(c, welcome, pc) {
 }
 
 // ---- screens
-const show = id => ["wait", "help", "library"].forEach(s => $("#" + s).hidden = s !== id);
+const show = id => { ["wait", "help", "library"].forEach(s => $("#" + s).hidden = s !== id); $("#gear").hidden = id !== "library"; if (id !== "library") setArt(null); loader(id === "wait"); };
 const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
 function help(title, text, list = [], retry) {
   $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
@@ -232,35 +232,97 @@ async function start() {
       link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`], start);
   }
   $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
-  await library();
+  await library().catch(e => { if (!conn?.closed) help("O PC não mostrou os jogos", e.message, [], start); });
 }
 
 let watchNow = new URLSearchParams(location.search).has("assistir");
-const covers = new Map();
+
+// pictures come from the PC one at a time: covers, and the game's wide picture and logo ("hero", "logo")
+const pictures = new Map(), wanted = [];
+let fetching = false;
+function picture(id, kind = "") {
+  const key = conn.fp + id + kind;
+  if (!pictures.has(key)) {
+    pictures.set(key, new Promise(done => wanted[kind ? "unshift" : "push"]({ c: conn, id, kind, done: url => { if (!url) pictures.delete(key); done(url); } })));
+    if (!fetching) fetchPictures();
+  }
+  return pictures.get(key);
+}
+async function fetchPictures() {
+  fetching = true;
+  for (let w; w = wanted.shift();) {
+    while (game && !w.c.closed) await wait(500); // the game needs the connection for itself
+    w.done(w.c.closed ? null : await w.c.ask({ t: "cover", id: w.id, kind: w.kind }).then(b => b && URL.createObjectURL(b), () => null));
+  }
+  fetching = false;
+}
+const loaded = async url => { const i = el("img"); i.alt = ""; i.src = url; await i.decode(); return i; };
+function setArt(img, blurred) { if (img) { img.className = blurred ? "blurred" : ""; } $("#art").replaceChildren(...img ? [img] : []); }
+
+let games = [], chosen = -1;
 async function library() {
   show("library");
-  const c = conn, { games } = await c.ask({ t: "games" });
-  $("#none").hidden = games.length > 0;
+  const c = conn;
+  ({ games } = await c.ask({ t: "games" }));
+  $("#none").hidden = games.length > 0; $("#info").hidden = !games.length;
   const open = games.find(g => g.close); // left open: it goes on running on the PC
   $("#endOpen").hidden = !open; $("#endOpen").textContent = "Encerrar " + open?.name; $("#endOpen").onclick = () => endGame(open.name);
-  const tiles = games.map(g => {
-    const b = el("button"), cover = el("div", g.name.trim()[0]?.toUpperCase());
+  let before = -1;
+  $("#games").replaceChildren(...games.map((g, i) => {
+    const b = el("button"), cover = el("span", g.name.trim()[0]?.toUpperCase());
     b.className = "game"; cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
-    b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", g.by ? "● " + g.by + " está jogando. Toque para assistir" : "Aberto agora"));
-    b.onclick = () => play(g);
-    return { g, b, cover };
-  });
-  $("#games").replaceChildren(...tiles.map(t => t.b));
+    b.append(cover, el("b", g.name)); if (g.open) b.append(el("small", g.by ? "● " + g.by : "● Aberto"));
+    b.onpointerdown = () => before = chosen;
+    b.onfocus = () => choose(i);
+    b.onclick = e => { if (e.detail && before !== i) choose(i); else play(g); }; // a finger first picks, then plays
+    if (g.cover) picture(g.id).then(url => url && loaded(url)).then(img => img && cover.replaceChildren(img)).catch(() => {});
+    return b;
+  }));
+  const first = games.findIndex(g => g.open), last = games.findIndex(g => g.name === localStorage.getItem("last"));
+  chosen = -1; if (games.length) choose(Math.max(0, first >= 0 ? first : last), true);
+  if (pads().length) $("#games").children[chosen]?.focus({ preventScroll: true });
   if (watchNow) { // opened by "Assistir" in the PC's window
     watchNow = false; const g = games.find(g => g.by);
     if (g) play(g); else toast("Ninguém está jogando agora.");
   }
-  for (const { g, cover } of tiles) { // one at a time, so a tap on a game never waits behind pictures
-    if (!g.cover) continue;
-    if (!covers.has(g.id)) { while (game && !c.closed) await wait(500); if (c.closed) return; covers.set(g.id, await c.ask({ t: "cover", id: g.id }).then(b => b && URL.createObjectURL(b), () => null)); }
-    if (covers.get(g.id)) { const i = el("img"); i.alt = ""; i.src = covers.get(g.id); cover.replaceChildren(i); }
-  }
 }
+function choose(i, jump) {
+  if (i === chosen || !games[i]) return;
+  chosen = i;
+  const g = games[i], row = $("#games"), b = row.children[i];
+  [...row.children].forEach((x, n) => x.setAttribute("aria-current", n === i));
+  center(jump); setTimeout(center, 200); // again once it has grown
+  $("#gameName").replaceChildren(g.name);
+  $("#gameState").textContent = g.by ? g.by + " está jogando agora" : g.open ? "Aberto no PC. Continue de onde parou" : "Pronto para jogar no PC";
+  $("#play").textContent = g.by ? "Assistir" : g.open ? "Continuar" : "Jogar"; $("#play").onclick = () => play(g);
+  dress(g).catch(() => {});
+}
+function center(jump) {
+  const row = $("#games"), b = row.children[chosen];
+  if (b) row.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - row.clientWidth / 2, behavior: jump === true ? "instant" : "smooth" });
+}
+addEventListener("resize", () => { center(true); setTimeout(center, 250); });
+async function dress(g, again) { // the game's own look behind the list
+  await wait(120); if (games[chosen] !== g) return; // still going through the list
+  const url = await picture(g.id, "hero"), img = url && await loaded(url), wide = img && img.naturalWidth > img.naturalHeight;
+  if (games[chosen] !== g || $("#library").hidden) return;
+  if (wide) setArt(img);
+  else { const c = g.cover && await picture(g.id), i = c && await loaded(c); if (games[chosen] === g) setArt(i || null, true); }
+  const logo = wide && await picture(g.id, "logo"), l = logo && await loaded(logo);
+  if (games[chosen] !== g) return;
+  if (l && l.naturalWidth > l.naturalHeight) { l.alt = g.name; $("#gameName").replaceChildren(l); }
+  if (!wide && !again) { await wait(5000); if (games[chosen] === g && !game) dress(g, true).catch(() => {}); } // the PC may still be getting it
+}
+let scrolled;
+$("#games").addEventListener("scroll", () => { // dragged by a finger: the one in the middle is it
+  clearTimeout(scrolled);
+  scrolled = setTimeout(() => {
+    const row = $("#games"), mid = row.scrollLeft + row.clientWidth / 2, far = b => Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid), all = [...row.children];
+    if (all.length) choose(all.reduce((best, b, i) => far(b) < far(all[best]) ? i : best, 0));
+  }, 140);
+});
+const tick = () => $("#clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+tick(); setInterval(tick, 5000);
 
 const ask = (title, text, ok) => new Promise(done => {
   const d = $("#ask"); $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askOk").textContent = ok;
@@ -277,38 +339,92 @@ let game = null, lock = null;
 // The iPhone lets only a <video> fill the screen, only from a tap, and only once it has a picture. So the video always
 // has one: a black "opening" card, which gives way to the game's own picture without leaving full screen.
 const card = document.createElement("canvas"); card.width = 1280; card.height = 592;
-const cardStream = card.captureStream ? card.captureStream(10) : null;
-function drawCard(text) {
-  const g = card.getContext("2d"); g.fillStyle = "#0F0F0F"; g.fillRect(0, 0, 1280, 592);
-  g.fillStyle = "#FF6A00"; g.fillRect(600, 360, 80, 6);
-  g.fillStyle = "#F2F2F2"; g.font = "700 44px -apple-system, system-ui, sans-serif"; g.textAlign = "center"; g.fillText(text, 640, 310, 1200);
+const cardStream = card.captureStream ? card.captureStream(30) : null;
+
+// the same loading animation as the phone's app: the phone goes into the controller, is held, and leaves
+const paths = { grip: "M8 0h12v36H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z", keysL: "M4.800 10a4.200 4.200 0 1 0 8.400 0 4.200 4.200 0 1 0-8.400 0M4.500 23.500h9v3h-9zM7.500 20.500h3v9h-3z",
+  keysR: "M9.100 6.600a1.900 1.900 0 1 0 3.800 0 1.900 1.900 0 1 0-3.800 0M5.500 10a1.900 1.900 0 1 0 3.800 0 1.900 1.900 0 1 0-3.800 0M12.700 10a1.900 1.900 0 1 0 3.800 0 1.900 1.900 0 1 0-3.800 0M9.100 13.400a1.900 1.900 0 1 0 3.800 0 1.900 1.900 0 1 0-3.800 0M6.800 25a4.200 4.200 0 1 0 8.400 0 4.200 4.200 0 1 0-8.400 0",
+  phone: "M2 0h24a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z", glass: "M2.500 2.500h23v27h-23z", go: "M10.500 11l8 5-8 5z" };
+const shape = {}; for (const k in paths) shape[k] = new Path2D(paths[k]);
+const word = [...document.querySelectorAll("#wordmark path")].map(p => [new Path2D(p.getAttribute("d")), p.getAttribute("fill")]);
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function drawPhone(g, x, y, u) { // u = size of one of the app's units
+  const t = still.matches ? .6 : performance.now() / 2600 % 1, into = ease(t / .32), out = ease((t - .84) / .16), clamp = ease((t - .32) / .12) - ease((t - .74) / .10);
+  const put = (dx, dy, w, h, alpha, flip, list) => { g.save(); g.globalAlpha = alpha; g.translate(x + dx * u, y + dy * u); g.scale(flip ? -2 * u : 2 * u, 2 * u); g.translate(-w / 2, -h / 2); for (const [k, c] of list) { g.fillStyle = c; g.fill(shape[k]); } g.restore(); };
+  put(0, -90 * (1 - into) - 90 * out, 28, 32, Math.min(into, 1 - out), false, [["phone", "#3A3A3A"], ["glass", "#202020"], ["go", "#FF6A00"]]);
+  const gap = 62 - 14 * clamp;
+  put(-gap, 0, 20, 36, 1, false, [["grip", "#FF6A00"], ["keysL", "#1A1A1A"]]);
+  put(gap, 0, 20, 36, 1, true, [["grip", "#FF6A00"]]); put(gap, 0, 20, 36, 1, false, [["keysR", "#1A1A1A"]]);
+}
+let loaderT;
+function loader(on) {
+  clearInterval(loaderT); if (!on) return;
+  const c = $("#loader"), g = c.getContext("2d"), draw = () => { g.clearRect(0, 0, c.width, c.height); drawPhone(g, 300, 240, 3); };
+  draw(); loaderT = setInterval(draw, 33);
+}
+function drawCard(text, name) {
+  const g = card.getContext("2d"); g.fillStyle = "#121212"; g.fillRect(0, 0, 1280, 592);
+  drawPhone(g, 640, 215, 2);
+  g.save(); g.translate(640 - 1134 * .11, 350); g.scale(.22, .22); for (const [p, c] of word) { g.fillStyle = c === "currentColor" ? "#F2F2F2" : c; g.fill(p); } g.restore();
+  g.textAlign = "center"; g.fillStyle = "#F2F2F2"; g.font = "700 38px -apple-system, system-ui, sans-serif"; g.fillText(name, 640, 460, 1200);
+  g.fillStyle = "#A6A6A6"; g.font = "28px -apple-system, system-ui, sans-serif"; g.fillText(text, 640, 505, 1200);
 }
 let cardT;
-function showCard(text) {
-  clearInterval(cardT); drawCard(text); cardT = setInterval(() => drawCard(text), 200); // a still canvas sends no pictures
+function showCard(text, name = game?.name || "") {
+  clearInterval(cardT); drawCard(text, name); cardT = setInterval(() => drawCard(text, name), 33);
   if (video.srcObject !== cardStream) video.srcObject = cardStream;
   video.play().catch(() => {});
 }
 
+// Opened from its icon, the page already has the whole screen: the game plays right in it, with this page's own menu.
+// The same with a browser that lets a page fill the screen. The iPhone's browser lets only the video.
+const app = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
 const inFull = () => !!(document.fullscreenElement || video.webkitDisplayingFullscreen);
+let menu = false, fullForGame = false;
+async function pageFull() {
+  await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+  screen.orientation?.lock?.("landscape").catch(() => {});
+}
 async function goFull() {
-  sound.play().catch(() => {}); // both need a tap
+  menu = false; sound.play().catch(() => {}); // both need a tap
   try {
-    if (inFull()) return;
-    if (document.fullscreenEnabled) { await stage.requestFullscreen({ navigationUI: "hide" }); screen.orientation?.lock?.("landscape").catch(() => {}); }
+    if (inFull() || app) return;
+    if (document.fullscreenEnabled) { fullForGame = true; await pageFull(); }
     else video.webkitEnterFullscreen();
   } catch (e) { console.warn("tela cheia:", e); }
-  overlay();
+  finally { overlay(); }
+}
+function openMenu() {
+  if (!game) return;
+  menu = true;
+  if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen(); // the iPhone's player hides everything else
+  overlay(); if (pads().length) $("#full").focus();
 }
 function overlay() {
-  const live = !game || inFull() || (game.watch && game.live && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
+  const seen = !game || inFull() || app || (game.watch && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
+  const live = seen && !menu;
   stage.classList.toggle("live", live);
   $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
+  $("#full").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
+  $("#ovQuality span").textContent = QUALITY[quality()]; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado"; $("#ovBar span").textContent = bar() ? "Ligada" : "Desligada";
+  $("#hud").hidden = !(game?.live && bar());
 }
+let framesAt = null;
+setInterval(async () => { // the bar: what this device measures
+  if (!game?.live || $("#hud").hidden) return framesAt = null;
+  const now = performance.now(), all = [...(await conn.pc.getStats()).values()], v = all.find(s => s.type === "inbound-rtp" && s.kind === "video"), way = all.find(s => s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime != null);
+  if (!v) return;
+  if (framesAt) {
+    const s = (now - framesAt.now) / 1000;
+    $("#hud").textContent = `FPS ${Math.round((v.framesDecoded - framesAt.frames) / s)}   PING ${way ? Math.round(way.currentRoundTripTime * 1000) + " ms" : "—"}   ${((v.bytesReceived - framesAt.bytes) * 8 / 1e6 / s).toFixed(0)} Mb/s`;
+  }
+  framesAt = { now, frames: v.framesDecoded, bytes: v.bytesReceived };
+}, 1000);
 
 function size() {
   const w = Math.max(screen.width, screen.height) * devicePixelRatio, h = Math.min(screen.width, screen.height) * devicePixelRatio;
-  const q = $("#quality").value, near = conn.welcome.near;
+  const q = quality(), near = conn.welcome.near;
   let k = q === "720" ? 720 / h : q === "1080" || !near ? 1080 / h : 1;
   k = Math.min(k, 1, 3840 / w);
   const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
@@ -329,10 +445,13 @@ async function play(g, force) {
     if (!await ask(net?.type ? "Você está nos dados móveis" : "Você está no Wi-Fi?", `Jogar gasta até ${use} GB por hora. ` + (net?.type ? "No Wi-Fi não gasta o seu plano." : "Nos dados móveis, isso sai do seu plano."), "Jogar assim mesmo")) return;
     dataOk = true;
   }
-  game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by }; stage.hidden = false;
+  game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by, g }; menu = false; stage.hidden = false; localStorage.setItem("last", g.name);
   if (game.watch && !mobile) sound.play().catch(() => {}); else goFull(); // on a computer, watching stays in its window
-  showCard("Abrindo " + g.name + "…"); overlay();
+  showCard("Abrindo no PC…"); overlay();
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
+  askGame(c, g, force);
+}
+async function askGame(c, g, force) {
   try {
     c.send({ t: "play", Play: { game: g.id, force: !!force, watch: !!g.by, ...size() } });
     const { close } = await c.next("playing");
@@ -361,13 +480,14 @@ async function leave(quiet) {
   if (!game) return;
   game = null; clearInterval(cardT);
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (document.fullscreenElement && fullForGame) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
+  fullForGame = menu = false;
   stage.hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
   sendPads(true);
   if (!conn || conn.closed) return;
   if (!quiet) conn.send({ t: "stop" });
   conn.before = [...(await conn.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video")?.framesDecoded || 0;
-  showCard("PRO2SIR");
+  showCard("");
   if (!quiet) library().catch(() => {});
 }
 async function endGame(name) { // closes it on the PC; leaving only stops the picture
@@ -388,7 +508,8 @@ async function onHold(on) { // for a moment there is something else than the gam
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
-video.onclick = () => sound.play().catch(() => {}); video.ondblclick = () => game && goFull(); // sound may need a click first
+video.onclick = () => { sound.play().catch(() => {}); openMenu(); }; // sound may need a click first
+$("#over").onclick = e => { if (e.target.id === "over" && (inFull() || app || game?.watch)) { menu = false; overlay(); } };
 $("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name);
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
@@ -425,29 +546,40 @@ function sendPads(none) {
   if (conn?.pad.readyState === "open") conn.pad.send(v.buffer);
 }
 setInterval(() => {
-  const p = pads()[0];
-  if (game) {
+  const p = pads()[0], live = stage.classList.contains("live");
+  if ($("#padTest").open) {
+    showPad(p);
+    if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = { b: 1 }; $("#padTest").close(); }
+    return;
+  }
+  if (game && live) {
     sendPads();
-    const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed); // LB + RB + Select + Start
-    if (!out) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; leave(); }
+    const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
+    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = { a: 1, b: 1 }; if (out) leave(); else { sendPads(true); openMenu(); } }
     return;
   }
   if (p) navigate(p);
 }, 4);
+const topDialog = () => [...document.querySelectorAll("dialog[open]")].pop();
 function navigate(p) {
-  const x = p.axes[0] || 0, y = p.axes[1] || 0, on = { a: p.buttons[0]?.pressed, up: p.buttons[12]?.pressed || y < -.6, down: p.buttons[13]?.pressed || y > .6, left: p.buttons[14]?.pressed || x < -.6, right: p.buttons[15]?.pressed || x > .6 };
+  const x = p.axes[0] || 0, y = p.axes[1] || 0, b = n => p.buttons[n]?.pressed;
+  const on = { a: b(0), b: b(1), y: b(3), up: b(12) || y < -.6, down: b(13) || y > .6, left: b(14) || b(4) || x < -.6, right: b(15) || b(5) || x > .6 };
   const now = performance.now();
   for (const k in on) {
     if (!on[k]) { nav[k] = 0; continue; }
-    if (nav[k] && (k === "a" || now < nav[k])) continue;
+    const once = ["a", "b", "y"].includes(k);
+    if (nav[k] && (once || now < nav[k])) continue;
     nav[k] = now + (nav[k] ? 130 : 350);
-    if (k === "a") document.activeElement?.click?.(); else move(k);
+    if (k === "a") document.activeElement?.click?.();
+    else if (k === "b") { if (topDialog()) topDialog().close(); else if (game && (inFull() || app)) { menu = false; overlay(); } }
+    else if (k === "y") { if (!game && !topDialog() && !$("#library").hidden) $("#gear").click(); }
+    else move(k);
   }
 }
 function move(dir) {
-  const all = [...document.querySelectorAll("button, select, input")].filter(e => e.offsetParent && (!$("#ask").open || $("#ask").contains(e)));
+  const all = [...document.querySelectorAll("button, select, input")].filter(e => e.getClientRects().length && (topDialog() || (game ? $("#over") : document.body)).contains(e));
   const now = document.activeElement, from = all.includes(now) ? now.getBoundingClientRect() : null;
-  if (!from) return ($(".game") || all[0])?.focus();
+  if (!from) return (topDialog() || game ? all[0] : $("#games").children[chosen] || all[0])?.focus({ preventScroll: true });
   const v = dir === "up" || dir === "down", sign = dir === "up" || dir === "left" ? -1 : 1;
   const mid = r => [r.left + r.width / 2, r.top + r.height / 2], [fx, fy] = mid(from);
   let best = null, bestD = Infinity;
@@ -455,9 +587,9 @@ function move(dir) {
     const [ex, ey] = mid(e.getBoundingClientRect()), ahead = (v ? ey - fy : ex - fx) * sign, side = Math.abs(v ? ex - fx : ey - fy);
     if (ahead > 8 && ahead + side * 3 < bestD) { best = e; bestD = ahead + side * 3; }
   }
-  best?.focus(); best?.scrollIntoView({ block: "nearest" });
+  best?.focus({ preventScroll: true }); if (!best?.matches(".game")) best?.scrollIntoView({ block: "nearest" });
 }
-const padText = () => $("#padState").textContent = pads().length ? "Controle conectado" : mobile ? "Ligue o controle por Bluetooth e aperte um botão" : "Ligue um controle neste computador e aperte um botão";
+const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     L1 R1  Trocar     Y  Configurações" : mobile ? "Ligue o controle por Bluetooth e aperte um botão" : "Ligue um controle neste computador e aperte um botão";
 addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
 
 // ---- the rest
@@ -467,18 +599,82 @@ $("#paste").onsubmit = e => {
   if (!readLink(text)) return toast("Isto não é um link do PRO2SIR.");
   history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); start();
 };
+// ---- settings, as in the phone's app: one tile per subject, with what it is set to now
+const QUALITY = { full: "Tela inteira", 1080: "1080p", 720: "720p" };
+const quality = () => QUALITY[localStorage.getItem("quality")] ? localStorage.getItem("quality") : "full";
+const muted = () => localStorage.getItem("mute") === "1", bar = () => localStorage.getItem("bar") !== "0";
+const flip = (key, on) => { localStorage.setItem(key, on ? "1" : "0"); sound.muted = muted(); overlay(); };
+sound.muted = muted();
+const pick = (title, text, options, now) => new Promise(done => {
+  const d = $("#pick"); $("#pickTitle").textContent = title; $("#pickText").textContent = text;
+  $("#pickList").replaceChildren(...options.map(([k, name]) => {
+    const b = el("button", name); b.className = "row"; if (k === now) b.append(el("span", "✓")); b.onclick = () => { d.close(); done(k); }; return b;
+  }));
+  d.onclose = () => done(null); d.showModal();
+});
+async function pickQuality() {
+  const q = await pick("Imagem", game ? "A imagem volta em instantes; o jogo continua aberto." : "Menos pontos: menos travadas em conexão fraca.", [["full", "Tela inteira (mais nítida)"], ["1080", "1080p"], ["720", "720p (internet lenta)"]], quality());
+  if (!q || q === quality()) return;
+  localStorage.setItem("quality", q); overlay();
+  if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard("Ajustando a imagem…"); askGame(c, game.g); }
+}
+$("#ovQuality").onclick = pickQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovBar").onclick = () => flip("bar", !bar());
+
+const iosPage = navigator.standalone === false; // the iPhone's browser: only the icon on the Home Screen gives the page the whole screen
+$("#fullMenu").hidden = app || !(document.fullscreenEnabled || iosPage);
+$("#fullMenu").onclick = () => iosPage && !document.fullscreenEnabled ? toHome() : document.fullscreenElement ? document.exitFullscreen() : pageFull().catch(() => toast("O navegador não deixou agora."));
 // The Home Screen icon has storage of its own on the iPhone, so it needs a link of its own: it goes in the address the icon keeps.
-$("#iconBtn").hidden = matchMedia("(display-mode: standalone)").matches || navigator.standalone !== false;
-$("#iconBtn").onclick = async () => {
+async function toHome() {
+  if (!conn || conn.closed) return toast("Primeiro conecte ao PC.");
   try {
     const { url } = await conn.ask({ t: "icon" });
     history.replaceState(null, "", url.slice(url.indexOf("#")));
-    await ask("Falta um passo", "Toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”. Abra pelo ícone nos próximos 10 minutos: depois disso ele conecta sozinho sempre.", "Entendi");
+    await ask("Tela cheia desde o menu", "O iPhone só dá a tela toda para quem abre pelo ícone. Toque em Compartilhar (o quadrado com a seta), depois em “Adicionar à Tela de Início”, e abra pelo ícone nos próximos 10 minutos. Depois disso ele conecta sozinho sempre.", "Entendi");
   } catch (e) { toast(e.message || "Não deu certo agora."); }
+}
+
+let pcSays = null; // the PC's own settings, for its owner
+const askPc = (o = {}) => Promise.race([conn.ask({ t: "pc", ...o }), wait(o.what ? 15000 : 2500)]);
+function tile(icon, name, value, on, run) {
+  const b = el("button"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + icon); svg.setAttribute("aria-hidden", "true"); svg.append(use);
+  b.append(svg, el("b", name), el("span", value)); b.className = on ? "on" : ""; b.onclick = run; return b;
+}
+function drawTiles() {
+  const at = [...$("#tiles").children].indexOf(document.activeElement);
+  const change = what => async () => {
+    const was = pcSays; pcSays = { ...was, [what]: !was[what] }; drawTiles();
+    const now = await askPc({ what, on: pcSays[what] }).catch(e => { toast(e.message || "O PC não aceitou."); });
+    pcSays = now || was; drawTiles();
+  };
+  $("#tiles").replaceChildren(...[
+    tile("image", "Imagem", QUALITY[quality()], false, () => pickQuality().then(drawTiles)),
+    tile("sound", "Som", muted() ? "Mudo" : "Ligado", false, () => { flip("mute", !muted()); drawTiles(); }),
+    tile("bar", "Barra no jogo", bar() ? "Ligada" : "Desligada", false, () => { flip("bar", !bar()); drawTiles(); }),
+    !$("#fullMenu").hidden && tile("full", "Tela cheia", iosPage && !document.fullscreenEnabled ? "Abrir pelo ícone" : document.fullscreenElement ? "Ligada" : "Desligada", !!document.fullscreenElement, () => $("#fullMenu").click()),
+    tile("pad", "Controle", pads().length ? "Conectado" : "Não encontrado", false, () => $("#padTest").showModal()),
+    pcSays && tile("monitor", "Manter monitor ligado", pcSays.keep ? "Ligado" : "Desliga no jogo", pcSays.keep, change("keep")),
+    pcSays && tile("light", "Luzes do PC", pcSays.night ? "Apagam no jogo" : "Ficam acesas", pcSays.night, change("night")),
+    tile("pc", "Este PC", conn?.welcome.pc || "", false, async () => {
+      if (!await ask("Esquecer este PC?", "Este " + thing + " deixa de abrir " + conn.welcome.pc + ". Para voltar, peça um link novo.", "Esquecer")) return;
+      const id = hex(conn.fp); conn.close(); conn = null; await forget({ id }); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
+    }),
+  ].filter(Boolean));
+  if (at >= 0) $("#tiles").children[at]?.focus();
+}
+$("#gear").onclick = () => {
+  drawTiles(); $("#settings").showModal(); $("#tiles button").focus();
+  if (!conn.welcome.guest) askPc().then(p => { pcSays = p || null; drawTiles(); }, () => {});
 };
+document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawTiles(); });
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide"];
+function showPad(p) {
+  const on = p ? [...KEYS.filter((_, n) => p.buttons[n]?.pressed), ...Math.hypot(p.axes[0], p.axes[1]) > .3 ? ["Analógico esquerdo"] : [], ...Math.hypot(p.axes[2], p.axes[3]) > .3 ? ["Analógico direito"] : []] : [], sig = on.join();
+  $("#padSay").textContent = p ? "Aperte os botões: eles acendem aqui. Segure B para voltar." : "Nenhum controle encontrado. Ligue por Bluetooth e aperte um botão.";
+  if ($("#padKeys").dataset.on !== sig) { $("#padKeys").dataset.on = sig; $("#padKeys").replaceChildren(...on.map(k => el("b", k))); }
+}
 addEventListener("hashchange", () => { conn?.close(); conn = null; start(); });
-$("#quality").value = localStorage.getItem("quality") || "full";
-$("#quality").onchange = () => localStorage.setItem("quality", $("#quality").value);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 navigator.storage?.persist?.();
 showCard("PRO2SIR");

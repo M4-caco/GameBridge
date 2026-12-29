@@ -277,8 +277,8 @@ func TestCoverFromSteamStoreByName(t *testing.T) {
 				w.WriteHeader(404)
 				return
 			}
-			w.Write([]byte(`{"response":{"store_items":[{"assets":{"asset_url_format":"steam/apps/3405690/abc123/${FILENAME}","library_capsule":"library_600x900.jpg"}}]}}`))
-		case r.URL.Path == "/assets/steam/apps/3405690/abc123/library_600x900.jpg":
+			w.Write([]byte(`{"response":{"store_items":[{"assets":{"asset_url_format":"steam/apps/3405690/abc123/${FILENAME}","library_capsule":"library_600x900.jpg","library_hero":"library_hero.jpg"}}]}}`))
+		case r.URL.Path == "/assets/steam/apps/3405690/abc123/library_600x900.jpg", r.URL.Path == "/assets/steam/apps/3405690/abc123/library_hero.jpg":
 			w.Write(jp.Bytes())
 		default:
 			w.WriteHeader(404)
@@ -297,6 +297,10 @@ func TestCoverFromSteamStoreByName(t *testing.T) {
 	ensureCovers(cfg, "", []Game{{Source: "EA", ID: `C:\fc\FC26.exe`, Name: "EA SPORTS FC™ 26"}})
 	if !fileExists(coverPath(cfg, `EA:C:\fc\FC26.exe`)) {
 		t.Fatal("EA game did not get a cover from the Steam store")
+	}
+	ensureArt(cfg, []string{"EA SPORTS FC™ 26", "Some Unknown Game"})
+	if !fileExists(artPath(cfg, "hero", "EA SPORTS FC™ 26")) || fileExists(artPath(cfg, "hero", "Some Unknown Game")) {
+		t.Fatal("only the game that is in the store has a wide picture")
 	}
 	if id, err := steamAppIDByName("Some Unknown Game"); err == nil {
 		t.Fatalf("unrelated result accepted: %s", id)

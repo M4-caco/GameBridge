@@ -132,9 +132,9 @@ func steamAppIDByName(name string) (string, error) {
 	return "", fmt.Errorf("não encontrado na loja da Steam")
 }
 
-// steamPortraitURL asks the store for the app's current portrait cover. New games keep it under a hashed
-// path that the plain CDN URL doesn't reach.
-func steamPortraitURL(appid string) (string, error) {
+// steamAssetURL asks the store for one of the app's current pictures (library_capsule is the portrait cover). New games
+// keep them under a hashed path that the plain CDN URL doesn't reach.
+func steamAssetURL(appid, asset string) (string, error) {
 	q := fmt.Sprintf(`{"ids":[{"appid":%s}],"context":{"language":"english","country_code":"US"},"data_request":{"include_assets":true}}`, appid)
 	resp, err := coverClient.Get(steamItemsURL + url.QueryEscape(q))
 	if err != nil {
@@ -144,27 +144,27 @@ func steamPortraitURL(appid string) (string, error) {
 	var r struct {
 		Response struct {
 			StoreItems []struct {
-				Assets struct {
-					Format  string `json:"asset_url_format"`
-					Capsule string `json:"library_capsule"`
-				} `json:"assets"`
+				Assets map[string]any `json:"assets"`
 			} `json:"store_items"`
 		} `json:"response"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
 		return "", err
 	}
-	if len(r.Response.StoreItems) == 0 || r.Response.StoreItems[0].Assets.Capsule == "" {
-		return "", fmt.Errorf("sem capa vertical")
+	if len(r.Response.StoreItems) > 0 {
+		a := r.Response.StoreItems[0].Assets
+		format, _ := a["asset_url_format"].(string)
+		if file, _ := a[asset].(string); file != "" {
+			return steamAssetPrefix + strings.Replace(format, "${FILENAME}", file, 1), nil
+		}
 	}
-	a := r.Response.StoreItems[0].Assets
-	return steamAssetPrefix + strings.Replace(a.Format, "${FILENAME}", a.Capsule, 1), nil
+	return "", fmt.Errorf("sem imagem")
 }
 
 // steamCover tries the store's current asset, then the classic CDN paths.
 func steamCover(appid, dst string) error {
 	err := fmt.Errorf("sem capa")
-	if u, e := steamPortraitURL(appid); e == nil {
+	if u, e := steamAssetURL(appid, "library_capsule"); e == nil {
 		if err = download(coverClient, u, dst); err == nil {
 			return nil
 		}

@@ -19,6 +19,7 @@ import (
 	"io"
 	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -82,6 +83,11 @@ func (d WebDevice) ask(https bool, path string, q url.Values) (out serviceAnswer
 	}
 	q.Set("uniqueid", d.ID)
 	resp, err := cl.Get(base + "/" + path + "?" + q.Encode())
+	var dial *net.OpError
+	for i := 0; i < 24 && errors.As(err, &dial) && dial.Op == "dial"; i++ { // it restarts now and then, for a few seconds
+		time.Sleep(500 * time.Millisecond)
+		resp, err = cl.Get(base + "/" + path + "?" + q.Encode())
+	}
 	if err != nil {
 		return out, fmt.Errorf("o serviço de transmissão não respondeu: %w", errors.Unwrap(err))
 	}

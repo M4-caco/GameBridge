@@ -7,7 +7,7 @@ const { chromium } = require("playwright-core");
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" });
   const p = await ctx.newPage();
   p.on("console", m => console.log("page:", m.text())); p.on("pageerror", e => console.log("page error:", e.message));
-  await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
+  await p.addInitScript(() => { window.held = 0; navigator.getGamepads = () => [{ connected: true, axes: [0.5, 0, 0, 0], index: 0, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.held && i === 0, value: 0 })) }]; });
   await p.goto(link);
   const ready = () => p.waitForSelector("#library:not([hidden]) .game, #help:not([hidden])", { timeout: 40000 });
   await ready();
@@ -17,7 +17,11 @@ const { chromium } = require("playwright-core");
   if (step === "refused") { console.log("RESULT", await p.textContent("#helpTitle")); return ctx.close(); }
   console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
   if (step === "list") return ctx.close();
-  await p.tap(/^(play|quick|end|swap):/.test(step) ? `.game:has-text("${step.split(":")[1]}")` : step === "watch" ? ".game:has(small)" : ".game"); // the open one, or the first one: Jogo Teste
+  const open = async which => { // the first tap picks a game that isn't in the middle yet
+    const picked = await p.getAttribute(which + " >> nth=0", "aria-current"); await p.tap(which + " >> nth=0");
+    if (picked !== "true") await p.tap("#play");
+  };
+  await open(/^(play|quick|end|swap):/.test(step) ? `.game:has-text("${step.split(":")[1]}")` : step === "watch" ? ".game:has(small)" : ".game"); // the open one, or the first one: Jogo Teste
   if (step.startsWith("swap:")) { await p.waitForSelector("#ask[open]", { timeout: 20000 }); console.log("ASKED", await p.textContent("#askText")); await p.click("#askOk"); }
   await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 90000 });
   await p.evaluate(() => { window.held = 1; });
@@ -27,7 +31,7 @@ const { chromium } = require("playwright-core");
   console.log("STILL", JSON.stringify(await at()));
   await p.screenshot({ path: profile + ".png" });
   if (step === "reload") { // in the middle of the game: the page comes back and gets the game again
-    await p.reload(); await p.waitForSelector(".game", { timeout: 40000 }); await p.tap(".game");
+    await p.reload(); await p.waitForSelector(".game", { timeout: 40000 }); await open(".game");
     await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 60000 });
     console.log("RELOADED", JSON.stringify(await at()));
   }

@@ -426,6 +426,9 @@ type webRequest struct {
 	Hello hello  `json:"hello"`
 	SDP   string `json:"sdp"`
 	ID    string `json:"id"`
+	Kind  string `json:"kind"` // cover: "hero" and "logo" are the game's other pictures
+	What  string `json:"what"` // pc: the setting to change; none = only ask
+	On    bool   `json:"on"`
 	Play  playRequest
 }
 
@@ -507,10 +510,19 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 		case "games":
 			if games, err = s.web.library(d); err == nil {
 				s.send(map[string]any{"t": "games", "games": games})
+				names := make([]string, len(games))
+				for i, g := range games {
+					names[i] = g.Name
+				}
+				go ensureArt(s.web.app.path, names)
 			}
 		case "cover":
 			for _, g := range games {
 				if g.ID == r.ID {
+					switch r.Kind {
+					case "hero", "logo":
+						g.image = artPath(s.web.app.path, r.Kind, g.Name)
+					}
 					s.sendCover(g)
 				}
 			}
@@ -522,6 +534,16 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			s.stop()
 			if err = s.web.closeGame(d); err == nil {
 				s.send(map[string]any{"t": "close"})
+			}
+		case "pc": // the owner's own settings, as in the phone's app
+			if d.Guest {
+				err = errors.New("só o dono do PC muda isso")
+			} else if r.What != "" {
+				err = s.web.app.phoneSet(r.What, r.On)
+			}
+			if err == nil {
+				keep, night := s.web.app.phoneState()
+				s.send(map[string]any{"t": "pc", "keep": keep, "night": night})
 			}
 		case "icon":
 			var url string
