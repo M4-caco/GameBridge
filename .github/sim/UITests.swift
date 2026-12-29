@@ -25,8 +25,9 @@ final class UITests: XCTestCase {
         for b in ["Continue", "Not Now", "Close"] where safari.buttons[b].exists { safari.buttons[b].tap(); sleep(1) }
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(2)
         safari.open(URL(string: link)!); sleep(5); shot("aberto")
-        if web(safari, "Continuar", 30) == nil { shot("nao-achou"); web(safari, "Tentar de novo", 1)?.tap(); web(safari, "Usar neste", 1)?.tap() }
-        guard let g = web(safari, "Continuar", 30) else { dump(safari, "sem-jogos"); return XCTFail("no library") }
+        func play(_ t: TimeInterval) -> XCUIElement? { web(safari, "Continuar", t) ?? web(safari, "Jogar", 2) ?? web(safari, "Outro Jogo", 2) }
+        if play(25) == nil { shot("nao-achou"); web(safari, "Tentar de novo", 1)?.tap(); web(safari, "Usar neste", 1)?.tap() }
+        guard let g = play(25) else { dump(safari, "sem-jogos"); return XCTFail("no library") }
         sleep(1); g.tap()
         for t in ["1s", "3s", "6s-parado", "9s", "12s"] { usleep(t == "1s" ? 900_000 : 1_900_000); shot(t) }
         sleep(6); shot("depois-da-segunda"); sleep(5); shot("fim"); dump(safari, "full")
