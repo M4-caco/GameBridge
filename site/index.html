@@ -51,6 +51,7 @@
       <h1>Jogos</h1>
       <span id="padState" role="status"></span>
       <label>Imagem <select id="quality"><option value="full">Tela inteira</option><option value="1080">1080p</option><option value="720">720p (internet lenta)</option></select></label>
+      <button class="btn ghost" id="endOpen" hidden></button>
       <button class="btn ghost" id="iconBtn">Pôr na Tela de Início</button>
     </div>
     <div id="games"></div>
@@ -64,7 +65,7 @@
   <div id="over">
     <h1 id="overTitle"></h1>
     <p id="overText"></p>
-    <div class="btns"><button class="btn" id="full">Jogar em tela cheia</button><button class="btn ghost" id="leave">Sair do jogo</button></div>
+    <div class="btns"><button class="btn" id="full">Jogar em tela cheia</button><button class="btn ghost" id="leave">Sair e deixar aberto</button><button class="btn ghost" id="end" hidden>Encerrar jogo</button></div>
   </div>
 </section>
 

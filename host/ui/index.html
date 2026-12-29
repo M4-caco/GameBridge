@@ -291,7 +291,7 @@
 
     <div class="card alert live" id="playing" role="status" hidden>
       <div><div class="t state"><span class="dot ok"></span><span id="playingWho"></span></div><div class="d">Você pode ver a tela do jogo, sem atrapalhar.</div></div>
-      <button class="btn" id="watchBtn">Assistir</button>
+      <button class="btn" id="watchBtn">Assistir</button><button class="btn ghost" id="endBtn">Encerrar jogo</button>
     </div>
 
     <section class="page" id="home">
@@ -874,6 +874,7 @@ $("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
 });
 $("#inviteCopy").onclick = () => copyText(inviteMsg, "Convite copiado");
 $("#inviteCode").onclick = busy("#inviteCode", "Criando…", async () => copyText((await api("/api/invite", { Name: $("#inviteName").value })).code, "Código copiado"));
+$("#endBtn").onclick = async () => await ask({ title: "Encerrar o jogo?", text: "Ele fecha neste PC. O que não foi salvo se perde.", ok: "Encerrar", danger: true }) && busy("#endBtn", "Encerrando…", () => api("/api/playing/end", {}))();
 $("#watchBtn").onclick = busy("#watchBtn", "Abrindo…", () => api("/api/web/watch", {}));
 
 // this PC as the guest: play the games of the PC that sent the invite

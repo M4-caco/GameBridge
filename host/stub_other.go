@@ -23,6 +23,7 @@ func foregroundExe() string                                              { retur
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
 func windowsOpen() []window                                              { return nil }
+func (g *openGame) finish() error                                        { return nil }
 func running(uint32) bool                                                { return false }
 func moveWindow(uintptr, rect, bool) error                               { return errWinOnly }
 func makePrimary(string)                                                 {}

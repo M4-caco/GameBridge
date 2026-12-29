@@ -33,6 +33,11 @@ type window struct {
 	Rect    rect
 }
 
+type process struct {
+	exe     string
+	started time.Time
+}
+
 type display struct {
 	Name             string
 	Rect             rect
@@ -42,7 +47,10 @@ type display struct {
 // openGame is the game last opened from the page, and how to tell its windows from the owner's.
 type openGame struct {
 	id     int
+	name   string
+	by     string    // the device that opened it
 	places []string  // lower case: a folder (ends in \), a program's path, or just a program's name
+	own    []string  // narrower, for closing it: the folder the store installed it in (ends in \), or its program's path
 	since  time.Time // when it was opened; zero: before we were looking
 	home   string    // the owner's main monitor before the game
 
@@ -96,6 +104,17 @@ func (g *openGame) look(screen rect, all []window) (l guestLook) {
 		l.Fit = nil
 	}
 	return l
+}
+
+// ours tells the game's own programs from everything else the owner has open. This one decides what gets closed.
+func (g *openGame) ours(pid uint32, p process) bool {
+	exe := strings.ToLower(p.exe)
+	for _, x := range g.own {
+		if x == exe || strings.HasSuffix(x, `\`) && strings.HasPrefix(exe, x) {
+			return true
+		}
+	}
+	return exe != "" && g.pids[pid] && !p.started.After(g.since.Add(5*time.Minute))
 }
 
 // gone: the game was running and has not been for d.
@@ -265,8 +284,8 @@ func wholePicture(b []byte) bool {
 	}
 }
 
-// placesOf is where the game called name lives.
-func (a *App) placesOf(name string) (places []string) {
+// placesOf is where the game called name lives, and what of it may be closed.
+func (a *App) placesOf(name string) (places, own []string) {
 	add := func(exe string) {
 		exe = strings.ToLower(strings.ReplaceAll(exe, "/", `\`))
 		if slices.Contains(browsers, exe[strings.LastIndex(exe, `\`)+1:]) { // its other windows are the owner's
@@ -284,8 +303,12 @@ func (a *App) placesOf(name string) (places []string) {
 		if g.Name == name {
 			if g.Dir != "" {
 				add(g.Dir + `\`)
+				own = append(own, places[len(places)-1])
 			}
 			add(program(g.Cmd))
+			if p := strings.ToLower(strings.ReplaceAll(program(g.Cmd), "/", `\`)); strings.Contains(p, `:\`) {
+				own = append(own, p)
+			}
 		}
 	}
 	if s, err := a.client(); err == nil {
@@ -297,7 +320,7 @@ func (a *App) placesOf(name string) (places []string) {
 			}
 		}
 	}
-	return places
+	return places, own
 }
 
 // program is the first word of a command line.
@@ -314,6 +337,34 @@ func program(cmd string) string {
 	return p
 }
 
+// mayClose: the owner closes any game; a guest, only the one that this same guest opened.
+func (w *Web) mayClose(d WebDevice, id int) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return !d.Guest || w.game != nil && w.game.id == id && w.game.by == d.ID
+}
+
+// closeGame closes the game that is open on this PC. The service only knows how to close what it started itself, and a
+// store's launcher starts the game in its place: what is left of the game is closed here.
+func (w *Web) closeGame(d WebDevice) error {
+	info, err := d.ask(true, "serverinfo", nil)
+	if err != nil || info.Current == 0 {
+		return err
+	}
+	if !w.mayClose(d, info.Current) {
+		return errOtherGame
+	}
+	g, _ := w.opened(d, info.Current, false)
+	if _, err := d.ask(true, "cancel", nil); err != nil {
+		return err
+	}
+	if g != nil {
+		log.Printf("site: %s encerrou o jogo", d.Name)
+		return g.finish()
+	}
+	return nil
+}
+
 // opened remembers the game that is about to open, or goes back to the one that is.
 func (w *Web) opened(d WebDevice, id int, now bool) (*openGame, error) {
 	w.mu.Lock()
@@ -327,12 +378,13 @@ func (w *Web) opened(d WebDevice, id int, now bool) (*openGame, error) {
 		g = &openGame{id: id, pids: map[uint32]bool{}}
 		for _, a := range list.Apps {
 			if a.ID == id {
-				g.places = w.app.placesOf(a.Title)
+				g.name = a.Title
+				g.places, g.own = w.app.placesOf(a.Title)
 				log.Printf("site: %s abriu %s, que fica em %q", d.Name, a.Title, g.places)
 			}
 		}
 		if now {
-			g.since = time.Now()
+			g.since, g.by = time.Now(), d.ID
 		}
 		for _, d := range displays() {
 			if d.Primary && !d.Virtual {

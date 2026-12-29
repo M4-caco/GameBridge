@@ -273,22 +273,25 @@ func (w *Web) listGames(d WebDevice) ([]webGame, error) {
 		if notGame(a.Title) {
 			continue
 		}
-		out = append(out, webGame{ID: strconv.Itoa(a.ID), Name: a.Title, Open: a.ID == info.Current, By: map[bool]string{true: by}[a.ID == info.Current], Cover: covers[a.Title] != "", image: covers[a.Title]})
+		out = append(out, webGame{ID: strconv.Itoa(a.ID), Name: a.Title, Open: a.ID == info.Current, Close: a.ID == info.Current && w.mayClose(d, a.ID), By: map[bool]string{true: by}[a.ID == info.Current], Cover: covers[a.Title] != "", image: covers[a.Title]})
 	}
 	return out, nil
 }
 
-var errOtherGame = errors.New("o PC está com outro jogo aberto. Peça para o dono fechar")
+var (
+	errOtherGame = errors.New("o PC está com outro jogo aberto. Peça para o dono fechar")
+	errWontClose = errors.New("o jogo não deixou o PRO2SIR fechar. Feche no PC")
+)
 
-// launchVerb says how to get into game id while the PC has current open (0 = none). A guest can never close a game,
-// whatever the page asks for: the service itself would let it.
-func launchVerb(guest bool, current, id int, force bool) (verb string, closeFirst bool, err error) {
+// launchVerb says how to get into game id while the PC has current open (0 = none). Whoever is stuck with it (a guest,
+// and somebody else's game) can't close it, whatever the page asks for: the service itself would let it.
+func launchVerb(stuck bool, current, id int, force bool) (verb string, closeFirst bool, err error) {
 	switch {
 	case current == 0:
 		return "launch", false, nil
 	case current == id:
 		return "resume", false, nil
-	case guest || !force:
+	case stuck || !force:
 		return "", false, errOtherGame
 	}
 	return "launch", true, nil
@@ -304,8 +307,9 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if err != nil {
 		return nil, errors.New("jogo desconhecido")
 	}
-	verb, closeFirst, err := launchVerb(d.Guest, info.Current, id, p.Force)
-	if err == errOtherGame && !d.Guest {
+	mine := w.mayClose(d, info.Current)
+	verb, closeFirst, err := launchVerb(!mine, info.Current, id, p.Force)
+	if err == errOtherGame && mine {
 		name := "Um jogo"
 		if list, err := d.ask(true, "applist", nil); err == nil {
 			for _, a := range list.Apps {
@@ -319,8 +323,10 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 	if err != nil {
 		return nil, err
 	}
+	w.setOpening(true) // from before the other game closes: nothing may tidy up in between
+	defer w.setOpening(false)
 	if closeFirst {
-		if _, err := d.ask(true, "cancel", nil); err != nil {
+		if err := w.closeGame(d); err != nil && err != errWontClose {
 			return nil, err
 		}
 		for i := 0; i < 30 && gamestream.Busy(); i++ { // the phone that was in it is told the game closed
@@ -336,8 +342,6 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 		return nil, gamestream.ErrBusy
 	}
 	var game *openGame
-	w.setOpening(true)
-	defer w.setOpening(false)
 	if d.Guest || verb == "launch" { // before the service restarts: it is what knows where the game is
 		if game, err = w.opened(d, id, verb == "launch"); err != nil && d.Guest {
 			return nil, err

@@ -17,12 +17,13 @@ const { chromium } = require("playwright-core");
   if (step === "refused") { console.log("RESULT", await p.textContent("#helpTitle")); return ctx.close(); }
   console.log("GAMES", JSON.stringify(await p.$$eval(".game b", l => l.map(b => b.textContent))));
   if (step === "list") return ctx.close();
-  await p.tap(/^(play|quick):/.test(step) ? `.game:has-text("${step.split(":")[1]}")` : step === "watch" ? ".game:has(small)" : ".game"); // the open one, or the first one: Jogo Teste
+  await p.tap(/^(play|quick|end|swap):/.test(step) ? `.game:has-text("${step.split(":")[1]}")` : step === "watch" ? ".game:has(small)" : ".game"); // the open one, or the first one: Jogo Teste
+  if (step.startsWith("swap:")) { await p.waitForSelector("#ask[open]", { timeout: 20000 }); console.log("ASKED", await p.textContent("#askText")); await p.click("#askOk"); }
   await p.waitForFunction(() => document.querySelector("#stage").classList.contains("live") && document.querySelector("#video").videoWidth !== 1280, null, { timeout: 90000 });
   await p.evaluate(() => { window.held = 1; });
   const at = () => p.evaluate(() => { const v = document.querySelector("#video"), q = v.getVideoPlaybackQuality(); return { w: v.videoWidth, h: v.videoHeight, frames: q.totalVideoFrames, full: !!document.fullscreenElement, sound: !document.querySelector("#sound").paused }; });
   console.log("PLAYING", JSON.stringify(await at()), await p.textContent("#overTitle"));
-  await p.waitForTimeout(step === "reload" ? 45000 : step === "watch" ? 4000 : step.startsWith("quick") ? 1000 : 12000); // e2e_test.go looks at the PC's virtual controller and screen meanwhile
+  await p.waitForTimeout(step === "reload" ? 45000 : step === "watch" ? 4000 : /^(quick|end|swap):/.test(step) ? 1000 : 12000); // e2e_test.go looks at the PC's virtual controller and screen meanwhile
   console.log("STILL", JSON.stringify(await at()));
   await p.screenshot({ path: profile + ".png" });
   if (step === "reload") { // in the middle of the game: the page comes back and gets the game again
@@ -31,6 +32,12 @@ const { chromium } = require("playwright-core");
     console.log("RELOADED", JSON.stringify(await at()));
   }
   await p.evaluate(() => document.exitFullscreen().catch(() => {})); await p.waitForTimeout(500);
+  if (step.startsWith("end:")) { // back in the list, with the game still open; then closed on the PC, from the list
+    await p.click("#leave"); await p.waitForSelector("#endOpen:not([hidden])"); console.log("OPEN", await p.textContent("#endOpen"));
+    await p.click("#endOpen"); await p.click("#askOk"); await p.waitForSelector("#library:not([hidden])", { timeout: 40000 });
+    await p.waitForSelector("#endOpen", { state: "hidden", timeout: 20000 }); console.log("ENDED", await p.locator(".game small").count());
+    await ctx.close(); return;
+  }
   await p.click("#leave"); await p.waitForSelector("#library:not([hidden])"); await p.waitForTimeout(1500);
   await ctx.close();
 })().catch(e => { console.log("FAILED", e.message); process.exit(1); });

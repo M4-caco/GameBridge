@@ -482,6 +482,31 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 			t.Errorf("round %d: %s", round, out)
 		}
 	}
+	// she leaves it open, opens another game (hers is closed for that) and closes that one: nothing may stay running
+	open := func() string { n, _ := s.openApp(); return n }
+	o = run("http://localhost:8099/", "bia", "swap:Jogo Teste")
+	if n := open(); !strings.Contains(o, "STILL") || n != "Jogo Teste" {
+		t.Errorf("she must be able to change games, open now: %q", n)
+	}
+	o = run("http://localhost:8099/", "bia", "end:Jogo Teste")
+	if n := open(); !strings.Contains(o, "OPEN Encerrar Jogo Teste") || !strings.Contains(o, "ENDED 0") || n != "" {
+		t.Errorf("the game must close on the PC, open now: %q", n)
+	}
+	// a game that a store started: the service doesn't know its program
+	if err := exec.Command(exe).Start(); err != nil {
+		t.Fatal(err)
+	}
+	owners := exec.Command("ping", "-n", "60", "127.0.0.1")
+	owners.Start()
+	defer owners.Process.Kill()
+	time.Sleep(2 * time.Second)
+	g := &openGame{own: []string{strings.ToLower(filepath.Dir(exe)) + `\`}, pids: map[uint32]bool{}}
+	if n := len(g.running()); n != 1 {
+		t.Errorf("the game's programs: %d", n)
+	}
+	if err := g.finish(); err != nil || len(g.running()) != 0 || !running(uint32(owners.Process.Pid)) {
+		t.Errorf("only the game must close: %v", err)
+	}
 }
 
 func must[T any](v T, err error) T {

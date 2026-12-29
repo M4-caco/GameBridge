@@ -5,6 +5,33 @@ import (
 	"time"
 )
 
+func TestOnlyTheGameIsClosed(t *testing.T) {
+	opened := time.Now()
+	g := &openGame{id: 7, by: "bia", since: opened, pids: map[uint32]bool{5: true, 6: true},
+		places: []string{`c:\program files\steam\`, "notepad.exe"}, own: []string{`c:\program files\steam\steamapps\common\jogo\`}}
+	for name, c := range map[string]struct {
+		pid  uint32
+		exe  string
+		born time.Time
+		want bool
+	}{
+		"in its folder":                      {1, `C:\Program Files\Steam\steamapps\common\Jogo\bin\jogo.exe`, opened, true},
+		"the store":                          {2, `C:\Program Files\Steam\steam.exe`, opened, false},
+		"another game":                       {3, `C:\Program Files\Steam\steamapps\common\Jogo 2\jogo.exe`, opened, false},
+		"another window of the same program": {4, `C:\Windows\notepad.exe`, opened, false},
+		"seen being the game":                {5, `E:\x\y.exe`, opened.Add(time.Minute), true},
+		"its number given to a new program":  {6, `E:\x\y.exe`, opened.Add(time.Hour), false},
+	} {
+		if got := g.ours(c.pid, process{c.exe, c.born}); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	w := &Web{game: g}
+	if !w.mayClose(WebDevice{ID: "bia", Guest: true}, 7) || w.mayClose(WebDevice{ID: "ana", Guest: true}, 7) || w.mayClose(WebDevice{ID: "bia", Guest: true}, 8) || !w.mayClose(WebDevice{ID: "dono"}, 8) {
+		t.Error("who may close it")
+	}
+}
+
 func TestGuestSeesOnlyTheGame(t *testing.T) {
 	screen, mine := rect{1920, 0, 4542, 1206}, rect{0, 0, 1920, 1080}
 	opened := time.Now()

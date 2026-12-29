@@ -282,6 +282,7 @@ func (u *UI) Handler() http.Handler {
 		}
 		return done, err
 	})
+	api("POST /api/playing/end", act(func(struct{}) error { return u.app.EndPlaying() }))
 	api("POST /api/web/cancel", act(func(in struct{ ID string }) error { return u.app.web.CancelLink(in.ID) }))
 	api("POST /api/web/remove", act(func(in struct{ ID string }) error {
 		_, err := u.app.web.ForgetDevice(in.ID)

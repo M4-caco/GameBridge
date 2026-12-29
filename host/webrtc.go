@@ -18,6 +18,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -441,8 +442,9 @@ type playRequest struct {
 type webGame struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
-	Open  bool   `json:"open,omitempty"` // running now
-	By    string `json:"by,omitempty"`   // the guest playing it, for the owner to watch
+	Open  bool   `json:"open,omitempty"`  // running now
+	By    string `json:"by,omitempty"`    // the guest playing it, for the owner to watch
+	Close bool   `json:"close,omitempty"` // this phone may close it
 	Cover bool   `json:"cover,omitempty"`
 	image string
 }
@@ -516,6 +518,11 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			err = s.play(d, r.Play)
 		case "stop":
 			s.stop()
+		case "close":
+			s.stop()
+			if err = s.web.closeGame(d); err == nil {
+				s.send(map[string]any{"t": "close"})
+			}
 		case "icon":
 			var url string
 			if _, url, err = s.web.openLink(WebLink{Guest: d.Guest, Name: d.Name, Device: d.ID}, iconLinkFor); err == nil {
@@ -560,7 +567,8 @@ func (s *webSession) play(d WebDevice, p playRequest) error {
 		st.Stop()
 		return nil
 	}
-	s.send(map[string]any{"t": "playing", "w": p.W, "h": p.H})
+	id, _ := strconv.Atoi(p.Game)
+	s.send(map[string]any{"t": "playing", "w": p.W, "h": p.H, "close": !p.Watch && s.web.mayClose(d, id)})
 	return nil
 }
 

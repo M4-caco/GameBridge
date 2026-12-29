@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -28,6 +29,7 @@ var (
 	perMonitorV2        = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
 	enumCurrent         = uintptr(0xFFFFFFFF)
 	enumWindows         = user32.NewProc("EnumWindows")
+	postMessage         = user32.NewProc("PostMessageW")
 
 	// The list is a global on purpose: Windows calls back while Go may be moving this goroutine's stack, so a pointer
 	// to a local list would go stale and the windows would be lost.
@@ -119,11 +121,6 @@ func frame(h uintptr) (r rect) {
 	return r
 }
 
-type process struct {
-	exe     string
-	started time.Time
-}
-
 func allWindows() []uintptr {
 	listMu.Lock()
 	defer listMu.Unlock()
@@ -191,6 +188,55 @@ func lookProcess(pid uint32) (p process) {
 		p.started = time.Unix(0, born.Nanoseconds())
 	}
 	return p
+}
+
+// finish closes what is still running of the game: asks its windows first, as the X does, and ends it if it stays.
+func (g *openGame) finish() error {
+	for try := 0; ; try++ {
+		left := g.running()
+		if len(left) == 0 {
+			return nil
+		}
+		if try == 0 {
+			for _, h := range allWindows() {
+				pid := uint32(0)
+				windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
+				if slices.Contains(left, pid) && windows.IsWindowVisible(windows.HWND(h)) {
+					postMessage.Call(h, 0x10, 0, 0) // WM_CLOSE
+				}
+			}
+		} else if try >= 5 {
+			for _, pid := range left {
+				if h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, pid); err == nil {
+					windows.TerminateProcess(h, 1)
+					windows.CloseHandle(h)
+				}
+			}
+		}
+		if try == 8 {
+			return errWontClose
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// running lists the game's programs that are open now.
+func (g *openGame) running() (pids []uint32) {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil
+	}
+	defer windows.CloseHandle(snap)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	e := windows.ProcessEntry32{}
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		if e.ProcessID != uint32(os.Getpid()) && g.ours(e.ProcessID, lookProcess(e.ProcessID)) {
+			pids = append(pids, e.ProcessID)
+		}
+	}
+	return pids
 }
 
 func running(pid uint32) bool {

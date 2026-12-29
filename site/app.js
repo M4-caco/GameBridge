@@ -241,6 +241,8 @@ async function library() {
   show("library");
   const c = conn, { games } = await c.ask({ t: "games" });
   $("#none").hidden = games.length > 0;
+  const open = games.find(g => g.close); // left open: it goes on running on the PC
+  $("#endOpen").hidden = !open; $("#endOpen").textContent = "Encerrar " + open?.name; $("#endOpen").onclick = () => endGame(open.name);
   const tiles = games.map(g => {
     const b = el("button"), cover = el("div", g.name.trim()[0]?.toUpperCase());
     b.className = "game"; cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
@@ -301,7 +303,7 @@ async function goFull() {
 function overlay() {
   const live = !game || inFull() || (game.watch && game.live && kind === "computador") || (!document.fullscreenEnabled && !video.webkitSupportsFullscreen && !!game.live);
   stage.classList.toggle("live", live);
-  $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
+  $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = game?.live ? "" : "Abrindo no PC…";
 }
 
 function size() {
@@ -333,7 +335,8 @@ async function play(g, force) {
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
   try {
     c.send({ t: "play", Play: { game: g.id, force: !!force, watch: !!g.by, ...size() } });
-    await c.next("playing");
+    const { close } = await c.next("playing");
+    if (game) { game.close = close; overlay(); }
   } catch (e) {
     leave(true);
     if (e.message.startsWith("busy:")) { if (await ask("Fechar o jogo que está aberto?", `${e.message.slice(5)} está aberto no PC. O que não foi salvo nele se perde.`, "Fechar e abrir " + g.name)) play(g, true); return; }
@@ -367,6 +370,14 @@ async function leave(quiet) {
   showCard("PRO2SIR");
   if (!quiet) library().catch(() => {});
 }
+async function endGame(name) { // closes it on the PC; leaving only stops the picture
+  const c = conn;
+  if (!await ask("Encerrar " + name + "?", "O jogo fecha no PC. O que não foi salvo se perde.", "Encerrar")) return;
+  if (c.closed) return;
+  leave(true); waiting("Fechando no PC…");
+  await c.ask({ t: "close" }).catch(e => toast(e.message || "Não deu para fechar agora."));
+  if (!c.closed) library().catch(start);
+}
 async function onHold(on) { // for a moment there is something else than the game on the PC's screen
   const mine = game, c = conn; if (!mine) return;
   mine.held = on;
@@ -378,7 +389,7 @@ function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
 video.onclick = () => sound.play().catch(() => {}); video.ondblclick = () => game && goFull(); // sound may need a click first
-$("#full").onclick = goFull; $("#leave").onclick = () => leave();
+$("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name);
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
 document.addEventListener("fullscreenchange", overlay);

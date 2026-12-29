@@ -58,6 +58,22 @@ func (s *Sunshine) playing() (*Playing, error) {
 	return &Playing{Who: strings.Join(who, " e "), Game: game}, nil
 }
 
+// EndPlaying closes the game a guest is in, from the PC's window. The service itself tells the guest's page.
+func (a *App) EndPlaying() error {
+	s, err := a.client()
+	if err != nil {
+		return err
+	}
+	a.web.mu.Lock()
+	g := a.web.game
+	a.web.mu.Unlock()
+	open, _ := s.openApp()
+	if err := s.do("POST", "/api/apps/close", nil, nil); err != nil || g == nil || g.name != open { // a guest on another PC isn't in w.game
+		return err
+	}
+	return g.finish()
+}
+
 // openApp is the game the service has open, or "".
 func (s *Sunshine) openApp() (string, error) {
 	var r struct {
