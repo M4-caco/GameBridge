@@ -935,25 +935,24 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 Toast.makeText(this, "Procurando o PC…", Toast.LENGTH_SHORT).show();
                 gbRemoteTried.remove("try");
                 gbRemote(d, true);
-            });
-            s.action("Conectar de fora de casa", null, () -> startActivity(GbSettingsActivity.away(this)));
-            s.action("Ligar o PC pela rede (Wake-on-LAN)", null, () -> doWakeOnLan(d));
+            }).icon(R.drawable.gb_i_again);
+            s.action("Conectar de fora de casa", null, () -> startActivity(GbSettingsActivity.away(this))).icon(R.drawable.gb_i_away);
+            s.action("Ligar o PC pela rede", null, () -> doWakeOnLan(d)).icon(R.drawable.gb_i_power);
         } else if (d.pairState != PairState.PAIRED) {
-            s.action("Parear", null, () -> doPair(d));
+            s.action("Parear", null, () -> doPair(d)).icon(R.drawable.gb_i_monitor);
         } else {
-            s.action("Abrir os jogos", null, () -> doAppList(d, false, false));
+            s.action("Abrir os jogos", null, () -> doAppList(d, false, false)).icon(R.drawable.gb_i_pad);
             if (d.runningGameId != 0 && managerBinder != null) {
-                s.action("Voltar ao jogo", null, () -> ServerHelper.doStart(this, new NvApp("app", d.runningGameId, false), d, managerBinder));
+                s.action("Voltar ao jogo", null, () -> ServerHelper.doStart(this, new NvApp("app", d.runningGameId, false), d, managerBinder)).icon(R.drawable.gb_i_play);
                 s.danger("Fechar o jogo no PC", () -> UiHelper.displayQuitConfirmationDialog(this,
-                        () -> ServerHelper.doQuit(this, d, new NvApp("app", 0, false), managerBinder, null), null));
+                        () -> ServerHelper.doQuit(this, d, new NvApp("app", 0, false), managerBinder, null), null)).icon(R.drawable.gb_i_close);
             }
         }
-        s.header("Mais");
-        s.action("Testar a conexão com a internet", null, () -> ServerHelper.doNetworkTest(this));
-        s.action("Ver detalhes", null, () -> Dialog.displayDialog(this, getResources().getString(R.string.title_details), d.toString(), false));
+        s.action("Testar a internet", null, () -> ServerHelper.doNetworkTest(this)).icon(R.drawable.gb_i_signal);
+        s.action("Ver detalhes", null, () -> Dialog.displayDialog(this, getResources().getString(R.string.title_details), d.toString(), false)).icon(R.drawable.gb_i_about);
         s.danger("Remover este PC", () -> UiHelper.displayDeletePcConfirmationDialog(this, d, () -> {
             if (managerBinder != null) removeComputer(d);
-        }, null));
+        }, null)).icon(R.drawable.gb_i_close);
         s.show();
     }
 

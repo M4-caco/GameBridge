@@ -24,8 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PRO2SIR menu: a centered glass card over the blurred screen, same dark gray / orange look
- * as the games screen. Built for the controller: D-pad moves, A picks, B closes (touch works too).
+ * PRO2SIR menu: a centered glass card over the blurred screen with one tile per choice, as in the settings. Built for the controller: D-pad moves, A picks, B closes (touch works too).
  * Used for every menu in the app instead of Android's generic dialogs.
  */
 public final class GbSheet {
@@ -38,7 +37,8 @@ public final class GbSheet {
     private final Dialog dialog;
     private final LinearLayout list;
     private final float dp;
-    private final List<View> rows = new ArrayList<>();
+    private final List<View> rows = new ArrayList<>(); // the tiles
+    private final FrameLayout.LayoutParams plp;
     private int focusFirst; // row focused when the panel opens
     private final GbSheet parent; // menu this one was opened from (hidden meanwhile, back on B)
     private static GbSheet opening; // set by sub() while it builds the next menu
@@ -69,7 +69,7 @@ public final class GbSheet {
         bg.setCornerRadius(px(24));
         bg.setStroke(Math.max(1, px(1)), 0x2EFFFFFF);
         panel.setBackground(bg);
-        panel.setPadding(px(26), px(26), px(18), px(18));
+        panel.setPadding(px(20), px(18), px(20), px(14));
 
         TextView brand = text("", 11, false, DIM);
         SpannableString b = new SpannableString("PRO2SIR");
@@ -78,9 +78,10 @@ public final class GbSheet {
         brand.setLetterSpacing(0.15f);
         brand.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(a, R.font.audiowide));
         panel.addView(brand);
-        TextView t = text(title == null ? "" : title, 22, true, TEXT);
-        t.setPadding(0, px(6), 0, 0);
-        t.setMaxLines(2);
+        TextView t = text(title == null ? "" : title, 20, true, TEXT);
+        t.setPadding(0, px(3), 0, 0);
+        t.setMaxLines(1);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         panel.addView(t);
         if (subtitle != null) {
             TextView s = text(subtitle, 13, false, DIM);
@@ -90,7 +91,7 @@ public final class GbSheet {
 
         list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, px(18), px(6), 0);
+        list.setPadding(0, px(12), 0, 0);
         ScrollView sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(list);
@@ -98,12 +99,11 @@ public final class GbSheet {
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView hints = text("A  Escolher      B  Voltar", 11, true, 0x99FFFFFF);
-        hints.setPadding(0, px(12), 0, 0);
+        hints.setPadding(px(4), px(8), 0, 0);
         panel.addView(hints);
 
-        int width = Math.min(px(520), (int) (a.getResources().getDisplayMetrics().widthPixels * 0.6f));
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        plp.topMargin = plp.bottomMargin = px(20);
+        plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        plp.topMargin = plp.bottomMargin = px(14);
         root.addView(panel, plp);
         dialog.setContentView(root);
         dialog.setCancelable(true);
@@ -153,15 +153,23 @@ public final class GbSheet {
                 .show();
     }
 
-    /** A row that runs something and closes the menu. */
+    /** Icon for the tile added last. */
+    GbSheet icon(int drawable) {
+        android.widget.ImageView i = (android.widget.ImageView) ((LinearLayout) rows.get(rows.size() - 1)).getChildAt(0);
+        i.setImageResource(drawable);
+        i.setVisibility(View.VISIBLE);
+        return this;
+    }
+
+    /** A tile that runs something and closes the menu. */
     GbSheet action(String label, String value, Runnable run) {
         row(label, value, TEXT, v -> { close(); if (run != null) run.run(); });
         return this;
     }
 
-    /** A row that opens another menu or picker (shows › and stays open underneath). */
+    /** A tile that opens another menu or picker (this one stays open underneath). */
     GbSheet sub(String label, String value, Runnable open) {
-        row(label, (value == null ? "" : value + "  ") + "›", TEXT, v -> {
+        row(label, value, TEXT, v -> {
             lastSub = v;
             dialog.hide();
             opening = this;
@@ -177,36 +185,31 @@ public final class GbSheet {
         return this;
     }
 
-    /** A red row for things that close or lose something. */
+    /** A red tile for things that close or lose something. */
     GbSheet danger(String label, Runnable run) {
         row(label, null, DANGER, v -> { close(); run.run(); });
         return this;
     }
 
-    /** An on/off row; stays open so several can be changed in a row. */
+    /** An on/off tile; stays open so several can be changed in a row. */
     GbSheet toggle(String label, boolean on, Toggle t) {
-        final boolean[] state = {on};
-        final TextView[] pill = new TextView[1];
-        LinearLayout r = row(label, null, TEXT, v -> {
-            state[0] = !state[0];
-            stylePill(pill[0], state[0]);
-            t.set(state[0]);
-        });
-        pill[0] = text("", 11, true, TEXT);
-        pill[0].setGravity(Gravity.CENTER);
-        pill[0].setMinWidth(px(64));
-        pill[0].setPadding(px(10), px(4), px(10), px(4));
-        stylePill(pill[0], on);
-        r.addView(pill[0]);
-        return this;
+        return toggle(label, on, "Ligado", "Desligado", t);
     }
 
-    /** Section label between groups of rows. */
-    GbSheet header(String label) {
-        TextView h = text(label.toUpperCase(), 11, true, DIM);
-        h.setLetterSpacing(0.12f);
-        h.setPadding(px(12), px(16), 0, px(6));
-        list.addView(h);
+    GbSheet toggle(String label, boolean on, String yes, String no, Toggle t) {
+        final boolean[] state = {on};
+        final TextView[] value = new TextView[1];
+        final Runnable show = () -> {
+            value[0].setText(state[0] ? yes : no);
+            value[0].setTextColor(state[0] ? ORANGE : DIM);
+        };
+        LinearLayout r = row(label, "", TEXT, v -> {
+            state[0] = !state[0];
+            show.run();
+            t.set(state[0]);
+        });
+        value[0] = (TextView) r.getChildAt(2);
+        show.run();
         return this;
     }
 
@@ -226,7 +229,23 @@ public final class GbSheet {
     }
 
     void show() {
-        if (!act.isFinishing()) dialog.show();
+        if (act.isFinishing()) return;
+        int n = rows.size(), screen = act.getResources().getDisplayMetrics().widthPixels;
+        int cols = n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6;
+        cols = Math.max(1, Math.min(cols, (screen - px(80)) / px(100)));
+        plp.width = Math.min(screen - px(28), px(40) + Math.max(px(320), cols * px(cols > 4 ? 122 : 148)));
+        LinearLayout line = null;
+        for (int i = 0; i < n; i++) {
+            if (i % cols == 0) {
+                line = new LinearLayout(act);
+                list.addView(line);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            lp.setMargins(px(4), px(4), px(4), px(4));
+            line.addView(rows.get(i), lp);
+        }
+        for (int i = n; i % cols != 0; i++) line.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1)); // the last line's tiles keep their size
+        dialog.show();
     }
 
     void dismiss() {
@@ -247,20 +266,30 @@ public final class GbSheet {
 
     // Controller keys handled here, not left to Android's fallbacks, so every menu level behaves the same:
     // A picks on release, B goes back, the D-pad always lands on a row.
-    private int stickDir; // last up/down of the D-pad hat or left stick, to move once per push
+    private int stickDir; // where the D-pad hat or left stick was last, to move once per push
+
+    private void move(int dir) {
+        View f = dialog.getCurrentFocus();
+        if (rows.isEmpty()) return;
+        if (f == null || !rows.contains(f)) {
+            rows.get(0).requestFocusFromTouch();
+            return;
+        }
+        View next = f.focusSearch(dir);
+        if (next != null && rows.contains(next)) next.requestFocusFromTouch();
+    }
 
     // Many controllers (the X2 Pro too) send the D-pad as a hat axis, not as keys: move between rows here.
     private boolean motion(android.view.MotionEvent e) {
         if ((e.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != android.view.InputDevice.SOURCE_JOYSTICK
                 || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return false;
-        float y = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y);
-        if (y == 0) y = e.getAxisValue(android.view.MotionEvent.AXIS_Y);
-        int dir = y > 0.6f ? 1 : y < -0.6f ? -1 : 0;
-        if (dir != 0 && dir != stickDir && !rows.isEmpty()) {
-            View f = dialog.getCurrentFocus();
-            int i = f == null ? -1 : rows.indexOf(f);
-            rows.get(i < 0 ? 0 : Math.max(0, Math.min(rows.size() - 1, i + dir))).requestFocusFromTouch();
+        float x = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X), y = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y);
+        if (x == 0 && y == 0) {
+            x = e.getAxisValue(android.view.MotionEvent.AXIS_X);
+            y = e.getAxisValue(android.view.MotionEvent.AXIS_Y);
         }
+        int dir = y > 0.6f ? View.FOCUS_DOWN : y < -0.6f ? View.FOCUS_UP : x > 0.6f ? View.FOCUS_RIGHT : x < -0.6f ? View.FOCUS_LEFT : 0;
+        if (dir != 0 && dir != stickDir) move(dir);
         stickDir = dir;
         return true;
     }
@@ -284,11 +313,11 @@ public final class GbSheet {
                 return true;
             case android.view.KeyEvent.KEYCODE_DPAD_UP:
             case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
-                if (!onRow && !rows.isEmpty()) {
-                    if (!up) rows.get(0).requestFocusFromTouch();
-                    return true;
-                }
-                return false;
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (!up) move(k == android.view.KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : k == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
+                        : k == android.view.KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : View.FOCUS_RIGHT);
+                return true;
             default:
                 return false;
         }
@@ -299,7 +328,8 @@ public final class GbSheet {
         GbSheet s = new GbSheet(a, title, subtitle);
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
-            s.action(labels[i], i == selected ? "✓" : null, () -> pick.pick(idx));
+            s.action(labels[i], null, () -> pick.pick(idx));
+            s.rows.get(i).setSelected(i == selected);
         }
         s.focusFirst = Math.max(0, selected);
         s.show();
@@ -320,54 +350,49 @@ public final class GbSheet {
     }
 
     private LinearLayout row(String label, String value, int color, View.OnClickListener click) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(.+?) \\((.+)\\)").matcher(label);
+        if (value == null && m.matches()) { // "Leve (conexão fraca)": what is in brackets is the small text
+            label = m.group(1);
+            value = m.group(2).substring(0, 1).toUpperCase() + m.group(2).substring(1);
+        }
         LinearLayout r = new LinearLayout(act);
+        r.setOrientation(LinearLayout.VERTICAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(px(52));
-        r.setPadding(px(14), px(6), px(14), px(6));
+        r.setMinimumHeight(px(76));
+        r.setPadding(px(13), px(9), px(9), px(9));
         r.setFocusable(true);
         r.setClickable(true);
         r.setOnClickListener(click);
-
         StateListDrawable sl = new StateListDrawable();
-        GradientDrawable on = new GradientDrawable();
-        on.setColor(0x33FFFFFF);
-        on.setCornerRadius(px(12));
-        sl.addState(new int[]{android.R.attr.state_focused}, on);
-        sl.addState(new int[]{android.R.attr.state_pressed}, on);
-        sl.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
+        sl.addState(new int[]{android.R.attr.state_focused}, tile(0x4DFFFFFF, 0x66FFFFFF));
+        sl.addState(new int[]{android.R.attr.state_pressed}, tile(0x4DFFFFFF, 0x66FFFFFF));
+        sl.addState(new int[]{android.R.attr.state_selected}, tile(0x33FF6A00, ORANGE));
+        sl.addState(new int[]{}, tile(0x1AFFFFFF, 0x1FFFFFFF));
         r.setBackground(sl);
 
-        // orange accent bar on the focused row (no border around it)
-        View accent = new View(act);
-        GradientDrawable ab = new GradientDrawable();
-        ab.setColor(ORANGE);
-        ab.setCornerRadius(px(2));
-        accent.setBackground(ab);
-        accent.setVisibility(View.INVISIBLE);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(px(4), px(22));
-        alp.rightMargin = px(12);
-        r.addView(accent, alp);
-        r.setOnFocusChangeListener((v, f) -> accent.setVisibility(f ? View.VISIBLE : View.INVISIBLE));
-
-        TextView l = text(label, 16, false, color);
-        r.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (value != null) {
-            TextView v = text(value, 14, false, DIM);
-            v.setPadding(px(10), 0, 0, 0);
-            r.addView(v);
-        }
-        list.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.ImageView icon = new android.widget.ImageView(act);
+        if (color == DANGER) icon.setColorFilter(DANGER);
+        icon.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(26), px(26));
+        ilp.bottomMargin = px(7);
+        r.addView(icon, ilp);
+        TextView l = text(label, 14, true, color);
+        l.setMaxLines(2);
+        r.addView(l);
+        TextView v = text(value == null ? "" : value, 12, false, DIM);
+        v.setMaxLines(2);
+        v.setVisibility(value == null ? View.GONE : View.VISIBLE);
+        r.addView(v);
         rows.add(r);
         return r;
     }
 
-    private void stylePill(TextView p, boolean on) {
+    private GradientDrawable tile(int color, int edge) {
         GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(px(100));
-        g.setColor(on ? ORANGE : 0xFF3A3A3A);
-        p.setBackground(g);
-        p.setText(on ? "LIGADO" : "DESLIGADO");
-        p.setTextColor(on ? 0xFF111111 : DIM);
+        g.setColor(color);
+        g.setCornerRadius(px(16));
+        g.setStroke(Math.max(1, px(1)), edge);
+        return g;
     }
 
     private TextView text(String s, int sp, boolean bold, int color) {

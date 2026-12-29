@@ -1008,27 +1008,24 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         String name = app.app.getAppName();
         boolean running = lastRunningAppId != 0 && lastRunningAppId == app.app.getAppId();
         GbSheet s = new GbSheet(this, name, running ? (gbGuest != null ? gbGuest + " está jogando" : "Aberto no PC agora") : null);
-        s.header("Jogo");
         if (running) {
-            s.action("Voltar ao jogo", null, () -> gbAction(START_OR_RESUME_ID, app, null));
+            s.action("Voltar ao jogo", null, () -> gbAction(START_OR_RESUME_ID, app, null)).icon(R.drawable.gb_i_play);
             // someone else (a guest on another PC) may be playing it: watch without touching the game
-            s.action(gbGuest != null ? "Assistir " + gbGuest : "Assistir (só ver, sem mexer no jogo)", null, () -> gbWatch(app));
-            s.danger("Fechar o jogo no PC", () -> gbAction(QUIT_ID, app, null));
+            s.action(gbGuest != null ? "Assistir " + gbGuest : "Assistir (só ver, sem mexer no jogo)", null, () -> gbWatch(app)).icon(R.drawable.gb_i_eye);
+            s.danger("Fechar o jogo no PC", () -> gbAction(QUIT_ID, app, null)).icon(R.drawable.gb_i_close);
         } else if (lastRunningAppId != 0) {
-            s.action("Jogar (fecha o jogo aberto)", null, () -> gbAction(START_WITH_QUIT, app, null));
+            s.action("Jogar (fecha o jogo aberto)", null, () -> gbAction(START_WITH_QUIT, app, null)).icon(R.drawable.gb_i_play);
         } else {
-            s.action("Jogar", null, () -> gbAction(START_OR_RESUME_ID, app, null));
+            s.action("Jogar", null, () -> gbAction(START_OR_RESUME_ID, app, null)).icon(R.drawable.gb_i_play);
         }
-        s.header("Personalizar");
         boolean ownBg = GbArt.hasCustom(this, name, false), ownLogo = GbArt.hasCustom(this, name, true);
-        s.sub("Fundo", ownBg ? "Seu" : "Automático", () -> gbArtChoice(app, false));
-        s.sub("Logo", ownLogo ? "Sua" : "Automática", () -> gbArtChoice(app, true));
+        s.sub("Fundo", ownBg ? "Seu" : "Automático", () -> gbArtChoice(app, false)).icon(R.drawable.gb_i_image);
+        s.sub("Logo", ownLogo ? "Sua" : "Automática", () -> gbArtChoice(app, true)).icon(R.drawable.gb_i_logo);
         if (!running || app.isHidden) {
-            s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null));
+            s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
         }
-        s.header("PRO2SIR");
-        s.action("Configurações", null, () -> gbAction(GB_SETTINGS_ID, app, null));
-        s.action("Trocar de PC ou parear outro", null, () -> gbAction(GB_PICK_PC_ID, app, null));
+        s.action("Configurações", null, () -> gbAction(GB_SETTINGS_ID, app, null)).icon(R.drawable.gb_i_cog);
+        s.action("Trocar de PC", null, () -> gbAction(GB_PICK_PC_ID, app, null)).icon(R.drawable.gb_i_monitor);
         s.show();
     }
 
@@ -1038,9 +1035,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         boolean own = GbArt.hasCustom(this, app.app.getAppName(), logo);
         GbSheet s = new GbSheet(this, what + " de " + app.app.getAppName(),
                 logo ? "Uma imagem PNG com fundo transparente fica melhor." : "A imagem atrás do carrossel quando este jogo está selecionado.");
-        s.action("Escolher uma imagem do celular", null, () -> gbAction(logo ? GB_LOGO_ID : GB_BG_ID, app, null));
-        s.action((logo ? "Usar a automática" : "Usar o automático") + (own ? "" : "  ✓"), null,
-                () -> { if (own) gbAction(logo ? GB_LOGO_CLEAR_ID : GB_BG_CLEAR_ID, app, null); });
+        s.action("Escolher do celular", null, () -> gbAction(logo ? GB_LOGO_ID : GB_BG_ID, app, null)).icon(R.drawable.gb_i_image);
+        s.action(logo ? "Usar a automática" : "Usar o automático", own ? null : "Em uso",
+                () -> { if (own) gbAction(logo ? GB_LOGO_CLEAR_ID : GB_BG_CLEAR_ID, app, null); }).icon(R.drawable.gb_i_again);
         s.show();
     }
 

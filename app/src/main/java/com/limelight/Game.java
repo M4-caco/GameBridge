@@ -2843,16 +2843,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         String q = gp.getString(GB_QUALITY, "auto");
         int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
         GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
-        s.action("Continuar jogando", null, null);
-
-        s.header("Tela do PC");
+        s.action("Continuar jogando", null, null).icon(R.drawable.gb_i_play);
         s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
             int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
             if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
                 GbSheet only = new GbSheet(this, "Trocar de tela", "Só a tela do celular está ligada");
                 only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Com o monitor ligado, você pode ver a tela dele pelo celular.");
-                only.action("Ligar o monitor agora", null, () -> gbSetPc("keep", true));
-                only.action("Voltar", null, null);
+                only.action("Ligar o monitor agora", null, () -> gbSetPc("keep", true)).icon(R.drawable.gb_i_monitor);
+                only.action("Voltar", null, null).icon(R.drawable.gb_i_back);
                 only.show();
                 return;
             }
@@ -2860,24 +2858,22 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             for (int i = 0; i < screens.length; i++) screens[i] = "Tela " + (i + 1);
             GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",
                     screens, Math.max(0, gbScreen), this::gbSwitchScreen);
-        });
+        }).icon(R.drawable.gb_i_swap);
         Boolean keep = gbHud == null ? null : gbHud.pcSetting("keep"), night = gbHud == null ? null : gbHud.pcSetting("night");
-        if (keep != null) s.toggle("Manter monitor ligado", keep, on -> gbSetPc("keep", on));
-        if (night != null) s.toggle("Apagar as luzes do PC", night, on -> gbSetPc("night", on));
+        if (keep != null) s.toggle("Manter monitor ligado", keep, "Ligado", "Desliga no jogo", on -> gbSetPc("keep", on)).icon(R.drawable.gb_i_monitor);
+        if (night != null) s.toggle("Luzes do PC", night, "Apagam no jogo", "Ficam acesas", on -> gbSetPc("night", on)).icon(R.drawable.gb_i_light);
         s.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
                 GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
                         new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
                             gp.edit().putString(GB_TOUCH, i == 1 ? "trackpad" : "direct").apply();
                             prefConfig.touchscreenTrackpad = i == 1;
                             gbInitTouch();
-                        }));
-
-        s.header("Na tela");
-        s.toggle("Barra de desempenho", gp.getBoolean(GbHud.ON, true), on -> {
+                        })).icon(R.drawable.gb_i_touch);
+        s.toggle("Barra no jogo", gp.getBoolean(GbHud.ON, true), "Ligada", "Desligada", on -> {
             gp.edit().putBoolean(GbHud.ON, on).apply();
             if (gbHud != null) gbHud.refreshVisibility();
-        });
-        s.sub("O que aparece na barra", null, () -> {
+        }).icon(R.drawable.gb_i_bar);
+        s.sub("O que a barra mostra", null, () -> {
             GbSheet t = new GbSheet(this, "Barra de desempenho", "O que aparece");
             for (int i = 0; i < GbHud.KEYS.length; i++) {
                 final String key = GbHud.KEYS[i];
@@ -2887,23 +2883,20 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 });
             }
             t.show();
-        });
-
-        s.header("Imagem (aplica na hora)");
+        }).icon(R.drawable.gb_i_list);
         s.sub("Resolução", res.startsWith("1280") ? "720p" : "1080p", () ->
                 GbSheet.choose(this, "Resolução", "A imagem reconecta em instantes; o jogo continua aberto.", GB_RES_LABEL, res.startsWith("1280") ? 0 : 1,
-                        i -> { if (!GB_RES[i].equals(res)) { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); gbReconnect(); } }));
+                        i -> { if (!GB_RES[i].equals(res)) { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); gbReconnect(); } })).icon(R.drawable.gb_i_image);
         s.sub("Taxa de quadros", fps + " FPS", () -> {
             String[] labels = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
             GbSheet.choose(this, "Taxa de quadros", "A imagem reconecta em instantes; o jogo continua aberto.", labels, java.util.Arrays.asList(GB_FPS).indexOf(fps),
                     i -> { if (!GB_FPS[i].equals(fps)) { GbSettingsActivity.applyVideo(gp, null, GB_FPS[i]); gbReconnect(); } });
-        });
+        }).icon(R.drawable.gb_i_speed);
         s.sub("Qualidade", GB_Q_LABEL[qi].replaceAll(" \\(.*", ""), () ->
                 GbSheet.choose(this, "Qualidade da transmissão", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
-                        GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } }));
-        s.header("Sair");
-        s.action("Voltar aos jogos (este continua aberto no PC)", null, this::finish);
-        s.danger("Fechar o jogo", this::gbQuitGame);
+                        GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } })).icon(R.drawable.gb_i_signal);
+        s.action("Voltar aos jogos", "Este fica aberto", this::finish).icon(R.drawable.gb_i_back);
+        s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
         s.show();
     }
 

@@ -213,7 +213,6 @@ final class GbHud {
     void showMenu() {
         GbSheet s = new GbSheet(act, "Barra de desempenho", token == null ? "Para ver GPU, CPU e memória do PC, pareie de novo pelo QR code." : null);
         s.toggle("Mostrar a barra", prefs.getBoolean(ON, true), on -> { prefs.edit().putBoolean(ON, on).apply(); refreshVisibility(); });
-        s.header("O que aparece");
         for (int i = 0; i < KEYS.length; i++) {
             final String key = KEYS[i];
             s.toggle(LABELS[i], prefs.getBoolean(key, true), on -> { prefs.edit().putBoolean(key, on).apply(); refreshVisibility(); });
