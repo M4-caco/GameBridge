@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
+	"log"
 	"maps"
 	"net"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
+
+	"github.com/gamebridge/host/gamestream"
 )
 
 // App is the shared state behind the tray icon and the window UI.
@@ -32,6 +35,7 @@ type App struct {
 	web       *Web      // playing from the page
 	playing   playingCache
 	guestIn   atomic.Bool // a guest came to play: the monitors stay on whatever the owner chose for himself
+	tuneLater atomic.Bool // settings wait for the game that is open to close
 	livePIN   string      // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 }
 
@@ -454,13 +458,41 @@ func (a *App) StartPair() (PairInfo, error) {
 
 func (a *App) Pair() PairInfo { a.mu.Lock(); defer a.mu.Unlock(); return a.pair }
 
-// changeStream saves a change to the config and applies the stream settings to the host now.
-func (a *App) changeStream(f func(*Config)) error {
+// changeStream saves a change to the config and applies the stream settings to the host: now, or, as the service has to
+// restart for them, once the game that is open closes. now is what can be done about it meanwhile.
+func (a *App) changeStream(f func(*Config), now func()) error {
 	if err := a.update(f); err != nil {
 		return err
 	}
-	_, err := a.tune()
-	return err
+	if !a.gameOpen() {
+		_, err := a.tune()
+		return err
+	}
+	now()
+	if !a.tuneLater.Swap(true) {
+		go func() {
+			for a.gameOpen() {
+				time.Sleep(5 * time.Second)
+			}
+			a.tuneLater.Store(false)
+			if _, err := a.tune(); err != nil {
+				log.Printf("ajustes da transmissão: %v", err)
+			}
+		}()
+	}
+	return nil
+}
+
+func (a *App) gameOpen() bool {
+	if gamestream.Busy() {
+		return true
+	}
+	s, err := a.client()
+	if err != nil {
+		return false
+	}
+	open, _ := s.openApp()
+	return open != ""
 }
 
 // tune applies the stream settings to the host.
@@ -476,12 +508,23 @@ func (a *App) tune() (restarted bool, err error) {
 
 // SetNight saves the night-mode choices and updates Sunshine's start/end commands right away.
 func (a *App) SetNight(auto bool, profile, restore string) error {
-	return a.changeStream(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore })
+	was := a.Cfg().Night.Auto
+	return a.changeStream(func(c *Config) { c.Night.Auto, c.Night.Profile, c.Night.Restore = auto, profile, restore }, func() {
+		if auto != was {
+			if err := applyNight(a.Cfg().Night, auto); err != nil {
+				log.Printf("modo noite: %v", err)
+			}
+		}
+	})
 }
 
-// SetKeepMonitors chooses whether the PC's monitors stay on while streaming, and applies it to the host now.
+// SetKeepMonitors chooses whether the PC's monitors stay on while streaming. In the middle of a game too.
 func (a *App) SetKeepMonitors(keep bool) error {
-	return a.changeStream(func(c *Config) { c.KeepMonitors = keep })
+	return a.changeStream(func(c *Config) { c.KeepMonitors = keep }, func() {
+		if keep || !a.guestIn.Load() { // a guest never turns the owner's monitors off
+			liveMonitors(keep)
+		}
+	})
 }
 
 var autoAccount sync.Mutex // status polls arrive in parallel; create the automatic login only once

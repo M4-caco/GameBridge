@@ -2850,8 +2850,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
             if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
                 GbSheet only = new GbSheet(this, "Trocar de tela", "Só a tela do celular está ligada");
-                only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Para ver os monitores pelo celular, ligue “Deixar os monitores do PC ligados durante o jogo” no PRO2SIR do PC (Configurações → Transmissão).");
-                only.action("Entendi", null, null);
+                only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Com o monitor ligado, você pode ver a tela dele pelo celular.");
+                only.action("Ligar o monitor agora", null, () -> gbSetPc("keep", true));
+                only.action("Voltar", null, null);
                 only.show();
                 return;
             }
@@ -2860,6 +2861,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",
                     screens, Math.max(0, gbScreen), this::gbSwitchScreen);
         });
+        Boolean keep = gbHud == null ? null : gbHud.pcSetting("keep"), night = gbHud == null ? null : gbHud.pcSetting("night");
+        if (keep != null) s.toggle("Manter monitor ligado", keep, on -> gbSetPc("keep", on));
+        if (night != null) s.toggle("Apagar as luzes do PC", night, on -> gbSetPc("night", on));
         s.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
                 GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
                         new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
@@ -2901,6 +2905,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         s.action("Voltar aos jogos (este continua aberto no PC)", null, this::finish);
         s.danger("Fechar o jogo", this::gbQuitGame);
         s.show();
+    }
+
+    private void gbSetPc(String what, boolean on) {
+        new Thread(() -> {
+            boolean ok = GbHud.set(what, on);
+            runOnUiThread(() -> { if (!ok && !isFinishing()) Toast.makeText(this, "O PC não aceitou a mudança. Tente de novo.", Toast.LENGTH_LONG).show(); });
+        }).start();
     }
 
     // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.

@@ -40,6 +40,18 @@ func readPad() (Pad, int, bool) {
 	return Pad{}, -1, false
 }
 
+// readPads is the first controller, and how many there are.
+func readPads() (p Pad, n int) {
+	p, _, _ = readPad()
+	for i := 0; i < 4; i++ {
+		var s xinputState
+		if r, _, _ := xinputGetState.Call(uintptr(i), uintptr(unsafe.Pointer(&s))); r == 0 {
+			n++
+		}
+	}
+	return p, n
+}
+
 func inject(o Output) {
 	recs := buildInputs(o)
 	if len(recs) > 0 {

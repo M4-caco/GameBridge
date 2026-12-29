@@ -49,7 +49,7 @@ func runTray(path string, minimized bool) error {
 		}
 	}()
 	go autoUpdate(ui.onQuit)
-	go serveMetrics(app.metricsToken(), app.Playing)
+	go serveMetrics(app)
 	go watchRemote()
 	go app.web.Start()
 	if !minimized {

@@ -51,5 +51,15 @@ adb exec-out screencap -p > shots/inicio-novo.png
 tap_id settingsButton; sleep 4
 adb exec-out screencap -p > shots/config.png
 state "configurações"
+adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 1
+adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1
+adb exec-out screencap -p > shots/config-2.png
+adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
+adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 1
+adb shell input keyevent KEYCODE_BUTTON_A; sleep 2
+adb exec-out screencap -p > shots/config-imagem.png
+adb shell input keyevent KEYCODE_BUTTON_B; sleep 2
+adb exec-out screencap -p > shots/config-volta.png
+state "configurações, depois de entrar e voltar"
 adb logcat -d -b crash > shots/crash.txt
 exit 0

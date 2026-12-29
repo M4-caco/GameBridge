@@ -133,12 +133,16 @@ func (u *UI) Handler() http.Handler {
 			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
 			"playing": u.app.Playing(), "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
-			"profiles": c.Profiles, "emulators": c.Emulators, "autostart": isAutostart(),
+			"profiles": c.Profiles, "emulators": c.Emulators, "emuPads": emuPads(c.Emulators), "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
 		}, nil
 	})
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
+	api("GET /api/pad", func(r *http.Request) (any, error) {
+		p, n := readPads()
+		return map[string]any{"pads": n, "on": p.pressed()}, nil
+	})
 	api("POST /api/quit", func(r *http.Request) (any, error) {
 		if u.onQuit != nil {
 			go func() { time.Sleep(200 * time.Millisecond); u.onQuit() }() // answer first, then exit
@@ -332,12 +336,16 @@ func (u *UI) Handler() http.Handler {
 	}) error {
 		return u.app.UpdateEmulator(in.I, in.Args)
 	}))
+	api("POST /api/emulators/pad", act(func(in struct {
+		I      int
+		Layout string
+	}) error {
+		return u.app.SetEmulatorPad(in.I, in.Layout)
+	}))
 	api("POST /api/emulators/remove", act(func(in struct{ I int }) error { return u.app.RemoveEmulator(in.I) }))
 	api("POST /api/games/remove", act(func(in struct{ Exe string }) error { return u.app.RemoveGame(in.Exe) }))
 	api("POST /api/open", with(func(in struct{ What string }) (any, error) {
 		switch in.What {
-		case "sunshine":
-			openURL(u.app.Cfg().SunshineURL)
 		case "sunshine-download":
 			openURL("https://github.com/ClassicOldSong/Apollo/releases/latest")
 		case "windowsupdate":

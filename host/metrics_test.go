@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http/httptest"
 	"strings"
@@ -9,7 +10,9 @@ import (
 )
 
 func TestMetricsNeedsToken(t *testing.T) {
-	h := metricsHandler("segredo", func() *Playing { return nil })
+	nobody, changes := func() *Playing { return nil }, []string{}
+	state, set := func() (bool, bool) { return true, false }, func(what string, on bool) error { changes = append(changes, fmt.Sprint(what, on)); return nil }
+	h := metricsHandler("segredo", nobody, state, set)
 	for _, tok := range []string{"", "errado"} {
 		r := httptest.NewRequest("GET", "/metrics", nil)
 		r.Header.Set("X-GB-Token", tok)
@@ -27,9 +30,37 @@ func TestMetricsNeedsToken(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	w = httptest.NewRecorder()
-	metricsHandler("", func() *Playing { return nil }).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil)) // empty server token never authorizes
+	metricsHandler("", nobody, state, set).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil)) // empty server token never authorizes
 	if w.Code != 403 {
 		t.Fatal("empty token accepted")
+	}
+
+	// changing a setting: signed, for the last answer, and once
+	ask := func(method, path, body, signed string) *httptest.ResponseRecorder {
+		r, w := httptest.NewRequest(method, path, strings.NewReader(body)), httptest.NewRecorder()
+		r.Header.Set("X-GB-Sign", signed)
+		h.ServeHTTP(w, r)
+		return w
+	}
+	var m Metrics
+	if w := ask("GET", "/metrics", "", sign("segredo", "metrics")); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &m) != nil || !m.KeepMonitors || m.Night || m.Nonce == "" {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	const body = `{"what":"keep","on":true}`
+	good := sign("segredo", "set "+m.Nonce+" "+body)
+	for _, bad := range []string{"", "segredo", sign("outro", "set "+m.Nonce+" "+body), sign("segredo", "set x "+body), sign("segredo", "metrics")} {
+		if w := ask("POST", "/set", body, bad); w.Code != 403 {
+			t.Fatalf("%q: %d", bad, w.Code)
+		}
+	}
+	if w := ask("POST", "/set", `{"what":"keep","on":false}`, good); w.Code != 403 {
+		t.Fatal("another change with the same signature")
+	}
+	if w := ask("POST", "/set", body, good); w.Code != 200 || len(changes) != 1 || changes[0] != "keeptrue" {
+		t.Fatalf("%d %v", w.Code, changes)
+	}
+	if w := ask("POST", "/set", body, good); w.Code != 403 || len(changes) != 1 {
+		t.Fatal("the same change twice")
 	}
 }
 

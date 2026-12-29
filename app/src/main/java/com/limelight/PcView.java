@@ -936,7 +936,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
                 gbRemoteTried.remove("try");
                 gbRemote(d, true);
             });
-            s.action("Conectar de fora de casa", null, () -> startActivity(new Intent(this, GbSettingsActivity.class)));
+            s.action("Conectar de fora de casa", null, () -> startActivity(GbSettingsActivity.away(this)));
             s.action("Ligar o PC pela rede (Wake-on-LAN)", null, () -> doWakeOnLan(d));
         } else if (d.pairState != PairState.PAIRED) {
             s.action("Parear", null, () -> doPair(d));

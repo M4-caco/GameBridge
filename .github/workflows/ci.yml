@@ -176,7 +176,7 @@ jobs:
     name: Prints do app (emulador)
     needs: [build]
     timeout-minutes: 25
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/teste-convite') && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write

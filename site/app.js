@@ -400,7 +400,15 @@ document.addEventListener("visibilitychange", () => {
 
 // ---- controllers. A timer, not requestAnimationFrame: that one stops while the iPhone's own player is on screen.
 let seq = 0, lastPads = "", lastSent = 0, exitAt = 0, nav = {};
-const pads = () => [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected).slice(0, 4);
+// The browser may list a controller that isn't one ahead of the real one, and a game listens to the first: the first here
+// is the one whose buttons are used.
+const used = [];
+function pads() {
+  const all = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
+  for (const p of all) if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index);
+  const on = used.map(i => all.find(p => p.index === i)).filter(Boolean);
+  return on.length ? on.slice(0, 4) : all.slice(0, 1);
+}
 function sendPads(none) {
   const list = none ? [] : pads(), v = new DataView(new ArrayBuffer(2 + 15 * list.length));
   const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);

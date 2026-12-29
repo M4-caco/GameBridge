@@ -19,6 +19,32 @@ var buttonBits = map[string]uint16{
 	"LB": 0x0100, "RB": 0x0200, "A": 0x1000, "B": 0x2000, "X": 0x4000, "Y": 0x8000,
 }
 
+// pressed names what is being pressed, for someone testing the controller.
+func (p Pad) pressed() []string {
+	names := map[string]string{"DPAD_UP": "↑", "DPAD_DOWN": "↓", "DPAD_LEFT": "←", "DPAD_RIGHT": "→", "LB": "L1", "RB": "R1", "LS": "L3", "RS": "R3", "START": "Start", "BACK": "Select"}
+	on := []string{}
+	for k, bit := range buttonBits {
+		if p.Buttons&bit != 0 {
+			if n := names[k]; n != "" {
+				k = n
+			}
+			on = append(on, k)
+		}
+	}
+	sort.Strings(on)
+	for _, x := range []struct {
+		n  string
+		on bool
+	}{{"L2", p.LT > 30}, {"R2", p.RT > 30}, {"Analógico esquerdo", max(abs(p.LX), abs(p.LY)) > 12000}, {"Analógico direito", max(abs(p.RX), abs(p.RY)) > 12000}} {
+		if x.on {
+			on = append(on, x.n)
+		}
+	}
+	return on
+}
+
+func abs(v int16) int { return max(int(v), -int(v)) }
+
 // Profile maps gamepad input to keyboard/mouse for games without controller support.
 type Profile struct {
 	Name             string            `json:"name"`

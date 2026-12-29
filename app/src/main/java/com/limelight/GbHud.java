@@ -75,19 +75,59 @@ final class GbHud {
                 + prefs.getString("gb_mport_" + pcUuid, "47996") + "/metrics";
     }
 
+    private static volatile String lastUrl, lastToken; // the PC that answered last, for the settings screen
+
     /** One request to PRO2SIR on the PC; null when it doesn't answer. */
     static JSONObject fetch(String metricsUrl, String token) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(metricsUrl).openConnection();
-            c.setConnectTimeout(1500);
-            c.setReadTimeout(1500);
-            c.setRequestProperty("X-GB-Token", token);
+            HttpURLConnection c = open(metricsUrl, sign(token, "metrics"));
             try (Scanner s = new Scanner(c.getInputStream()).useDelimiter("\\A")) {
-                return new JSONObject(s.hasNext() ? s.next() : "{}");
+                JSONObject m = new JSONObject(s.hasNext() ? s.next() : "{}");
+                lastUrl = metricsUrl;
+                lastToken = token;
+                return m;
             }
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** What the PC that answered last says now. */
+    static JSONObject last() {
+        return lastUrl == null ? null : fetch(lastUrl, lastToken);
+    }
+
+    /** Changes a setting of that PC ("keep" its monitors on, "night": lights off) at once; false when it didn't work. */
+    static boolean set(String what, boolean on) {
+        JSONObject m = last(); // brings the number the change is signed with
+        if (m == null || m.optString("nonce").isEmpty()) return false;
+        try {
+            String body = new JSONObject().put("what", what).put("on", on).toString();
+            HttpURLConnection c = open(lastUrl.replace("/metrics", "/set"), sign(lastToken, "set " + m.getString("nonce") + " " + body));
+            c.setReadTimeout(15_000); // the monitors take a while
+            c.setDoOutput(true);
+            c.getOutputStream().write(body.getBytes("UTF-8"));
+            return c.getResponseCode() == 200;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static HttpURLConnection open(String url, String signed) throws java.io.IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(1500);
+        c.setReadTimeout(1500);
+        c.setRequestProperty("X-GB-Sign", signed);
+        return c;
+    }
+
+    // The token itself never travels: see metricsHandler in host/metrics.go.
+    private static String sign(String token, String what) throws java.security.GeneralSecurityException {
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(token.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : mac.doFinal(what.getBytes(java.nio.charset.StandardCharsets.UTF_8))) hex.append(String.format("%02x", b));
+        return hex.toString();
     }
 
     // Called once a second by the decoder with what the phone measured.
@@ -103,6 +143,12 @@ final class GbHud {
     int displays() {
         JSONObject p = pc;
         return p == null ? 0 : p.optInt("displays", 0);
+    }
+
+    /** A setting of the PC as it said last: null when it doesn't answer or doesn't know it. */
+    Boolean pcSetting(String what) {
+        JSONObject p = pc;
+        return p == null || !p.has(what) ? null : (Boolean) p.optBoolean(what);
     }
 
     void stop() {

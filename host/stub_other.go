@@ -19,6 +19,7 @@ func protect(string) (string, error)   { return "", errWinOnly }
 func unprotect(string) (string, error) { return "", errWinOnly }
 
 func readPad() (Pad, int, bool)                                          { return Pad{}, -1, false }
+func readPads() (Pad, int)                                               { return Pad{}, 0 }
 func foregroundExe() string                                              { return "" }
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
@@ -27,6 +28,8 @@ func (g *openGame) finish() error                                        { retur
 func running(uint32) bool                                                { return false }
 func moveWindow(uintptr, rect, bool) error                               { return errWinOnly }
 func makePrimary(string)                                                 {}
+func liveMonitors(bool)                                                  {}
+func (g *openGame) running() []uint32                                    { return nil }
 func displayCount() int                                                  { return 0 }
 func runMapper(stop <-chan struct{}, cfg func() Config, st func(string)) { <-stop }
 func pickExe() (string, bool)                                            { return "", false }

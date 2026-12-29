@@ -307,6 +307,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if err := s.RemoveGuest(caio.UUID); err != nil {
 		t.Fatal(err)
 	}
+	testLiveMonitors(t, host, browser("http://localhost:8099/", "dono", "reload"))
 	// again, with the address alone: no link
 	if o := run("http://localhost:8099/", "dono", "list"); !strings.Contains(o, "Jogo Teste") {
 		t.Fatal("it must come back by itself")
@@ -423,6 +424,45 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	}
 	if p := perms(); len(p) != 0 {
 		t.Fatalf("removed phones left in the service: %v", p)
+	}
+}
+
+// testLiveMonitors turns the PC's monitor on and off while the owner plays: the game's screen must stay the main one, with
+// its size, and the picture must go on.
+func testLiveMonitors(t *testing.T, host *App, play *exec.Cmd) {
+	var out syncBuffer
+	play.Stdout, play.Stderr = &out, &out
+	if err := play.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 90 && !strings.Contains(out.String(), "PLAYING") && !strings.Contains(out.String(), "FAILED"); i++ {
+		time.Sleep(time.Second)
+	}
+	time.Sleep(3 * time.Second)
+	for _, keep := range []bool{true, false, true, false} {
+		start := time.Now()
+		if err := host.SetKeepMonitors(keep); err != nil {
+			t.Error(err)
+		}
+		took := time.Since(start)
+		time.Sleep(2 * time.Second)
+		all, others, good := displays(), 0, false
+		for _, d := range all {
+			if d.Virtual {
+				good = d.Primary && d.Rect.R-d.Rect.L == 2622 && d.Rect.B-d.Rect.T == 1206
+			} else {
+				others++
+			}
+		}
+		t.Logf("monitor on = %v, in %v: %+v", keep, took.Round(time.Millisecond), all)
+		if !good || (others > 0) != keep {
+			t.Errorf("monitor on = %v: %+v", keep, all)
+		}
+	}
+	err := play.Wait()
+	t.Logf("owner's phone meanwhile: %s", out.String())
+	if err != nil || !regexp.MustCompile(`STILL .*"w":2622.*"frames":[1-9]`).MatchString(out.String()) || !strings.Contains(out.String(), "RELOADED") {
+		t.Error("the picture must go on while the monitors change")
 	}
 }
 

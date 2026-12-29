@@ -111,6 +111,12 @@
   .tabs button { display: flex; align-items: center; gap: 8px; border: 0; background: none; border-radius: 10px; min-height: 36px; padding: 6px 16px; font-weight: 600; color: var(--dim); cursor: pointer; }
   .tabs button:hover { color: var(--text); }
   .tabs [aria-pressed=true] { background: var(--glass-hi); color: var(--text); }
+  .icons { grid-template-columns: repeat(4, 1fr); }
+  .icons .choice { position: relative; min-width: 0; }
+  .icons .todo::after { position: absolute; top: 16px; right: 16px; margin: 0; }
+  .icons .d { overflow-wrap: anywhere; }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+  .keys b { padding: 4px 10px; border-radius: 8px; background: var(--orange); color: #111; font-size: 13px; }
 
   /* home */
   .hub { display: grid; grid-template-columns: 1.35fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; }
@@ -206,6 +212,7 @@
     .todo::after { margin-left: -14px; margin-top: -14px; }
     main { padding: 26px 24px 40px; }
     .hub, .connect, .choices, .can { grid-template-columns: 1fr; }
+    .icons { grid-template-columns: 1fr 1fr; }
     .hub { grid-template-rows: none; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -220,6 +227,9 @@
   <symbol id="i-share" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm3 12h8v2H8v-2Zm9.5-9.5L14 11.9V9.5c-2.6 0-4.3.9-5.5 2.6.5-2.5 2-5 5.5-5.4V4.3l3.5 4.2Z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10v11h6v-6h6v6h6V10l-9-7Z"/></symbol>
   <symbol id="i-lib" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1 2v9h16V6H4Zm9.8 1.2a4 4 0 1 0 2.6 5.3 3.4 3.4 0 0 1-2.6-5.3Z"/></symbol>
+  <symbol id="i-parts" viewBox="0 0 24 24"><path fill="currentColor" d="M11 3h2v8.2l3.3-3.3 1.4 1.4L12 15 6.3 9.3l1.4-1.4 3.3 3.3V3ZM4 14h2v5h12v-5h2v7H4v-7Z"/></symbol>
+  <symbol id="i-emu" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 2v7h10V5H7Zm1.5 9v1.5H7V17h1.5v1.5H10V17h1.5v-1.5H10V14H8.500Zm6.750 1a1.250 1.250 0 1 0 0 2.500 1.250 1.250 0 0 0 0-2.500Z"/></symbol>
   <symbol id="i-cog" viewBox="0 0 24 24"><path fill="currentColor" d="m19.4 13 .1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.7a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></symbol>
 </svg>
 
@@ -265,7 +275,6 @@
       <label class="field"><span>Senha</span><input class="in" id="lPass" type="password" autocomplete="current-password" required></label>
       <div class="err" id="lErr" role="alert"></div>
       <button class="btn" id="lBtn">Entrar</button>
-      <div class="help" id="lCancel"><button type="button" class="link" id="lCancelBtn">Cancelar e continuar como está</button></div>
     </form>
   </div>
 </div>
@@ -477,13 +486,12 @@
 
     <section class="page" id="settings">
       <h1>Configurações</h1>
-      <p class="sub">Tudo o que o PRO2SIR faz neste PC, separado por assunto.</p>
-      <div class="tabs">
-        <button data-tab="s-general">Geral</button>
-        <button data-tab="s-parts" id="partsTab">Programas</button>
-        <button data-tab="s-stream">Transmissão</button>
-        <button data-tab="s-night">Modo noite</button>
-        <button data-tab="s-emu">Emuladores</button>
+      <p class="sub">Escolha o que você quer mudar.</p>
+      <div class="choices icons">
+        <button class="choice" data-tab="s-general"><svg><use href="#i-cog"/></svg><span class="t">Geral</span><span class="d" id="icGeneral"></span></button>
+        <button class="choice" data-tab="s-screen"><svg><use href="#i-screen"/></svg><span class="t">Monitor e luzes</span><span class="d" id="icScreen"></span></button>
+        <button class="choice" data-tab="s-emu"><svg><use href="#i-emu"/></svg><span class="t">Emuladores</span><span class="d" id="icEmu"></span></button>
+        <button class="choice" data-tab="s-parts" id="partsTab"><svg><use href="#i-parts"/></svg><span class="t">Programas</span><span class="d" id="icParts">Verificando…</span></button>
       </div>
 
       <div class="panel card" id="s-general">
@@ -498,28 +506,28 @@
         <div class="rows" id="needsList"></div>
       </div>
 
-      <div class="panel card" id="s-stream">
-        <label class="row"><div><div class="t">Deixar os monitores do PC ligados durante o jogo</div><div class="d"><b>Desligado (recomendado):</b> só a tela do celular fica ligada, então todo jogo abre nela. Os monitores voltam quando você sai do jogo.<br><b>Ligado:</b> dá para ver os monitores pelo celular em “Trocar de tela”, mas alguns jogos (como Hogwarts Legacy) podem abrir no monitor.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Deixar os monitores do PC ligados durante o jogo"><span></span></span></label>
-        <div class="row"><div><div class="t">Vídeo e qualidade</div><div class="d">Resolução, FPS e bitrate ficam no app do celular. Codificador e áudio ficam no painel avançado: ele abre no navegador e pede o usuário (<span id="acctUser"></span>) e a senha do serviço de transmissão.</div></div><button class="btn ghost" data-open="sunshine">Painel avançado</button></div>
-        <div class="row"><div><div class="t">Conta do serviço de transmissão</div><div class="d" id="acct">Verificando…</div></div><button class="btn ghost" id="relogin">Trocar</button></div>
+      <div class="panel" id="s-screen">
+        <div class="card">
+          <label class="row"><div><div class="t">Manter monitor ligado</div><div class="d"><b>Desligado:</b> durante o jogo só a tela do celular fica ligada, e todo jogo abre nela. <b>Ligado:</b> o monitor continua funcionando, mas alguns jogos podem abrir nele.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Manter monitor ligado"><span></span></span></label>
+          <label class="row"><div><div class="t">Apagar as luzes durante o jogo</div><div class="d">Quando o jogo começa, o OpenRGB apaga as luzes do PC. Quando você sai, elas voltam.</div></div><span class="switch"><input type="checkbox" id="nightToggle" aria-label="Apagar as luzes durante o jogo"><span></span></span></label>
+          <div class="row"><div>
+            <div class="t">Luzes do PC</div><div class="d" id="rgbState">Escreva o nome dos perfis que você criou no OpenRGB.</div>
+            <div class="form">
+              <label><span>Perfil para apagar</span><input class="in" id="nightProfile" placeholder="Black"></label>
+              <label><span>Perfil para voltar depois (opcional)</span><input class="in" id="nightRestore" placeholder="ex.: Normal"></label>
+              <button class="btn ghost" id="pickRGB">Escolher OpenRGB.exe</button>
+            </div>
+          </div></div>
+          <div class="row"><div><div class="t">Testar as luzes</div><div class="d">Não mexe no monitor.</div></div><div class="btns"><button class="btn ghost" id="nightOn">Apagar</button><button class="btn ghost" id="nightOff">Acender</button></div></div>
+        </div>
       </div>
 
-      <div class="panel card" id="s-night">
-        <label class="row"><div><div class="t">Modo noite ao jogar pelo celular</div><div class="d">Quando o jogo começa, apaga as luzes do PC pelo OpenRGB. Quando você sai, elas voltam. O monitor fica como está em Transmissão.</div></div><span class="switch"><input type="checkbox" id="nightToggle" aria-label="Modo noite ao jogar pelo celular"><span></span></span></label>
-        <div class="row"><div>
-          <div class="t">Luzes do PC</div><div class="d" id="rgbState">Escreva o nome dos perfis que você criou no OpenRGB.</div>
-          <div class="form">
-            <label><span>Perfil para apagar</span><input class="in" id="nightProfile" placeholder="Black"></label>
-            <label><span>Perfil para voltar depois (opcional)</span><input class="in" id="nightRestore" placeholder="ex.: Normal"></label>
-            <button class="btn ghost" id="pickRGB">Escolher OpenRGB.exe</button>
-          </div>
-        </div></div>
-        <div class="row"><div><div class="t">Testar agora</div><div class="d">Muda só as luzes, sem precisar abrir um jogo.</div></div><div class="btns"><button class="btn ghost" id="nightOn">Apagar</button><button class="btn ghost" id="nightOff">Acender</button></div></div>
-      </div>
-
-      <div class="panel card" id="s-emu">
-        <div class="row"><div><div class="t">Emuladores</div><div class="d">Escolha a pasta do emulador: os jogos dela entram na Biblioteca como os outros.</div></div><button class="btn" data-emu>Adicionar emulador</button></div>
+      <div class="panel" id="s-emu">
+        <div class="card">
+          <div class="row"><div><div class="t">Teste do controle</div><div class="d" id="padTest" role="status">Abra um jogo pelo celular e aperte os botões: eles acendem aqui se chegarem ao PC.</div></div><div class="keys" id="padKeys"></div></div>
+        </div>
         <div class="rows" id="emus"></div>
+        <div class="btns" style="margin-top:14px"><button class="btn" data-emu>Adicionar emulador</button></div>
       </div>
     </section>
   </main>
@@ -598,7 +606,7 @@ $$("[data-goto]").forEach(b => b.onclick = () => openPage($("#" + b.dataset.goto
 $$("[data-open]").forEach(b => b.onclick = () => api("/api/open", { What: b.dataset.open }).catch(fail));
 
 // first-run / login overlay
-let forceLogin = false, ovShown = "";
+let ovShown = "";
 function showOverlay(state, msg) {
   if (ovShown === state) return;
   ovShown = state;
@@ -608,7 +616,6 @@ function showOverlay(state, msg) {
   $$("[data-ov]").forEach(x => x.hidden = x.dataset.ov !== state);
   if (state === "login") {
     $("#lMsg").textContent = msg ? upper(msg) + "." : "Use o usuário e a senha que você criou para o serviço de transmissão.";
-    $("#lCancel").hidden = !forceLogin;
     $("#lPass").focus();
   }
   if (state === "setup") $("#sPass").focus();
@@ -621,14 +628,12 @@ $$("[data-act]").forEach(b => b.onclick = async () => {
 });
 const formSubmit = (form, btn, errEl, path, body, done) => form.onsubmit = async e => {
   e.preventDefault(); btn.disabled = true; errEl.textContent = "";
-  try { await api(path, body()); done(); forceLogin = false; showOverlay(""); toast("Pronto! Serviço de transmissão conectado"); refresh(); }
+  try { await api(path, body()); done(); showOverlay(""); toast("Pronto! Serviço de transmissão conectado"); refresh(); }
   catch (err) { errEl.textContent = upper(err.message); }
   finally { btn.disabled = false; }
 };
 formSubmit($("#loginForm"), $("#lBtn"), $("#lErr"), "/api/login", () => ({ User: $("#lUser").value, Pass: $("#lPass").value }), () => $("#lPass").value = "");
 formSubmit($("#setupForm"), $("#sBtn"), $("#sErr"), "/api/setup", () => ({ User: $("#sUser").value, Pass: $("#sPass").value, Confirm: $("#sConf").value }), () => { $("#sPass").value = ""; $("#sConf").value = ""; });
-$("#relogin").onclick = () => { forceLogin = true; showOverlay("login"); };
-$("#lCancelBtn").onclick = () => { forceLogin = false; showOverlay(""); refresh(); };
 
 // status polling
 let countdown, landed = false, guestOnly = false, down = 0, wasReady;
@@ -640,7 +645,7 @@ async function refresh() {
   if (!$("#lUser").value) $("#lUser").value = s.user || "admin";
   guestOnly = !!s.guestOnly;
   // a PC used only to play on another PC (library sharing) doesn't need the streaming service
-  showOverlay(forceLogin ? "login" : s.sunshine === "ok" || guestOnly ? "" : s.sunshine, s.sunshineMsg);
+  showOverlay(s.sunshine === "ok" || guestOnly ? "" : s.sunshine, s.sunshineMsg);
   if (guestOnly && !landed) openPage("guest", "g-join"); // that's all this PC is for
   landed = true;
   const ready = s.sunshine === "ok";
@@ -654,8 +659,8 @@ async function refresh() {
   $("#playing").hidden = !s.playing;
   if (s.playing) $("#playingWho").textContent = s.playing.who + " está jogando" + (s.playing.game ? " " + s.playing.game : "");
   $$("[data-hostoff]").forEach(x => x.hidden = !guestOnly);
-  $("#acctUser").textContent = s.user || "ainda sem usuário";
-  $("#acct").textContent = ready ? "Conectado como " + s.user : "Não conectado";
+  $("#icScreen").textContent = (s.keepMonitors ? "Monitor ligado" : "Monitor desliga no jogo") + (s.night?.auto ? ", luzes apagam" : "");
+  $("#icEmu").textContent = s.emulators?.length ? s.emulators.map(e => e.name).join(", ") : "Nenhum ainda";
   const night = s.night || {};
   for (const [id, on] of [["#mapToggle", s.mapping], ["#autoToggle", s.autostart], ["#roleToggle", guestOnly], ["#keepMonToggle", s.keepMonitors], ["#keepMonToggle2", s.keepMonitors], ["#nightToggle", night.auto]])
     if (document.activeElement !== $(id)) $(id).checked = !!on;
@@ -673,10 +678,10 @@ async function refresh() {
   $("#cpuInstall").hidden = s.cpuTempOK;
   if (s.version) {
     const b = s.version.split(".").pop();
-    $("#verFoot").textContent = "PRO2SIR build " + b;
+    $("#verFoot").textContent = "PRO2SIR build " + b; $("#icGeneral").textContent = "Versão " + b;
     $("#verText").textContent = "PRO2SIR " + s.version + " (build " + b + "). Ele também se atualiza sozinho a cada 10 minutos.";
   }
-  renderEmus(s.emulators || []);
+  renderEmus((s.emulators || []).map((e, i) => ({ ...e, pad: s.emuPads?.[i] })));
 }
 // Away from home without a VPN: what the router/internet allow, and the address to type on the phone if needed.
 function renderRemote(r) {
@@ -906,7 +911,7 @@ $("#guestReload").onclick = busy("#guestReload", "Atualizando…", loadGuestGame
 let needsBusy = false;
 const loadNeeds = () => api("/api/needs").then(list => {
   const bad = list.filter(n => !n.ok), missing = bad.filter(n => n.fix === "install").length;
-  $("#partsTab").classList.toggle("todo", bad.length > 0);
+  $("#partsTab").classList.toggle("todo", bad.length > 0); $("#icParts").textContent = bad.length ? "Falta " + bad.map(n => n.name).join(", ") : "Tudo certo";
   const nav = $('nav button[data-page="settings"]');
   nav.classList.toggle("todo", bad.length > 0); nav.title = bad.length ? "Configurações: falta instalar uma parte" : "Configurações";
   const others = bad.filter(n => n.id !== "audio"); // the speaker has its own warning
@@ -940,9 +945,9 @@ const saveNight = () => api("/api/night/config", { Auto: $("#nightToggle").check
 onSwitch("#mapToggle", on => api("/api/mapping", { On: on }));
 onSwitch("#autoToggle", on => api("/api/autostart", { On: on }), on => on ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows");
 onSwitch("#roleToggle", on => api("/api/role", { Guest: on }).then(loadNeeds));
-for (const id of ["#keepMonToggle", "#keepMonToggle2"]) onSwitch(id, on => api("/api/screens", { Keep: on }), on => on ? "Monitores ficam ligados durante o jogo (vale no próximo jogo)" : "Só a tela do celular durante o jogo (vale no próximo jogo)");
+for (const id of ["#keepMonToggle", "#keepMonToggle2"]) onSwitch(id, on => api("/api/screens", { Keep: on }), on => on ? "Monitor ligado durante o jogo" : "Só a tela do celular durante o jogo");
 onSwitch("#awayToggle", on => api("/api/web/away", { On: on }).then(loadWeb), on => on ? "Dá para jogar no navegador fora de casa" : "O navegador só joga na mesma rede do PC, ou se o roteador deixar");
-onSwitch("#nightToggle", saveNight, on => on ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado");
+onSwitch("#nightToggle", saveNight, on => on ? "As luzes apagam durante o jogo" : "As luzes ficam como estão");
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(fail);
 $("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas. Use “Acender” para voltar.")).catch(fail);
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(fail);
@@ -969,22 +974,40 @@ function renderProfiles(list, fg) {
 }
 
 // emulators
+const PADS = { xbox: ["Letras do controle", "A é o A do seu controle."], nintendo: ["Posição do Switch", "A é o botão da direita, como no Switch."] };
 function renderEmus(list) {
   if (!changed("emus", list)) return;
   $("#emus").replaceChildren(...list.map((e, i) => {
-    const inp = el("input", "in"), lab = el("label"), form = el("div", "form"), r = row(e.name, e.exe + "\njogos em " + e.folder);
-    inp.value = e.args; lab.append(el("span", "", "Comando de abertura ({rom} vira o caminho do jogo)"), inp);
-    form.append(lab,
-      button("Salvar", "btn ghost", () => api("/api/emulators/update", { I: i, Args: inp.value }).then(() => { toast("Comando salvo"); delete drawn.emus; }).catch(fail)),
-      button("Remover", "btn ghost", async () => {
-        if (!await ask({ title: "Remover " + e.name + "?", text: "Os jogos dele saem da biblioteca. Nada é apagado do PC.", ok: "Remover", danger: true })) return;
-        api("/api/emulators/remove", { I: i }).then(() => { toast("Emulador removido"); refresh(); }).catch(fail);
-      }));
-    r.classList.add("emu"); r.firstChild.lastChild.style.cssText = "white-space:pre-line;word-break:break-word"; r.firstChild.append(form);
-    return r;
+    const card = el("div", "card emu"), head = row(e.name, "Jogos em " + e.folder);
+    card.style.marginTop = "14px";
+    head.append(button("Remover", "btn ghost", async () => {
+      if (!await ask({ title: "Remover " + e.name + "?", text: "Os jogos dele saem da biblioteca. Nada é apagado do PC.", ok: "Remover", danger: true })) return;
+      api("/api/emulators/remove", { I: i }).then(() => { toast("Emulador removido"); refresh(); }).catch(fail);
+    }));
+    card.append(head);
+    if (e.pad) { // one of the emulators whose controls PRO2SIR knows how to set
+      const r = row("Controle", e.pad === "other" ? "Não está usando o controle do celular. Escolha uma opção e o PRO2SIR arruma." : PADS[e.pad][1]), set = el("div", "tabs");
+      set.style.margin = "0";
+      for (const k in PADS) {
+        const b = button(PADS[k][0], "", () => api("/api/emulators/pad", { I: i, Layout: k }).then(() => { toast("Controle do " + e.name + " arrumado"); refresh(); }).catch(fail));
+        b.setAttribute("aria-pressed", e.pad === k); set.append(b);
+      }
+      r.append(set); card.append(r);
+    }
+    const inp = el("input", "in"), lab = el("label"), form = el("div", "form"), more = el("details");
+    inp.value = e.args; lab.append(el("span", "", "{rom} vira o caminho do jogo"), inp);
+    form.append(lab, button("Salvar", "btn ghost", () => api("/api/emulators/update", { I: i, Args: inp.value }).then(() => { toast("Comando salvo"); delete drawn.emus; }).catch(fail)));
+    more.append(el("summary", "", "Comando de abertura"), form); card.append(more);
+    return card;
   }));
-  if (!list.length) $("#emus").append(el("div", "empty", "Nenhum emulador ainda."));
 }
+setInterval(() => {
+  if (!isOn("#settings") || $("#s-emu").hidden) return;
+  api("/api/pad").then(p => {
+    $("#padTest").textContent = p.pads > 1 ? "O PC está vendo " + p.pads + " controles. O emulador usa o primeiro: desligue os outros se ele não responder." : p.pads ? "Aperte os botões do controle: eles acendem aqui." : "Abra um jogo pelo celular e aperte os botões: eles acendem aqui se chegarem ao PC.";
+    $("#padKeys").replaceChildren(...p.on.map(k => el("b", "", k)));
+  }).catch(() => {});
+}, 150);
 $$("[data-emu]").forEach(b => b.onclick = async () => {
   try {
     toast("Escolha a pasta onde estão o emulador e os jogos");

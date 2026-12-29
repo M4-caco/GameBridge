@@ -1,9 +1,14 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -35,6 +40,10 @@ type Metrics struct {
 	IPv6 string `json:"v6,omitempty"`
 	// A guest in a game now, so the owner's phone can offer to watch.
 	Playing *Playing `json:"playing,omitempty"`
+	// The two PC settings the phone also has, and what its next change must be signed with.
+	KeepMonitors bool   `json:"keep"`
+	Night        bool   `json:"night"`
+	Nonce        string `json:"nonce,omitempty"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -54,12 +63,43 @@ func currentMetrics() Metrics {
 	return lastMetrics
 }
 
-// metricsHandler answers GET /metrics for a phone that knows the token from the pairing QR.
-// shortcut: plain HTTP with a token (read-only, non-sensitive numbers); move to TLS if it ever carries control.
-func metricsHandler(token string, playing func() *Playing) http.Handler {
+func sign(token, what string) string {
+	m := hmac.New(sha256.New, []byte(token))
+	m.Write([]byte(what))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+// metricsHandler answers a phone that knows the token from the pairing QR: GET /metrics, and POST /set to change one of
+// the PC settings. The token itself never travels (only phones from before /set send it, and only to read): requests
+// are signed with it, and a change also with the number of the last answer, which is good for one change.
+// shortcut: plain HTTP, as nothing here is secret; move to TLS if it ever carries something that is.
+func metricsHandler(token string, playing func() *Playing, state func() (keep, night bool), set func(what string, on bool) error) http.Handler {
+	var mu sync.Mutex
+	nonce := randomSecret()
+	same := func(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got := r.Header.Get("X-GB-Token")
-		if r.URL.Path != "/metrics" || token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+		signed := r.Header.Get("X-GB-Sign")
+		mu.Lock()
+		defer mu.Unlock()
+		if token != "" && r.Method == "POST" && r.URL.Path == "/set" {
+			b, _ := io.ReadAll(io.LimitReader(r.Body, 256))
+			var in struct {
+				What string
+				On   bool
+			}
+			if same(signed, sign(token, "set "+nonce+" "+string(b))) && json.Unmarshal(b, &in) == nil {
+				nonce = randomSecret()
+				mu.Unlock() // the monitors take a while
+				err := set(in.What, in.On)
+				mu.Lock()
+				if err != nil {
+					log.Printf("celular: %s: %v", in.What, err)
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+				}
+				return
+			}
+		}
+		if r.URL.Path != "/metrics" || token == "" || !same(signed, sign(token, "metrics")) && !same(r.Header.Get("X-GB-Token"), token) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -69,13 +109,27 @@ func metricsHandler(token string, playing func() *Playing) http.Handler {
 		m.Displays = displayCount()
 		rem := currentRemote()
 		m.WAN, m.IPv6, m.Playing = rem.Usable(), rem.IPv6, playing()
+		m.KeepMonitors, m.Night = state()
+		m.Nonce = nonce
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})
 }
 
+func (a *App) phoneState() (keep, night bool) { c := a.Cfg(); return c.KeepMonitors, c.Night.Auto }
+
+func (a *App) phoneSet(what string, on bool) error {
+	switch n := a.Cfg().Night; what {
+	case "keep":
+		return a.SetKeepMonitors(on)
+	case "night":
+		return a.SetNight(on, n.Profile, n.Restore)
+	}
+	return errors.New("ajuste desconhecido")
+}
+
 // serveMetrics samples every 2 s and serves the numbers on the LAN.
-func serveMetrics(token string, playing func() *Playing) {
+func serveMetrics(a *App) {
 	go func() {
 		for {
 			m := sampleMetrics()
@@ -91,7 +145,7 @@ func serveMetrics(token string, playing func() *Playing) {
 		return
 	}
 	log.Printf("métricas na porta %s", metricsPort)
-	(&http.Server{Handler: metricsHandler(token, playing), ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second}).Serve(ln)
+	(&http.Server{Handler: metricsHandler(a.metricsToken(), a.Playing, a.phoneState, a.phoneSet), ReadTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}).Serve(ln)
 }
 
 // parseNvidiaSmi reads "temperature, utilization" from nvidia-smi's CSV output.
