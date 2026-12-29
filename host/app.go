@@ -26,18 +26,19 @@ import (
 type App struct {
 	path string
 
-	mu        sync.Mutex
-	cfg       Config
-	mapStop   chan struct{}
-	mapStatus string
-	pair      PairInfo
-	sun       *Sunshine // client for the saved login; kept because a new one has to log in again
-	sunFor    [3]string // URL, user and encrypted password sun was made for
-	web       *Web      // playing from the page
-	playing   playingCache
-	guestIn   atomic.Bool // a guest came to play: the monitors stay on whatever the owner chose for himself
-	tuneLater atomic.Bool // settings wait for the game that is open to close
-	livePIN   string      // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	mu         sync.Mutex
+	cfg        Config
+	mapStop    chan struct{}
+	mapStatus  string
+	pair       PairInfo
+	sun        *Sunshine // client for the saved login; kept because a new one has to log in again
+	sunFor     [3]string // URL, user and encrypted password sun was made for
+	web        *Web      // playing from the page
+	playing    playingCache
+	guestIn    atomic.Bool // a guest came to play: the monitors stay on whatever the owner chose for himself
+	tuneLater  atomic.Bool // settings wait for the game that is open to close
+	livePIN    string      // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
+	poweredOff atomic.Bool // the phone asked to shut the PC down
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.

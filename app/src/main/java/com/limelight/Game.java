@@ -2897,6 +2897,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } })).icon(R.drawable.gb_i_signal);
         s.action("Voltar aos jogos", "Este fica aberto", this::finish).icon(R.drawable.gb_i_back);
         s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
+        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_close);
         s.show();
     }
 
@@ -2909,24 +2910,41 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.
     private void gbQuitGame() {
-        android.content.Intent in = getIntent();
         GbSheet.confirm(this, "Fechar o jogo?", "O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.", "Fechar o jogo", () -> {
             Toast.makeText(this, "Fechando o jogo…", Toast.LENGTH_SHORT).show();
+            new Thread(this::gbQuitOnPc).start();
+            finish();
+        });
+    }
+
+    // Closes the game, then asks PRO2SIR on the PC to shut Windows down (it waits 20 s, so the game closes first).
+    private void gbQuitAndShutdown() {
+        android.content.Context app = getApplicationContext();
+        GbSheet.confirm(this, "Desligar o PC?", "O jogo é fechado e o Windows desliga em 20 segundos. O que não foi salvo dentro do jogo se perde.", "Sair e desligar", () -> {
+            Toast.makeText(this, "Fechando o jogo e desligando o PC…", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
-                try {
-                    X509Certificate cert = null;
-                    byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
-                    if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                            .generateCertificate(new java.io.ByteArrayInputStream(der));
-                    new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
-                            in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
-                            PlatformBinding.getCryptoProvider(this)).quitApp();
-                } catch (Exception e) {
-                    LimeLog.warning("PRO2SIR quit: " + e);
-                }
+                gbQuitOnPc();
+                boolean ok = GbHud.set("shutdown", true);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app,
+                        ok ? "O PC desliga em 20 segundos." : "O jogo fechou, mas o PC não aceitou desligar. Desligue por lá.", Toast.LENGTH_LONG).show());
             }).start();
             finish();
         });
+    }
+
+    private void gbQuitOnPc() {
+        android.content.Intent in = getIntent();
+        try {
+            X509Certificate cert = null;
+            byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
+            if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new java.io.ByteArrayInputStream(der));
+            new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
+                    in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
+                    PlatformBinding.getCryptoProvider(this)).quitApp();
+        } catch (Exception e) {
+            LimeLog.warning("PRO2SIR quit: " + e);
+        }
     }
 
     public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
