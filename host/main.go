@@ -166,7 +166,7 @@ func main() {
 		on := len(os.Args) > 2 && os.Args[2] == "on"
 		// Always exit 0: Sunshine cancels the game launch when a start command fails,
 		// and a missing OpenRGB must never stop the game from opening.
-		if err := applyNight(path, cfg.Night, on); err != nil {
+		if err := applyNight(cfg.Night, on); err != nil {
 			fmt.Fprintln(os.Stderr, "modo noite:", err)
 		}
 	case "config":

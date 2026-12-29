@@ -43,7 +43,7 @@ func stableIPv6() string                                                 { retur
 func pickImage() (string, bool)                                          { return "", false }
 func installedApps() []InstalledApp                                      { return nil }
 func virtualAudioDevices() (bool, bool)                                  { return false, false }
-func applyNight(string, Night, bool) error                               { return nil }
+func applyNight(Night, bool) error                                       { return nil }
 func findOpenRGB() string                                                { return "" }
 func setAutostart(bool) error                                            { return errWinOnly }
 func isAutostart() bool                                                  { return false }
