@@ -54,9 +54,16 @@ func TestSiteWithTestPicture(t *testing.T) {
 		}
 		return out, nil
 	}
+	first := 0
 	w.open = func(d WebDevice, p playRequest, s *webSession) (webStream, error) {
 		time.Sleep(1500 * time.Millisecond) // as a game takes to open
-		f := &fakeStream{stop: make(chan bool)}
+		f, raw := &fakeStream{stop: make(chan bool)}, raw
+		first = cmp.Or(first, p.Kbps)
+		for _, kbps := range []int{1000, 2200, 4500} { // the same picture, lighter, if there are such files
+			if b, err := os.ReadFile(fmt.Sprint(file, "-", kbps)); err == nil && p.Kbps < first && (kbps <= p.Kbps || kbps == 1000) {
+				raw = b
+			}
+		}
 		go f.run(raw, p, s)
 		return f, nil
 	}

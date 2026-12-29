@@ -3,7 +3,7 @@ on: {push: {branches: [teste-ios]}}
 permissions: {contents: read}
 jobs:
   sim:
-    strategy: {fail-fast: false, matrix: {os: [macos-26], modo: ["1fee28d", "5d50e1b", "5d50e1b~1"]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-26], modo: [controle, larga]}}
     name: sim ${{ matrix.modo }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -16,7 +16,7 @@ jobs:
           mkdir -p /tmp/sim /tmp/run; brew install ffmpeg xcodegen > /dev/null 2>&1
           ffmpeg -v error -y -f lavfi -i testsrc2=size=2338x1080:rate=60 -t 5 -c:v libx264 -preset veryfast -tune zerolatency -profile:v high -bf 0 -g 60 -x264-params aud=1:repeat-headers=1:slices=1 -b:v 8M /tmp/test.h264
           ffmpeg -v error -y -f lavfi -i sine=440:duration=5 -ac 2 -c:a libopus -frame_duration 20 -page_duration 20000 /tmp/tone.ogg
-          git checkout "${{ matrix.modo }}" -- site
+          true
           [ ${{ matrix.modo }} = cheia ] && sed -i '' 's/"VPAD"/"0"/' .github/sim/diag.js || sed -i '' 's/"VPAD"/"1"/' .github/sim/diag.js
           [ ${{ matrix.modo }} = larga ] && sed -i '' 's/"FORMAT"/"wide"/' .github/sim/diag.js || sed -i '' 's/"FORMAT"/""/' .github/sim/diag.js
           cd host

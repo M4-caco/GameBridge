@@ -164,6 +164,15 @@ async function ready(c, welcome, pc) {
   const a = await c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp });
   await c.pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
   conn = c;
+  note("aberta, " + navigator.userAgent.slice(0, 160));
+}
+
+// note leaves a line in the PC's own log, to find out why someone's screen has no picture.
+async function note(what) {
+  const c = conn; if (!c || c.closed) return;
+  const seen = stage.hidden ? "" : `; vídeo ${video.videoWidth}x${video.videoHeight} pronto ${video.readyState} parado ${video.paused}; tela ${stage.className || "menu"} cheia ${inFull()} controle ${!$("#vpad").hidden}`;
+  const v = [...(await c.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video") || {};
+  c.send({ t: "note", note: `${what}; página de ${document.lastModified}; ícone ${!!navigator.standalone}; quadros ${v.framesDecoded || 0} de ${v.framesReceived || 0}, perdidos ${v.packetsLost || 0}, pedidos ${v.pliCount || 0}${seen}` });
 }
 
 // ---- screens
@@ -491,6 +500,23 @@ setInterval(async () => { // the bar: what this device measures
   framesAt = { now, frames: v.framesDecoded, bytes: v.bytesReceived };
 }, 1000);
 
+// An internet slower than the picture loses so much of it that nothing is left to show: ask for a lighter one.
+let most = Infinity, was = null, bad = 0; // kbps this internet takes
+setInterval(async () => {
+  const c = conn, mine = game;
+  if (!mine || mine.held || mine.watch || !c || c.closed) { was = null; bad = 0; return; }
+  const v = [...(await c.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video"), before = was;
+  if (!v || game !== mine) return;
+  was = { got: v.packetsReceived, lost: v.packetsLost, bytes: v.bytesReceived, at: performance.now() };
+  if (!before) return;
+  const got = was.got - before.got, lost = was.lost - before.lost, now = size().kbps;
+  bad = lost > 20 && lost > (got + lost) * .08 ? bad + 1 : 0;
+  if (bad < 4 || now <= 1000) return;
+  most = Math.round(Math.max(1000, Math.min(now / 2, (was.bytes - before.bytes) * 8 / (was.at - before.at) * .6))); was = null; bad = 0;
+  note("internet fraca, imagem de " + now + " para " + most + " kbps");
+  toast("Internet fraca: a imagem ficou mais leve para não travar."); again("Ajustando à sua internet…");
+}, 1000);
+
 function size() {
   const across = Math.max(screen.width, screen.height) * devicePixelRatio, h = Math.min(Math.min(screen.width, screen.height) * devicePixelRatio, wide() ? Infinity : across * 9 / 16);
   const w = wide() ? across : h * 16 / 9; // many games only know 16:9, and get stretched on a wider screen: black at the sides instead
@@ -498,7 +524,7 @@ function size() {
   let k = q === "720" ? 720 / h : q === "1080" || !near ? 1080 / h : 1;
   k = Math.min(k, 1, 3840 / w);
   const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
-  return { w: W, h: H, fps: 60, kbps: Math.round(W * H * 60 * (near ? 0.13 : 0.06) / 1000) };
+  return { w: W, h: H, fps: 60, kbps: Math.min(most, Math.round(W * H * 60 * (near ? 0.13 : 0.06) / 1000)) };
 }
 
 // Safari doesn't tell Wi-Fi from mobile data: there, being away from the PC's network is enough to warn.
@@ -533,6 +559,7 @@ async function askGame(c, g, force) {
     return;
   }
   whenPicture(c);
+  const mine = game; wait(12000).then(() => { if (mine && game === mine) note(mine.live ? "jogando" : "sem imagem"); });
 }
 
 const decoded = async c => [...(await c.pc.getReceivers().find(r => r.track.kind === "video").getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
@@ -540,7 +567,7 @@ let told = false;
 async function whenPicture(c) { // the game's picture takes the card's place when the first new one arrives
   for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) {
     const n = await decoded(c);
-    if (game === mine && !game.held && !game.live && n > (c.before || 0)) {
+    if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
       clearInterval(cardT); video.srcObject = c.media; video.play().catch(() => {});
       game.live = true; overlay();
       if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, em cima, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
@@ -550,6 +577,7 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
 
 async function leave(quiet) {
   if (!game) return;
+  note(game.live ? "saiu" : "saiu sem imagem");
   game = null; clearInterval(cardT);
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (document.fullscreenElement && fullForGame) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
@@ -701,7 +729,7 @@ $("#paste").onsubmit = e => {
   e.preventDefault();
   const text = $("#link").value;
   if (!readLink(text)) return toast("Isto não é um link do PRO2SIR.");
-  history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); start();
+  history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); location.reload();
 };
 // ---- settings, as in the phone's app: one tile per subject, with what it is set to now
 const QUALITY = { full: "Máxima", 1080: "1080p", 720: "720p" }, FORMAT = () => wide() ? "Tela inteira" : "16:9, sem esticar";
@@ -720,11 +748,11 @@ const pick = (title, text, options, now) => new Promise(done => {
 async function pickQuality() {
   const q = await pick("Imagem", game ? "A imagem volta em instantes; o jogo continua aberto." : "Menos pontos: menos travadas em conexão fraca.", [["full", "Máxima (a da sua tela)"], ["1080", "1080p"], ["720", "720p (para internet lenta)"]], quality());
   if (!q || q === quality()) return;
-  localStorage.setItem("quality", q); again();
+  localStorage.setItem("quality", q); most = Infinity; again();
 }
-async function again() { // the picture, asked for once more as it is chosen now
+async function again(say = "Ajustando a imagem…") { // the picture, asked for once more as it is chosen now
   overlay();
-  if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard("Ajustando a imagem…"); askGame(c, game.g); }
+  if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard(say); askGame(c, game.g); }
 }
 const pickFormat = () => { localStorage.setItem("format", wide() ? "" : "wide"); return again(); };
 $("#ovFormat").onclick = pickFormat; $("#ovQuality").onclick = pickQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovBar").onclick = () => flip("bar", !bar()); $("#ovPad").onclick = () => flip("vpad", !screenPad());
@@ -785,7 +813,7 @@ function showPad(p) {
   $("#padSay").textContent = p ? "Aperte os botões: eles acendem aqui. Segure B para voltar." : "Nenhum controle encontrado. Ligue por Bluetooth e aperte um botão.";
   if ($("#padKeys").dataset.on !== sig) { $("#padKeys").dataset.on = sig; $("#padKeys").replaceChildren(...on.map(k => el("b", k))); }
 }
-addEventListener("hashchange", () => { conn?.close(); conn = null; start(); });
+addEventListener("hashchange", () => location.reload()); // a page left open may be an old one
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 navigator.storage?.persist?.();
 showCard("PRO2SIR");
