@@ -123,8 +123,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
     // PRO2SIR: arrival time between frames (ns), last ~5 s at 120 FPS, for the 1% low
     private final long[] gbIntervals = new long[600];
-    private int gbIntervalCount, gbIntervalPos;
-    private long gbLastFrameNs;
+    private int gbIntervalCount, gbIntervalPos, gbNewIntervals;
+    private long gbLastFrameNs, gbBytes;
     private long baseTimestampUs;
     private int refreshRate;
     private PreferenceConfiguration prefs;
@@ -1398,10 +1398,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 gbIntervals[gbIntervalPos] = now - gbLastFrameNs;
                 gbIntervalPos = (gbIntervalPos + 1) % gbIntervals.length;
                 gbIntervalCount = Math.min(gbIntervalCount + 1, gbIntervals.length);
+                gbNewIntervals++;
             }
             gbLastFrameNs = now;
         }
         lastFrameNumber = frameNumber;
+        gbBytes += decodeUnitLength;
 
         // Flip stats windows roughly every second
         if (SystemClock.uptimeMillis() >= activeWindowVideoStats.measurementStartTimestamp + 1000) {
@@ -1414,7 +1416,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // Rough delay from the PC to this screen: PC capture + encode, half the round trip, phone decode
                 float dec = w.totalFramesReceived > 0 ? (float) w.decoderTimeMs / w.totalFramesReceived : 0;
                 float host = w.framesWithHostProcessingLatency > 0 ? w.totalHostProcessingLatency / 10f / w.framesWithHostProcessingLatency : 0;
-                perfListener.onGbStats(w.getFps().receivedFps, gbOnePercentLow(), ping, ping < 0 ? -1 : Math.round(host + ping / 2f + dec));
+                long ms = SystemClock.uptimeMillis() - activeWindowVideoStats.measurementStartTimestamp;
+                VideoStats a = activeWindowVideoStats;
+                perfListener.onGbStats(w.getFps().receivedFps, gbOnePercentLow(), ping, ping < 0 ? -1 : Math.round(host + ping / 2f + dec),
+                        a.totalFrames > 0 ? 100f * a.framesLost / a.totalFrames : -1, ms > 0 ? (int) (gbBytes * 8 / ms) : -1);
+                gbBytes = 0;
+                float[] times = new float[Math.min(gbNewIntervals, gbIntervalCount)];
+                for (int i = 0; i < times.length; i++) {
+                    times[i] = gbIntervals[(gbIntervalPos - times.length + i + gbIntervals.length) % gbIntervals.length] / 1e6f;
+                }
+                gbNewIntervals = 0;
+                perfListener.onGbFrameTimes(times);
             }
             if (prefs.enablePerfOverlay) {
                 VideoStats lastTwo = new VideoStats();

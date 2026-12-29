@@ -56,7 +56,7 @@ jobs:
       - name: Build GameBridge APK
         env:
           GB_BUILD: ${{ github.run_number }}
-        run: ./gradlew assembleNonRootDebug
+        run: ./gradlew assembleNonRootDebug testNonRootDebugUnitTest
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

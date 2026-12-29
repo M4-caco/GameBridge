@@ -15,6 +15,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.limelight.preferences.PreferenceConfiguration;
+
 import org.json.JSONObject;
 
 import java.net.HttpURLConnection;
@@ -28,19 +30,27 @@ import java.util.Scanner;
  */
 final class GbHud {
     static final String ON = "gb_hud", FPS = "gb_hud_fps", LOW = "gb_hud_low", GPU = "gb_hud_gpu", CPU = "gb_hud_cpu", RAM = "gb_hud_ram",
-            PING = "gb_hud_ping", LAT = "gb_hud_lat";
-    static final String[] KEYS = {FPS, LOW, PING, LAT, GPU, CPU, RAM};
-    static final String[] LABELS = {"FPS", "1% low", "Ping (rede, ida e volta)", "Atraso total (estimado)", "GPU (temperatura e uso)",
-            "CPU (temperatura e uso)", "Memória do PC"};
+            PING = "gb_hud_ping", LAT = "gb_hud_lat", LOSS = "gb_hud_loss", RX = "gb_hud_rx", GRAPH = "gb_hud_graph";
+    // Celular, then transmissão, then PC.
+    static final String[] KEYS = {FPS, LOW, GRAPH, PING, LAT, LOSS, RX, GPU, CPU, RAM};
+    static final String[] LABELS = {"FPS", "1% low", "Gráfico de frame time", "Ping (rede, ida e volta)", "Atraso total (estimado)",
+            "Quadros perdidos na rede", "Dados recebidos (Mbps)", "GPU (temperatura e uso)", "CPU (temperatura e uso)", "Memória do PC"};
+
+    /** Whether the bar shows this item; the ones added in 1.0.168 start off, so the bar doesn't grow by itself. */
+    static boolean shown(SharedPreferences p, String key) {
+        return p.getBoolean(key, !(key.equals(LOSS) || key.equals(RX) || key.equals(GRAPH)));
+    }
 
     private final Activity act;
     private final SharedPreferences prefs;
     private final TextView bar;
+    private final GbFrameGraph graph;
     private final String metricsUrl, token;
     private volatile JSONObject pc;
     private volatile boolean running = true;
     private float fps = -1, low = -1;
-    private int ping = -1, lat = -1;
+    private int ping = -1, lat = -1, rx = -1;
+    private float loss = -1;
 
     GbHud(Activity a, FrameLayout root, String host, String pcUuid) {
         act = a;
@@ -61,6 +71,11 @@ final class GbHud {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
         lp.setMargins(Math.round(12 * dp), Math.round(8 * dp), 0, 0);
         root.addView(bar, lp);
+        graph = new GbFrameGraph(a);
+        graph.setTargetFps(PreferenceConfiguration.readPreferences(a).fps);
+        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Math.round(200 * dp), Math.round(44 * dp), Gravity.TOP | Gravity.START);
+        gp.setMargins(Math.round(14 * dp), Math.round(36 * dp), 0, 0);
+        root.addView(graph, gp);
         refreshVisibility();
 
         new Thread(this::pollPc, "gb-hud").start();
@@ -131,12 +146,18 @@ final class GbHud {
     }
 
     // Called once a second by the decoder with what the phone measured.
-    void onStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
+    void onStats(float fps, float onePercentLow, int pingMs, int latencyMs, float lossPct, int rxKbps) {
         this.fps = fps;
         this.low = onePercentLow;
         this.ping = pingMs;
         this.lat = latencyMs;
+        this.loss = lossPct;
+        this.rx = rxKbps;
         act.runOnUiThread(this::render);
+    }
+
+    void onFrameTimes(float[] ms) {
+        act.runOnUiThread(() -> graph.add(ms));
     }
 
     /** How many screens the PC has (monitors plus the virtual one); 0 when PRO2SIR on the PC hasn't answered. */
@@ -172,21 +193,24 @@ final class GbHud {
         if (!prefs.getBoolean(ON, true)) return;
         SpannableStringBuilder sb = new SpannableStringBuilder();
         JSONObject p = pc;
-        if (prefs.getBoolean(FPS, true)) item(sb, "FPS", fps < 0 ? "—" : String.valueOf(Math.round(fps)));
-        if (prefs.getBoolean(LOW, true)) item(sb, "1%", low < 0 ? "—" : String.valueOf(Math.round(low)));
-        if (prefs.getBoolean(PING, true)) item(sb, "PING", ping < 0 ? "—" : ping + " ms");
-        if (prefs.getBoolean(LAT, true)) item(sb, "ATRASO", lat < 0 ? "—" : "~" + lat + " ms");
-        if (prefs.getBoolean(GPU, true)) item(sb, "GPU", num(p, "gpuTemp", "°") + " " + num(p, "gpuUse", "%"));
-        if (prefs.getBoolean(CPU, true)) {
+        if (shown(prefs, FPS)) item(sb, "FPS", fps < 0 ? "—" : String.valueOf(Math.round(fps)));
+        if (shown(prefs, LOW)) item(sb, "1%", low < 0 ? "—" : String.valueOf(Math.round(low)));
+        if (shown(prefs, PING)) item(sb, "PING", ping < 0 ? "—" : ping + " ms");
+        if (shown(prefs, LAT)) item(sb, "ATRASO", lat < 0 ? "—" : "~" + lat + " ms");
+        if (shown(prefs, LOSS)) item(sb, "PERDA", loss < 0 ? "—" : String.format(java.util.Locale.ROOT, "%.1f%%", loss));
+        if (shown(prefs, RX)) item(sb, "REDE", rx < 0 ? "—" : String.format(java.util.Locale.ROOT, "%.1f Mbps", rx / 1000f));
+        if (shown(prefs, GPU)) item(sb, "GPU", num(p, "gpuTemp", "°") + " " + num(p, "gpuUse", "%"));
+        if (shown(prefs, CPU)) {
             int ct = p == null ? -1 : p.optInt("cpuTemp", -1); // only when LibreHardwareMonitor runs on the PC
             item(sb, "CPU", (ct >= 0 ? ct + "° " : "") + num(p, "cpuUse", "%"));
         }
-        if (prefs.getBoolean(RAM, true)) {
+        if (shown(prefs, RAM)) {
             double used = p == null ? -1 : p.optDouble("ramUsedGB", -1);
             item(sb, "RAM", used < 0 ? "—" : String.format(java.util.Locale.ROOT, "%.1f GB", used));
         }
         bar.setText(sb);
         bar.setVisibility(sb.length() == 0 ? android.view.View.GONE : android.view.View.VISIBLE);
+        graph.setVisibility(shown(prefs, GRAPH) ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     private static String num(JSONObject p, String key, String unit) {
@@ -205,7 +229,9 @@ final class GbHud {
     }
 
     void refreshVisibility() {
-        bar.setVisibility(prefs.getBoolean(ON, true) ? android.view.View.VISIBLE : android.view.View.GONE);
+        boolean on = prefs.getBoolean(ON, true);
+        bar.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (!on) graph.setVisibility(android.view.View.GONE);
         render();
     }
 
@@ -215,7 +241,7 @@ final class GbHud {
         s.toggle("Mostrar a barra", prefs.getBoolean(ON, true), on -> { prefs.edit().putBoolean(ON, on).apply(); refreshVisibility(); });
         for (int i = 0; i < KEYS.length; i++) {
             final String key = KEYS[i];
-            s.toggle(LABELS[i], prefs.getBoolean(key, true), on -> { prefs.edit().putBoolean(key, on).apply(); refreshVisibility(); });
+            s.toggle(LABELS[i], shown(prefs, key), on -> { prefs.edit().putBoolean(key, on).apply(); refreshVisibility(); });
         }
         s.show();
     }

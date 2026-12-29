@@ -121,6 +121,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private SpinnerDialog spinner;
     private GbLoading gbLoading;
     private GbHud gbHud;
+    private volatile GbAdapt gbAdapt; // null: adaptive quality is off
+    private int gbAdaptTarget;
     private final android.os.Handler gbHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private KeyEvent gbSelectDown;     // Select held: short press goes to the PC, long press opens the bar menu
     private boolean gbSelectMenuOpened;
@@ -227,8 +229,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
-        gbApplyQuality(prefConfig, android.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(GB_QUALITY, "auto"),
-                ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
+        android.content.SharedPreferences gbPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        String gbQ = gbPrefs.getString(GB_QUALITY, "auto");
+        gbApplyQuality(prefConfig, gbQ, ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
+        gbAdaptTarget = prefConfig.bitrate;
+        int gbAdapted = getIntent().getIntExtra(GB_ADAPT_KBPS, 0); // a lower bitrate picked by GbAdapt before reopening
+        if (gbAdapted > 0 && gbAdapted < prefConfig.bitrate) prefConfig.bitrate = gbAdapted;
+        if (gbQ.equals("auto") && gbPrefs.getBoolean(GB_ADAPT, true)) gbAdapt = new GbAdapt(gbAdaptTarget, prefConfig.bitrate);
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen
@@ -2765,7 +2772,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
     static final String[] GB_FPS = {"60", "90", "120"};
-    static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch";
+    static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch", GB_ADAPT = "gb_adapt", GB_ADAPT_KBPS = "gb_adapt_kbps";
     static final String[] GB_Q = {"auto", "high", "medium", "low"};
     static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
 
@@ -2824,7 +2831,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // Applies new image settings right away: ends this stream and opens it again (the game keeps running on the PC).
     private void gbReconnect() {
         Toast.makeText(this, "Aplicando… a imagem volta em instantes", Toast.LENGTH_SHORT).show();
+        gbReconnect(0); // new settings: adaptive quality starts again from them
+    }
+
+    private void gbReconnect(int adaptKbps) {
         final Intent again = new Intent(getIntent());
+        if (adaptKbps > 0) again.putExtra(GB_ADAPT_KBPS, adaptKbps);
+        else again.removeExtra(GB_ADAPT_KBPS);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
         Runnable reopen = () -> runOnUiThread(() -> {
             startActivity(again);
@@ -2877,7 +2890,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             GbSheet t = new GbSheet(this, "Barra de desempenho", "O que aparece");
             for (int i = 0; i < GbHud.KEYS.length; i++) {
                 final String key = GbHud.KEYS[i];
-                t.toggle(GbHud.LABELS[i], gp.getBoolean(key, true), on -> {
+                t.toggle(GbHud.LABELS[i], GbHud.shown(gp, key), on -> {
                     gp.edit().putBoolean(key, on).apply();
                     if (gbHud != null) gbHud.refreshVisibility();
                 });
@@ -2895,9 +2908,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         s.sub("Qualidade", GB_Q_LABEL[qi].replaceAll(" \\(.*", ""), () ->
                 GbSheet.choose(this, "Qualidade da transmissão", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
                         GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } })).icon(R.drawable.gb_i_signal);
+        if (q.equals("auto")) s.toggle("Ajuste automático", gp.getBoolean(GB_ADAPT, true), "Baixa se a rede piorar", "Desligado", on -> {
+            gp.edit().putBoolean(GB_ADAPT, on).apply();
+            gbAdapt = on ? new GbAdapt(gbAdaptTarget, prefConfig.bitrate) : null;
+        }).icon(R.drawable.gb_i_signal);
         s.action("Voltar aos jogos", "Este fica aberto", this::finish).icon(R.drawable.gb_i_back);
         s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
-        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_close);
+        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_power);
         s.show();
     }
 
@@ -2947,8 +2964,28 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
-    public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
-        if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs);
+    @Override
+    public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs, float lossPct, int rxKbps) {
+        if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs, lossPct, rxKbps);
+        GbAdapt a = gbAdapt;
+        if (a != null && connected) {
+            int kbps = a.step(android.os.SystemClock.uptimeMillis(), lossPct, pingMs, fps, prefConfig.fps, rxKbps);
+            if (kbps > 0) runOnUiThread(() -> gbAdaptTo(kbps));
+        }
+    }
+
+    @Override
+    public void onGbFrameTimes(float[] ms) {
+        if (gbHud != null) gbHud.onFrameTimes(ms);
+    }
+
+    // GbAdapt asked for another bitrate: the stream reopens with it (the game keeps running on the PC).
+    private void gbAdaptTo(int kbps) {
+        if (isFinishing() || gbAdapt == null) return;
+        String mbps = String.format(java.util.Locale.ROOT, "%.0f Mbps", kbps / 1000f);
+        Toast.makeText(this, kbps < prefConfig.bitrate ? "Conexão instável: qualidade baixa para " + mbps : "Conexão melhorou: qualidade sobe para " + mbps,
+                Toast.LENGTH_LONG).show();
+        gbReconnect(kbps >= gbAdaptTarget ? 0 : kbps);
     }
 
     @Override

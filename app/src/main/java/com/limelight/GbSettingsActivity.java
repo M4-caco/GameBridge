@@ -287,7 +287,7 @@ public class GbSettingsActivity extends Activity {
                 section("O que aparece");
                 for (int i = 0; i < GbHud.KEYS.length; i++) {
                     final String key = GbHud.KEYS[i];
-                    toggle(GbHud.LABELS[i], null, prefs.getBoolean(key, true), on -> prefs.edit().putBoolean(key, on).apply());
+                    toggle(GbHud.LABELS[i], null, GbHud.shown(prefs, key), on -> prefs.edit().putBoolean(key, on).apply());
                 }
                 note("Durante o jogo isso também muda no menu do jogo (Voltar, Guide ou segure Select). A temperatura da CPU precisa do LibreHardwareMonitor no PC.");
                 break;
