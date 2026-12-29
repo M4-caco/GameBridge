@@ -944,7 +944,7 @@ for (const id of ["#keepMonToggle", "#keepMonToggle2"]) onSwitch(id, on => api("
 onSwitch("#awayToggle", on => api("/api/web/away", { On: on }).then(loadWeb), on => on ? "Dá para jogar no navegador fora de casa" : "O navegador só joga na mesma rede do PC, ou se o roteador deixar");
 onSwitch("#nightToggle", saveNight, on => on ? "Modo noite ligado: vale a partir do próximo jogo" : "Modo noite desligado");
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(fail);
-$("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas e monitor desligado. Mexa o mouse ou use “Acender” para voltar.")).catch(fail);
+$("#nightOn").onclick = () => saveNight().then(() => api("/api/night", { On: true })).then(() => toast("Luzes apagadas. Use “Acender” para voltar.")).catch(fail);
 $("#nightOff").onclick = () => api("/api/night", { On: false }).then(() => toast("Tudo aceso de novo")).catch(fail);
 $("#pickRGB").onclick = () => api("/api/night/openrgb", {}).then(r => r.path && toast("OpenRGB: " + r.path)).catch(fail);
 $("#updBtn").onclick = busy("#updBtn", "Procurando…", async () => {
