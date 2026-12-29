@@ -1135,6 +1135,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             virtualController.hide();
         }
 
+        boolean gbKeep = connected && !isFinishing(); // minimized or screen locked mid-game: reopen when back
         if (conn != null) {
             int videoFormat = decoderRenderer.getActiveVideoFormat();
 
@@ -1193,8 +1194,34 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
+        if (gbKeep) {
+            gbAwaySince = android.os.SystemClock.uptimeMillis();
+            GbHistory.event("segundo plano");
+            if (gbHud != null) gbHud.stop(); // no polling the PC while away; the reopened stream has its own
+            gbIdle.postDelayed(gbIdleEnd, GB_IDLE_MS);
+            return;
+        }
         finish();
     }
+
+    // Back from the background: the stream reopens on the same game (it kept running on the PC).
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (gbAwaySince == 0) return;
+        gbIdle.removeCallbacks(gbIdleEnd);
+        gbAwaySince = 0;
+        gbReopen(-1, 0, 0);
+    }
+
+    static final long GB_IDLE_MS = 10 * 60_000; // away longer than this: back to the games list (the game stays open on the PC)
+    private long gbAwaySince;
+    private final Handler gbIdle = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable gbIdleEnd = () -> {
+        GbHistory.event("encerrada por inatividade");
+        gbAwaySince = 0;
+        finish();
+    };
 
     private void setInputGrabState(boolean grab) {
         // Grab/ungrab the mouse cursor
@@ -2357,6 +2384,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     spinner = null;
                 }
 
+                if (!displayedFailureDialog && getIntent().getIntExtra(GB_RETRY, 0) > 0 && gbRetry()) {
+                    displayedFailureDialog = true;
+                    return;
+                }
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;
                     LimeLog.severe(stage + " failed: " + errorCode);
@@ -2402,6 +2433,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // Ungrab input
                 setInputGrabState(false);
 
+                if (!displayedFailureDialog && errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION && gbRetry()) {
+                    displayedFailureDialog = true;
+                    LimeLog.warning("Connection terminated: " + errorCode + ", reconnecting");
+                    stopConnection();
+                    return;
+                }
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;
                     LimeLog.severe("Connection terminated: " + errorCode);
@@ -2514,6 +2551,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
+                gbConnectedAt = android.os.SystemClock.uptimeMillis();
+                getIntent().removeExtra(GB_RETRY);
                 int vf = decoderRenderer.getActiveVideoFormat();
                 gbHistId = GbHistory.begin(Game.this, getIntent().getStringExtra(EXTRA_APP_NAME), prefConfig.width, prefConfig.height, prefConfig.fps, prefConfig.bitrate,
                         (vf & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : (vf & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264",
@@ -2843,17 +2882,38 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void gbReconnect(int adaptKbps) {
+        gbReopen(adaptKbps, 0, 0);
+    }
+
+    static final String GB_RETRY = "gb_retry";
+    private long gbConnectedAt;
+
+    /** The stream dropped: reopens it, at most 3 times in a row, if it had been playing; false = show the error as before. */
+    private boolean gbRetry() {
+        int retry = getIntent().getIntExtra(GB_RETRY, 0);
+        boolean wasPlaying = retry > 0 || gbConnectedAt != 0 && android.os.SystemClock.uptimeMillis() - gbConnectedAt > 5000;
+        if (!wasPlaying || retry >= 3 || isFinishing()) return false;
+        Toast.makeText(this, "A conexão caiu. Reconectando… (" + (retry + 1) + " de 3)", Toast.LENGTH_LONG).show();
+        GbHistory.event("conexão caiu, tentativa " + (retry + 1));
+        gbReopen(-1, retry + 1, 2000L * (retry + 1));
+        return true;
+    }
+
+    // adaptKbps: >0 use it, 0 drop it, -1 keep what this stream had. retry: how many reconnects in a row so far.
+    private void gbReopen(int adaptKbps, int retry, long delayMs) {
         final Intent again = new Intent(getIntent());
         GbHistory.resumeNext = true; // the reopened stream goes on with this history session
         gbHistId = -2;
         if (adaptKbps > 0) again.putExtra(GB_ADAPT_KBPS, adaptKbps);
-        else again.removeExtra(GB_ADAPT_KBPS);
+        else if (adaptKbps == 0) again.removeExtra(GB_ADAPT_KBPS);
+        if (retry > 0) again.putExtra(GB_RETRY, retry);
+        else again.removeExtra(GB_RETRY);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
-        Runnable reopen = () -> runOnUiThread(() -> {
+        Runnable reopen = () -> new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
             startActivity(again);
             overridePendingTransition(0, 0);
             finish();
-        });
+        }, delayMs);
         if (connecting || connected) stopConnection(reopen);
         else reopen.run();
     }
