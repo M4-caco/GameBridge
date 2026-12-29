@@ -105,6 +105,10 @@ func (w *Web) pairDevice(d *WebDevice) error {
 	if err != nil {
 		return err
 	}
+	var dial *net.OpError
+	for i := 0; i < 24 && errors.As(s.Ping(), &dial) && dial.Op == "dial"; i++ { // it restarts now and then, for a few seconds
+		time.Sleep(500 * time.Millisecond)
+	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return err
