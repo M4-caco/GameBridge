@@ -1,0 +1,36 @@
+name: iPhone (simulador)
+on: {push: {branches: [teste-ios]}}
+permissions: {contents: read}
+jobs:
+  sim:
+    strategy: {fail-fast: false, matrix: {os: [macos-26], modo: [controle, cheia, antiga, larga]}}
+    name: sim ${{ matrix.modo }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: {submodules: recursive, fetch-depth: 0}
+      - uses: actions/setup-go@v6
+        with: {go-version: '1.24', cache: false}
+      - run: |
+          mkdir -p /tmp/sim /tmp/run; brew install ffmpeg xcodegen > /dev/null 2>&1
+          ffmpeg -v error -y -f lavfi -i testsrc2=size=2338x1080:rate=60 -t 5 -c:v libx264 -preset veryfast -tune zerolatency -profile:v high -bf 0 -g 60 -x264-params aud=1:repeat-headers=1:slices=1 -b:v 8M /tmp/test.h264
+          ffmpeg -v error -y -f lavfi -i sine=440:duration=5 -ac 2 -c:a libopus -frame_duration 20 -page_duration 20000 /tmp/tone.ogg
+          [ ${{ matrix.modo }} = antiga ] && git checkout 1fee28d -- site
+          [ ${{ matrix.modo }} = cheia ] && sed -i '' 's/"VPAD"/"0"/' .github/sim/diag.js || sed -i '' 's/"VPAD"/"1"/' .github/sim/diag.js
+          [ ${{ matrix.modo }} = larga ] && sed -i '' 's/"FORMAT"/"wide"/' .github/sim/diag.js || sed -i '' 's/"FORMAT"/""/' .github/sim/diag.js
+          cd host
+          PRO2SIR_HOLD=1 PRO2SIR_TONE=/tmp/tone.ogg PRO2SIR_DIAG=$PWD/../.github/sim/diag.js PRO2SIR_PICTURE=/tmp/test.h264 PRO2SIR_OUT=/tmp/run nohup go test -tags e2e -run TestSiteWithTestPicture -v -timeout 60m . > /tmp/sim/site.log 2>&1 &
+          for i in $(seq 200); do [ -s /tmp/run/link ] && break; sleep 1; done; cat /tmp/sim/site.log
+      - run: |
+          set +e; xcodebuild -version
+          cd .github/sim && xcodegen > /dev/null
+          xcrun simctl list devices available | grep -E "^--|iPhone 1[67] Pro \("
+          U=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U > /dev/null
+          xcodebuild test -project Sim.xcodeproj -scheme UITests -destination "id=$U" CODE_SIGNING_ALLOWED=NO > /tmp/sim/test.log 2>&1; R=$?
+          grep -E "error:|Test Case|OS version" /tmp/sim/test.log | head -20; grep -vE "PAGE" /tmp/sim/site.log | tail -60; grep -E 'PAGE ."ev' /tmp/sim/site.log | head -40; grep first /tmp/sim/test.log; grep '"live":' /tmp/sim/site.log | cut -c1-700 | cat | head -60
+          exit $R
+      - if: always()
+        run: |
+          cd /tmp/sim; for f in *.png; do [ -f "$f" ] || continue; sips -Z 800 -s format jpeg -s formatOptions 40 "$f" --out /tmp/x.jpg >/dev/null; echo "IMG $f"; base64 -b 3000 -i /tmp/x.jpg | sed 's/^/B64 /'; echo "END $f"; done
+          for f in sem-jogos controles fora menu adicionar; do echo "== $f"; grep -E "Button|Alert|Sheet" $f.txt 2>/dev/null | cut -c1-160 | head -40; done
