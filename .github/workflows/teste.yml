@@ -1,0 +1,14 @@
+name: Teste
+
+# The same checks as CI for work in progress. Never publishes: the release job only runs on main.
+on:
+  push:
+    branches: ['v168*']
+
+permissions:
+  contents: write # the most any job of ci.yml asks for
+
+jobs:
+  tudo:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit

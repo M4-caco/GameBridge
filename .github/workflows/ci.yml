@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: [main] # every other branch goes through teste.yml, so its runs don't use up version numbers
+  workflow_call:
   pull_request:
     branches:
       - master
@@ -114,6 +116,7 @@ jobs:
 
   e2e:
     name: Teste real (Windows, dois PCs em um)
+    if: ${{ !startsWith(github.ref_name, 'v168-') }}
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -176,7 +179,7 @@ jobs:
     name: Prints do app (emulador)
     needs: [build]
     timeout-minutes: 25
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/teste-convite') && github.event_name != 'pull_request'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v168') && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -217,7 +220,13 @@ jobs:
             adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml shots/inicio-paisagem.xml
             timeout 480 bash .github/scripts/tap-qr.sh || echo "teste do emulador passou do tempo" >> shots/app-vivo.txt
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prints
+          path: shots
+
       - name: Publicar prints na branch "screens"
+        if: github.ref == 'refs/heads/main'
         run: |
           cd shots
           rm -rf .git
