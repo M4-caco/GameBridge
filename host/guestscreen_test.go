@@ -22,7 +22,7 @@ func TestOnlyTheGameIsClosed(t *testing.T) {
 		"seen being the game":                {5, `E:\x\y.exe`, opened.Add(time.Minute), true},
 		"its number given to a new program":  {6, `E:\x\y.exe`, opened.Add(time.Hour), false},
 	} {
-		if got := g.ours(c.pid, process{c.exe, c.born}); got != c.want {
+		if got := g.ours(c.pid, process{exe: c.exe, started: c.born}); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
@@ -48,6 +48,10 @@ func TestGuestSeesOnlyTheGame(t *testing.T) {
 	other.Exe, other.Started, other.Rect = `E:\Rockstar\Jogo2\jogo2.exe`, opened.Add(time.Minute), screen
 	late = other
 	late.Started = opened.Add(-time.Minute)
+	launched, clicked, lateAway := other, other, other // a game with a name and a folder nobody told us
+	launched.Rect, clicked.Rect, lateAway.Rect = mine, mine, mine
+	clicked.Clicked, lateAway.Started = true, late.Started
+	launched.PID, clicked.PID = 30, 31
 
 	for name, c := range map[string]struct {
 		all       []window
@@ -62,6 +66,10 @@ func TestGuestSeesOnlyTheGame(t *testing.T) {
 		"a program on the owner's screen":   {[]window{chatHome, game}, true, false, 0},
 		"maximized next door":               {[]window{chatEdge, game}, true, false, 0},
 		"the game in a window":              {[]window{small}, false, true, 0},
+		"any other program that opened":     {[]window{launched}, false, true, 0},
+		"one the owner opened":              {[]window{clicked}, false, false, 0},
+		"one that was already open":         {[]window{lateAway}, false, false, 0},
+		"the launcher here, its game there": {[]window{launched, game}, true, true, 0},
 		"the game on the owner's screen":    {[]window{away}, false, true, 0},
 		"a small box of the game over it":   {[]window{small, game}, true, false, 0},
 		"a browser filling the screen":      {[]window{newChrome}, false, false, 1},

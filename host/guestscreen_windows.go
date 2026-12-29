@@ -166,7 +166,7 @@ func windowsOpen() (out []window) {
 			p = lookProcess(w.PID)
 			known[w.PID] = p
 		}
-		w.Exe, w.Started = p.exe, p.started
+		w.Exe, w.Started, w.Clicked = p.exe, p.started, p.clicked
 		out = append(out, w)
 	}
 	return out
@@ -187,7 +187,28 @@ func lookProcess(pid uint32) (p process) {
 	if windows.GetProcessTimes(h, &born, &a, &b, &c) == nil {
 		p.started = time.Unix(0, born.Nanoseconds())
 	}
+	var info windows.PROCESS_BASIC_INFORMATION
+	if windows.NtQueryInformationProcess(h, windows.ProcessBasicInformation, unsafe.Pointer(&info), uint32(unsafe.Sizeof(info)), nil) == nil {
+		switch strings.ToLower(exeName(exeOf(uint32(info.InheritedFromUniqueProcessId)))) {
+		case "explorer.exe", "svchost.exe", "sihost.exe": // the last two: apps from the Microsoft Store
+			p.clicked = true
+		}
+	}
 	return p
+}
+
+func exeOf(pid uint32) string {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(h)
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf))
+	if windows.QueryFullProcessImageName(h, 0, &buf[0], &n) != nil {
+		return ""
+	}
+	return windows.UTF16ToString(buf[:n])
 }
 
 // finish closes what is still running of the game: asks its windows first, as the X does, and ends it if it stays.

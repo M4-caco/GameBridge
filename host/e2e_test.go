@@ -492,6 +492,25 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 	if n := open(); !strings.Contains(o, "OPEN Encerrar Jogo Teste") || !strings.Contains(o, "ENDED 0") || n != "" {
 		t.Errorf("the game must close on the PC, open now: %q", n)
 	}
+	// a launcher that opens the game from somewhere else, with another name, on the owner's screen
+	other := filepath.Join(t.TempDir(), "outro.exe")
+	b, err := os.ReadFile(exe)
+	if err == nil {
+		err = os.WriteFile(other, b, 0o755)
+	}
+	for i := 0; i < 30 && (i == 0 || err != nil); i++ {
+		time.Sleep(time.Second)
+		err = s.do("POST", "/api/apps", map[string]any{"name": "B Launcher", "cmd": `cmd.exe /c start "" "` + other + `"`, "auto-detach": true, "index": -1}, nil)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer exec.Command("taskkill", "/F", "/IM", "outro.exe").Run()
+	o = run("http://localhost:8099/", "bia", "end:B Launcher")
+	left, _ := exec.Command("tasklist", "/FI", "IMAGENAME eq outro.exe").CombinedOutput()
+	if !strings.Contains(o, "STILL") || !strings.Contains(o, "ENDED 0") || strings.Contains(string(left), "outro.exe") {
+		t.Errorf("any program that opens must go to her screen, and close with the game: %s", left)
+	}
 	// a game that a store started: the service doesn't know its program
 	if err := exec.Command(exe).Start(); err != nil {
 		t.Fatal(err)

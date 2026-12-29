@@ -30,12 +30,18 @@ type window struct {
 	PID     uint32
 	Exe     string // full path
 	Started time.Time
+	Clicked bool // opened by the person at the PC (Start menu, taskbar, desktop), not by another program
 	Rect    rect
+}
+
+func (w *window) after(x window) bool {
+	return w != nil && w.PID != x.PID && w.Started.After(x.Started)
 }
 
 type process struct {
 	exe     string
 	started time.Time
+	clicked bool
 }
 
 type display struct {
@@ -69,9 +75,10 @@ func (g *openGame) owns(w window, screen rect) bool {
 			return true
 		}
 	}
-	// a launcher opened it from some other folder: a program that wasn't running before and fills the screen by itself
+	// Whatever its name: any program that opened since then, unless it was the owner who opened it (he must fill the
+	// guest's screen with it to count).
 	return exe != "" && !g.since.IsZero() && w.Started.After(g.since) && w.Started.Before(g.since.Add(5*time.Minute)) &&
-		w.Rect.covers(screen) && !strings.HasPrefix(exe, `c:\windows\`) && !slices.Contains(browsers, base)
+		(!w.Clicked || w.Rect.covers(screen)) && !strings.HasPrefix(exe, `c:\windows\`) && !slices.Contains(browsers, base)
 }
 
 // guestLook is what there is to do about the windows as they are now.
@@ -85,12 +92,15 @@ type guestLook struct {
 func (g *openGame) look(screen rect, all []window) (l guestLook) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	over := false
+	over, top := false, window{}
 	for i, w := range all {
 		if g.owns(w, screen) {
 			g.pids[w.PID] = true
 			if w.Rect.covers(screen) {
 				l.Show = l.Show || !l.Covers && !over
+				if !l.Covers {
+					top = w
+				}
 				l.Covers = true
 			} else if w.Rect.area() >= 640*360 && (l.Fit == nil || w.Rect.area() > l.Fit.Rect.area()) {
 				l.Fit = &all[i]
@@ -100,7 +110,7 @@ func (g *openGame) look(screen rect, all []window) (l guestLook) {
 			l.Out = append(l.Out, w)
 		}
 	}
-	if l.Covers {
+	if l.Covers && !l.Fit.after(top) { // a launcher fills the screen and the game it opened is still somewhere else
 		l.Fit = nil
 	}
 	return l
