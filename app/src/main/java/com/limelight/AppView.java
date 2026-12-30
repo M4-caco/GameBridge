@@ -328,11 +328,16 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         findViewById(R.id.gb_root).setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
-                int l = in.getSystemWindowInsetLeft(), t = in.getSystemWindowInsetTop(), r = in.getSystemWindowInsetRight();
-                gbInsetBottom = in.getSystemWindowInsetBottom();
-                findViewById(R.id.gb_topbar).setPadding(gbDp(36) + l, gbDp(18) + t, gbDp(36) + r, 0);
-                findViewById(R.id.gb_info).setPadding(gbDp(36) + l, t, 0, 0);
-                findViewById(R.id.gb_hints).setPadding(0, 0, gbDp(28) + r, gbDp(8) + gbInsetBottom);
+                // Bars are hidden (gbImmersive), but the legacy LAYOUT_STABLE flag still reports their size: keep clear of the camera only
+                int l = 0, t = 0, r = 0, b = 0;
+                if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+                    android.view.DisplayCutout cut = in.getDisplayCutout();
+                    l = cut.getSafeInsetLeft(); t = cut.getSafeInsetTop(); r = cut.getSafeInsetRight(); b = cut.getSafeInsetBottom();
+                }
+                gbInsetBottom = b;
+                findViewById(R.id.gb_topbar).setPadding(gbDp(24) + l, gbDp(14) + t, gbDp(24) + r, 0);
+                findViewById(R.id.gb_info).setPadding(gbDp(24) + l, t, 0, 0);
+                findViewById(R.id.gb_hints).setPadding(0, 0, gbDp(20) + r, gbDp(10) + gbInsetBottom);
                 findViewById(R.id.gb_carousel).setPadding(l, 0, r, 0);
                 gbLayoutCarousel(false);
                 return in;
@@ -1179,7 +1184,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
         int h = (int) (H * 0.28f), w = h * 3 / 4;
         float gap = w * 1.12f;
-        int bottom = gbDp(52) + gbInsetBottom;
+        int bottom = gbDp(10 + 48 + 16) + gbInsetBottom; // above the 48 dp button hints, with a gap
         float[] alpha = {1f, 0.72f, 0.42f, 0.18f};
         for (int i = 0; i < n; i++) {
             View c = gbCards.get(i);

@@ -7,9 +7,9 @@
     <dimen name="tv_channel_logo_height">80dp</dimen>
 
     <!-- PRO2SIR radii and heights (DIRECAO-VISUAL.md) -->
-    <dimen name="gb_r_chip">6dp</dimen>     <!-- small badge or chip -->
+    <dimen name="gb_r_chip">6dp</dimen>     <!-- small badge or chip, game cover -->
     <dimen name="gb_r_field">10dp</dimen>   <!-- field, small button -->
-    <dimen name="gb_r_button">14dp</dimen>  <!-- button, selected row, cover -->
+    <dimen name="gb_r_button">14dp</dimen>  <!-- button, selected row -->
     <dimen name="gb_r_card">20dp</dimen>    <!-- card, sheet -->
     <dimen name="gb_r_panel">28dp</dimen>   <!-- panel, in-game menu, dialog -->
     <dimen name="gb_h_button">48dp</dimen>  <!-- 44 is the least anything touchable gets -->

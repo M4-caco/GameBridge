@@ -2,5 +2,5 @@
 <!-- Cover background; also the outline the image is clipped to (rounded corners). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/gb_folha" />
-    <corners android:radius="@dimen/gb_r_button" />
+    <corners android:radius="@dimen/gb_r_chip" />
 </shape>

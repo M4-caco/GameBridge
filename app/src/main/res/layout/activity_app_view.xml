@@ -49,9 +49,9 @@
         android:layout_gravity="top"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="36dp"
-        android:paddingRight="36dp"
-        android:paddingTop="18dp">
+        android:paddingLeft="24dp"
+        android:paddingRight="24dp"
+        android:paddingTop="14dp">
         <ImageView
             android:layout_width="26dp"
             android:layout_height="26dp"
@@ -140,7 +140,7 @@
         android:layout_gravity="top|start"
         android:layout_marginTop="56dp"
         android:orientation="vertical"
-        android:paddingLeft="36dp">
+        android:paddingLeft="24dp">
         <ImageView
             android:id="@+id/gb_logo"
             android:layout_width="wrap_content"
@@ -187,8 +187,8 @@
         android:layout_gravity="bottom|end"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingRight="28dp"
-        android:paddingBottom="8dp">
+        android:paddingRight="20dp"
+        android:paddingBottom="10dp">
         <LinearLayout android:id="@+id/gb_playBtn" android:layout_width="wrap_content" android:layout_height="48dp"
             android:background="@drawable/gb_glass_btn" android:gravity="center_vertical" android:orientation="horizontal"
             android:paddingLeft="12dp" android:paddingRight="16dp">
