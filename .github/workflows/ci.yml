@@ -6,7 +6,7 @@ on:
   workflow_call:
   pull_request:
     branches:
-      - master
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -99,6 +99,9 @@ jobs:
       - name: Test
         run: go test .
 
+      - name: Sintaxe do site
+        run: for f in ../site/*.js; do node --check "$f"; done
+
       - name: Build
         env:
           CGO_ENABLED: 1
@@ -147,7 +150,7 @@ jobs:
 
   release:
     name: Publicar downloads
-    needs: [build, host]
+    needs: [build, host, e2e] # e2e is skipped only on v168-* branches, where release never runs
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
