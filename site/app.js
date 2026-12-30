@@ -645,14 +645,14 @@ let seq = 0, lastSent = 0, exitAt = 0, nav = {};
 let guideAt = 0, guideToPC = false;
 // The browser may list a controller that isn't one ahead of the real one, and a game listens to the first: the first here
 // is the one whose buttons are used. The list is the same array each time: this runs 250 times a second during a game.
-const used = [], on = [];
+const used = [], padsOn = [];
 function pads() {
   const all = navigator.getGamepads?.() || [];
-  let first = null; on.length = 0;
+  let first = null; padsOn.length = 0;
   for (const p of all) if (p?.connected) { first ??= p; if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index); }
-  for (const i of used) for (const p of all) if (p?.connected && p.index === i && on.length < 4) on.push(p);
-  if (!on.length && first) on.push(first);
-  return on;
+  for (const i of used) for (const p of all) if (p?.connected && p.index === i && padsOn.length < 4) padsOn.push(p);
+  if (!padsOn.length && first) padsOn.push(first);
+  return padsOn;
 }
 
 // a controller on the screen, for who has none: it is there while no real one is used
