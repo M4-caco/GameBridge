@@ -21,7 +21,7 @@ import java.util.Locale;
 
 /**
  * Connected controllers and a live tester: what Android receives from each button, stick and trigger, before the
- * app's own mapping. Every button is tested here, B included, so leaving is: hold B, or touch "Voltar".
+ * app's own mapping. Every button is tested here, B included, so leaving is: hold B, or touch the top-right label ("Toque aqui para voltar" while no controller is found).
  */
 public class GbPadsActivity extends Activity {
     private GbPadView pad;
@@ -68,6 +68,7 @@ public class GbPadsActivity extends Activity {
         back.setPadding(px(12), px(8), px(4), px(8));
         back.setOnClickListener(v -> finish());
         back.setFocusable(true); // reachable when the controller only sends keyboard arrows
+        back.setOnFocusChangeListener(this::showFocus);
         top.addView(back);
         all.addView(top);
 
@@ -90,6 +91,7 @@ public class GbPadsActivity extends Activity {
         openBt = text("Abrir o Bluetooth do celular", 13, true, GbSheet.ORANGE);
         openBt.setPadding(0, px(10), 0, px(4));
         openBt.setFocusable(true);
+        openBt.setOnFocusChangeListener(this::showFocus);
         openBt.setOnClickListener(v -> {
             try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (RuntimeException ignored) { }
         });
@@ -158,7 +160,7 @@ public class GbPadsActivity extends Activity {
         if (dev == null || !isPad(dev)) { // phone's own keys, or a controller in keyboard mode
             if (dev != null && hint.getVisibility() == View.VISIBLE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && dev.isExternal()
                     && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                last.setText(dev.getName() + " está no modo teclado. Veja os passos acima.");
+                last.setText(dev.getName() + " parece estar no modo teclado. Veja os passos acima.");
             }
             return super.dispatchKeyEvent(e);
         }
@@ -196,8 +198,8 @@ public class GbPadsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        listDevices(); // back from the phone's Bluetooth settings
         ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(devs, null);
+        listDevices(); // back from the phone's Bluetooth settings
     }
 
     @Override
@@ -219,6 +221,10 @@ public class GbPadsActivity extends Activity {
         t.setTextColor(color);
         if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
         return t;
+    }
+
+    private void showFocus(View v, boolean has) {
+        v.setBackground(has ? glass(px(8)) : null);
     }
 
     private GradientDrawable glass(int radius) {
