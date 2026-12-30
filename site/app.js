@@ -217,6 +217,7 @@ async function start(back) {
     await enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
   } catch (e) {
     if (back && back.n < 3 && !(e instanceof Refused) && !(e instanceof OwnPC)) return reconnect(back.g, back.n + 1);
+    if (back) played.end(); // given up: the session ends when the connection dropped, not at the next game
     if (back && fullForGame) { fullForGame = false; document.exitFullscreen?.().catch(() => {}); } // no game to go back to: the help needs no full screen
     if (e instanceof OwnPC) {
       help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
@@ -251,7 +252,9 @@ async function start(back) {
   $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
   if (pcOld() && !toldOld) { toldOld = true; toast("O PRO2SIR do PC está desatualizado. Atualize no PC para tudo funcionar."); }
   await library().catch(e => { if (!conn?.closed) help("O PC não mostrou os jogos", e.message, [], start); });
+  if (iosPage && !document.fullscreenEnabled && !back && !localStorage.getItem("gbToldHome") && !$("#library").hidden) { localStorage.setItem("gbToldHome", "1"); toHome("Para jogar em tela cheia, adicione à Tela de Início"); }
   if (back && conn && !conn.closed && !$("#library").hidden) play(games.find(g => g.id === back.g.id) || back.g, false, back.n);
+  else if (back) played.end();
 }
 
 // The page is always the newest; the PC updates on its own, but may be behind (or never, built at home).
@@ -504,8 +507,9 @@ function overlay() {
   $("#full b").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
   $("#ovQuality span").textContent = QUAL[using(game?.g, "q")] + " · " + using(game?.g, "fps") + " FPS"; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado";
   $("#ovPad").hidden = !touch; $("#ovPad span").textContent = PADMODE[readMode()];
-  const m = game?.awayMin; // from the PC: the minutes a game nobody plays stays open (-1 = always); unknown on an old PC
-  $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fica aberto, fecha sozinho em ${m} min` : m < 0 ? "Fica aberto no PC" : "Fica aberto no PC, sem som";
+  const m = game?.awayMin; // from the PC: the minutes a game nobody plays stays open (-1 = never closes, sound off); 0 or none: not known yet
+  $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fecha sozinho em ${m >= 60 ? Math.floor(m / 60) + " h" : m + " min"} se ninguém jogar` // the Android app's words
+    : m < 0 ? "Sem som no PC, fica aberto até você fechar" : "Este fica aberto";
   $("#hud").hidden = !(game?.live && bar());
 }
 // Once a second, what this device measures: for the bar, the history and the automatic quality.
@@ -565,7 +569,7 @@ async function play(g, force, retry = 0) { // retry: the connection dropped, and
     dataOk = true;
   }
   game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by, g, retry }; menu = false;
-  if (!game.watch) played.begin(g.name, size(g), retry > 0); stage.hidden = false; localStorage.setItem("last", g.name);
+  stage.hidden = false; localStorage.setItem("last", g.name);
   if (game.watch && !mobile) sound.play().catch(() => {}); else goFull(); // on a computer, watching stays in its window
   showCard("Abrindo no PC…"); overlay();
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
@@ -594,8 +598,9 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
     const n = await decoded(c);
     if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
       stopCard(); video.srcObject = c.media; video.play().catch(() => {});
+      if (!game.watch && game.liveAt == null) played.begin(game.g.name, size(game.g), game.retry > 0); // from the first picture: a game not opened in the end is no session
       game.live = true; game.liveAt ??= performance.now(); overlay();
-      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, embaixo no meio, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
+      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, embaixo no meio, abre o menu. Os analógicos aparecem onde você encostar o dedo." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
     }
   }
 }
@@ -629,7 +634,8 @@ async function endGame(name) { // closes it on the PC; leaving only stops the pi
 // asks the PC to turn itself off; the connection ends with it
 async function turnOff(c) {
   waiting("Desligando o PC…");
-  try { await askPc({ what: "shutdown", on: true }); } catch (e) { toast(e.message || "O PC não aceitou."); return game || library().catch(start); }
+  try { if (!await askPc({ what: "shutdown", on: true })) throw new Error("O PC não respondeu. Não foi possível confirmar que ele está desligando."); } // 15 s with no answer
+  catch (e) { toast(e.message || "O PC não aceitou."); return game || library().catch(start); }
   if (game) leave(true);
   if (conn === c) conn = null;
   c.close(); help("O PC está desligando", "Para jogar de novo, alguém precisa ligar o PC.", [], start);
@@ -728,7 +734,7 @@ function padSet(v) { // "pad", "only" (the menu's button) or "" (hidden)
 // Every finger lands on the one surface and is looked up here: on a piece it presses it, and buttons, cross and A/B/X/Y
 // follow it (sliding from A to B, or onto RB, works; between two face buttons both); on no piece it is the left or right stick,
 // centred where it landed, held until it lifts. LT/RT hold the finger too: down presses more.
-const fingers = new Map(), lastDown = [0, 0], lights = [];
+const fingers = new Map(), lights = [];
 for (const el of vpad.querySelectorAll("[data-n]")) lights[+el.dataset.n] = [el, "on"];
 for (const el of vpad.querySelectorAll("[data-k]")) lights[+el.dataset.k] = [el, "on"];
 [..."udlr"].forEach((c, i) => lights[12 + i] = [vpad.querySelector("[data-cross]"), c]); // only the arm pressed lights up
@@ -745,7 +751,7 @@ function zonesNow() { // where the pieces are, measured once each time the contr
 }
 function aim(f, x, y) { // what a finger presses where it is now
   f.bits = 0; f.tn = -1;
-  if (f.stick != null) { const s = V.stick(x - f.x0, y - f.y0, zones.reach); f.ax = s.x; f.ay = s.y; f.px = s.px; f.py = s.py; if (f.l3) f.bits = 1 << 10 + f.side; return; }
+  if (f.stick != null) { const s = V.stick(x - f.x0, y - f.y0, zones.reach); f.ax = s.x; f.ay = s.y; f.px = s.px; f.py = s.py; return; }
   const z = f.cap || zones.list[V.pick(zones.list, x, y)];
   f.z = z;
   if (!z) return;
@@ -774,9 +780,9 @@ vpad.addEventListener("pointerdown", ev => {
   ev.preventDefault(); sound.play().catch(() => {});
   const zs = zones || zonesNow(), x = ev.clientX - zs.o.left, y = ev.clientY - zs.o.top, z = zs.list[V.pick(zs.list, x, y)], f = { x0: x, y0: y };
   if (!z) {
-    const side = x < zs.o.width / 2 ? 0 : 1, now = performance.now();
+    const side = x < zs.o.width / 2 ? 0 : 1;
     for (const g of fingers.values()) if (g.side === side) return; // one finger per stick
-    f.stick = side * 2; f.side = side; f.l3 = now - lastDown[side] <= V.TWICE; lastDown[side] = f.l3 ? 0 : now; // a second tap holds L3/R3 while it lasts
+    f.stick = side * 2; f.side = side;
     zs.sticks[side].style.transform = `translate(${x - zs.reach}px, ${y - zs.reach}px)`;
   } else if (z.n === 6 || z.n === 7) f.cap = z;
   f.menu = z?.el.dataset.menu != null;
@@ -887,7 +893,7 @@ $("#paste").onsubmit = e => {
 const RES = { full: "Máxima", 1080: "1080p", 720: "720p" }, FORMAT = () => wide() ? "Tela inteira" : "16:9, sem esticar";
 const QUAL = { auto: "Automática", high: "Alta", medium: "Média", low: "Leve" }, QF = { high: 1, medium: .6, low: .35 }; // as Game.java gbApplyQuality
 const QSAYS = { auto: "leve nos dados móveis", high: "a mais nítida", medium: "menos internet", low: "para conexão fraca" };
-const FPS = { 30: "30 FPS", 60: "60 FPS", 120: "120 FPS" };
+const FPS = { 30: "30 FPS", 60: "60 FPS", 90: "90 FPS", 120: "120 FPS" }; // as the Android app; the PC takes 30-120
 const valid = (key, all, none) => { const v = localStorage.getItem(key); return v in all ? v : none; };
 const general = { res: () => valid("quality", RES, "full"), fps: () => valid("fps", FPS, "60"), q: () => valid("gbQuality", QUAL, "auto") }; // "quality" was the resolution's name
 // A game's own resolution, FPS and quality over the general ones, as the Android app's GbProfiles: "res;fps;quality", "" = general
@@ -905,13 +911,13 @@ sound.muted = muted();
 const PADMODE = { auto: "Automático", always: "Sempre", off: "Desligado" }, PADSIZE = { s: "Pequeno", m: "Médio", l: "Grande" };
 const PADALPHA = [["80", "Pouca"], ["60", "Média"], ["45", "Muita"], ["30", "Máxima"]];
 const setPadMode = m => { localStorage.setItem("gbPadMode", m); localStorage.setItem("vpad", m === "off" ? "0" : "1"); padPrefs(); overlay(); }; // "vpad": the older name
-// the real controller's own settings: dead zone and A with B swapped (the one on the screen has its own)
+// the real controller's own settings: dead zone and A/B, X/Y swapped (the one on the screen has its own)
 let deadZone = +localStorage.getItem("gbDead") / 100 || 0, swapAB = localStorage.getItem("gbSwapAB") === "1";
 const fixed = [];
 function physical(p, i) { // what is sent for a real controller: the same object over and over, this runs 250 times a second
   if (typeof Gamepad === "undefined" || !(p instanceof Gamepad) || !deadZone && !swapAB) return p;
   const o = fixed[i] ??= { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-  for (let k = 0; k < 17; k++) { const b = p.buttons[swapAB && k < 2 ? 1 - k : k]; o.buttons[k].pressed = !!b?.pressed; o.buttons[k].value = b?.value || 0; }
+  for (let k = 0; k < 17; k++) { const b = p.buttons[swapAB && k < 4 ? k ^ 1 : k]; /* A↔B and X↔Y, as the Android app */ o.buttons[k].pressed = !!b?.pressed; o.buttons[k].value = b?.value || 0; }
   for (let a = 0; a < 4; a += 2) {
     const x = p.axes[a] || 0, y = p.axes[a + 1] || 0, m = Math.hypot(x, y), k = m <= deadZone ? 0 : (m - deadZone) / (1 - deadZone) / m;
     o.axes[a] = x * k; o.axes[a + 1] = y * k;
@@ -950,8 +956,14 @@ async function again(say = "Ajustando a imagem…") { // the picture, asked for 
   if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard(say); askGame(c, game.g); }
 }
 const pickFormat = () => { localStorage.setItem("format", wide() ? "" : "wide"); return again(); };
-async function pickPadMode() {
-  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", Object.entries(PADMODE), readMode());
+const padSize = () => valid("gbPadSize", PADSIZE, "m"), padAlpha = () => (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1]);
+async function pickPadSize() { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), padSize()); if (v) { localStorage.setItem("gbPadSize", v); padPrefs(); } }
+async function pickPadAlpha() { const v = await pick("Transparência do controle na tela", "", PADALPHA, padAlpha()[0]); if (v) { localStorage.setItem("gbPadAlpha", v); padPrefs(); } }
+async function pickPadMode() { // in the game's menu its size and transparency too, as Configurações › Controles e toque
+  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", [...Object.entries(PADMODE),
+    ["size", `Tamanho (${PADSIZE[padSize()]})`], ["alpha", `Transparência (${padAlpha()[1]})`]], readMode());
+  if (m === "size") return pickPadSize();
+  if (m === "alpha") return pickPadAlpha();
   if (m) setPadMode(m);
 }
 $("#ovQuality").onclick = menuQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovPad").onclick = pickPadMode;
@@ -960,12 +972,16 @@ const iosPage = navigator.standalone === false; // the iPhone's browser: only th
 $("#fullMenu").hidden = app || !(document.fullscreenEnabled || iosPage);
 $("#fullMenu").onclick = () => iosPage && !document.fullscreenEnabled ? toHome() : document.fullscreenElement ? document.exitFullscreen() : pageFull().catch(() => toast("O navegador não deixou agora."));
 // The Home Screen icon has storage of its own on the iPhone, so it needs a link of its own: it goes in the address the icon keeps.
-async function toHome() {
+async function toHome(title = "Tela cheia desde o menu") {
   if (!conn || conn.closed) return toast("Primeiro conecte ao PC.");
   try {
-    const { url } = await conn.ask({ t: "icon" });
-    history.replaceState(null, "", url.slice(url.indexOf("#")));
-    await ask("Tela cheia desde o menu", "O iPhone só dá a tela toda para quem abre pelo ícone. Toque em Compartilhar (o quadrado com a seta), depois em “Adicionar à Tela de Início”, e abra pelo ícone nos próximos 10 minutos. Depois disso ele conecta sozinho sempre.", "Entendi");
+    const { url } = await conn.ask({ t: "icon" }), until = Date.now() + 10 * 60000, was = location.href, mine = url.slice(url.indexOf("#")); // the PC's iconLinkFor
+    history.replaceState(null, "", mine);
+    setTimeout(() => { if (location.hash === mine) history.replaceState(null, "", was); }, until - Date.now()); // expired: this tab keeps working when reloaded
+    const say = () => { const s = Math.max(0, Math.round((until - Date.now()) / 1000)); return "O iPhone só dá a tela toda para quem abre pelo ícone:\n1. Toque em Compartilhar (o quadrado com a seta).\n2. Toque em “Adicionar à Tela de Início”.\n"
+      + (s ? `3. Abra pelo ícone nos próximos ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}. Depois disso ele conecta sozinho sempre.` : "3. O prazo acabou: em Configurações › Este PC, toque em “Tela cheia pelo ícone” para começar de novo."); };
+    const t = setInterval(() => { if ($("#ask").open && $("#askTitle").textContent === title) $("#askText").textContent = say(); else clearInterval(t); }, 1000);
+    await ask(title, say(), "Entendi");
   } catch (e) { toast(e.message || "Não deu certo agora."); }
 }
 
@@ -1081,17 +1097,21 @@ const GROUPS = {
     row("image", "Qualidade", pickQ, { value: QUAL[general.q()], sub: game && hasProfile(game.g) ? "Este jogo usa o próprio perfil" : "Quanto de internet a imagem usa" }),
     row("image", "Resolução", pickRes, { value: RES[general.res()] }),
     row("image", "FPS", pickFps, { value: FPS[general.fps()] }),
-    row("image", "Ajuste automático", () => { localStorage.setItem("gbAdapt", localStorage.getItem("gbAdapt") === "0" ? "1" : "0"); if (game) game.adapt = null; }, { on: localStorage.getItem("gbAdapt") !== "0", sub: "Na Automática, baixa e volta a subir com a internet" }),
+    row("image", "Ajuste automático", () => {
+      localStorage.setItem("gbAdapt", localStorage.getItem("gbAdapt") === "0" ? "1" : "0");
+      if (game) { const s = size(game.g); game.adapt = !game.watch && adaptOn(game.g) ? new Adapt(s.want, s.kbps) : null; } // on again: adjusts from now, not from the next game
+    }, { on: localStorage.getItem("gbAdapt") !== "0", sub: "Na Automática, baixa e volta a subir com a internet" }),
     row("full", "Formato", pickFormat, { value: FORMAT() })]],
   sound: ["sound", "Som", () => muted() ? "Mudo" : "Ligado", () => [row("sound", "Mudo", () => flip("mute", !muted()), { on: muted(), sub: "Só neste " + thing + "; o jogo segue com som" })]],
   pad: ["pad", "Controles e toque", () => touch ? "Controle na tela " + PADMODE[readMode()].toLowerCase() : pads().length ? "Controle conectado" : "Sem controle", () => [
     touch && row("pad", "Controle na tela", pickPadMode, { value: PADMODE[readMode()] }),
-    touch && row("pad", "Tamanho", async () => { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), valid("gbPadSize", PADSIZE, "m")); if (v) { localStorage.setItem("gbPadSize", v); padPrefs(); } }, { value: PADSIZE[valid("gbPadSize", PADSIZE, "m")] }),
-    touch && row("pad", "Transparência", async () => { const v = await pick("Transparência do controle na tela", "", PADALPHA, localStorage.getItem("gbPadAlpha") || "60"); if (v) { localStorage.setItem("gbPadAlpha", v); padPrefs(); } }, { value: (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1])[1] }),
+    touch && row("pad", "Tamanho", pickPadSize, { value: PADSIZE[padSize()] }),
+    touch && row("pad", "Transparência", pickPadAlpha, { value: padAlpha()[1] }),
+    touch && row("pad", "Botão Xbox na tela", () => { localStorage.setItem("gbPadGuide", localStorage.getItem("gbPadGuide") === "1" ? "0" : "1"); padPrefs(); }, { on: localStorage.getItem("gbPadGuide") === "1", sub: "Acima do botão PRO2SIR, vai para o PC (Xbox Game Bar, menu do Steam)" }),
     row("pad", "Testar controle", () => $("#padTest").showModal(), { value: pads().length ? "Conectado" : "Não encontrado" }),
     row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
-    row("pad", "Inverter A e B", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B trocados de lugar" }),
-    row("list", "Botões", () => ask("Botões", "Nos jogos: A joga · Y opções do jogo · ☰ Configurações · X assiste quem está jogando · View fecha o jogo aberto · LB e RB trocam de jogo.\nJogando: botão Xbox abre o menu (segure para o do PC) · segure View para o menu · LB + RB + View + ☰ volta aos jogos.\nNos menus: A escolhe · B volta.", "Entendi"))]],
+    row("pad", "Inverter A/B e X/Y", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B (e X e Y) trocados de lugar" }),
+    row("list", "Botões", () => ask("Botões", "Nos jogos: A joga · Y opções do jogo · ☰ Configurações · X assiste quem está jogando · View fecha o jogo aberto · LB e RB trocam de jogo.\nJogando: botão Xbox abre o menu (segure para o do PC) · segure View para o menu · LB + RB + View + ☰ volta aos jogos." + (touch ? "\nNo controle na tela: o botão PRO2SIR, embaixo no meio, abre o menu; os analógicos aparecem onde você encostar o dedo." : "") + "\nNos menus: A escolhe · B volta.", "Entendi"))]],
   play: ["bar", "Durante o jogo", () => bar() ? "Barra ligada" : "Barra desligada", () => [
     row("bar", "Barra no jogo", () => flip("bar", !bar()), { on: bar(), sub: "FPS, ping e internet em cima da imagem" }),
     row("list", "Histórico de jogo", showHistory, { value: played.all().length + " sessões" })]],

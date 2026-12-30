@@ -46,9 +46,8 @@ const server = http.createServer((q, r) => {
   s = await state(); assert.equal(s.axes[0], 1); assert.equal(s.axes[1], 0); assert.ok(s.axes[3] < -.3 && s.axes[3] > -.8, s.axes); step("full past the ring, partial inside it");
   await fire("pointerup", 4, L); await fire("pointerup", 5, R);
   s = await state(); assert.deepEqual(s.axes, [0, 0, 0, 0]); assert.deepEqual(s.lit, []); step("let go: centred and hidden");
-  await p.waitForTimeout(400); // longer than a double tap since the fingers above
   await fire("pointerdown", 6, L); await fire("pointerup", 6, L); await fire("pointerdown", 6, L);
-  assert.deepEqual((await state()).on, [10]); await fire("pointerup", 6, L); step("double tap on the left stick holds L3");
+  assert.deepEqual((await state()).on, []); await fire("pointerup", 6, L); step("a second tap on a stick is no L3 (only its button)");
 
   const LT = await mid(".lt");
   await fire("pointerdown", 7, LT); assert.equal((await state()).lt, .7);
@@ -64,6 +63,12 @@ const server = http.createServer((q, r) => {
   await p.evaluate(() => { localStorage.setItem("gbPadMode", "auto"); localStorage.setItem("gbPadSize", "l"); window.gbPadPrefsChanged(); });
   await p.waitForSelector("#vpad:not(.only):not([hidden])");
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#vpad")).getPropertyValue("--k").trim()), "1.15"); step("size");
+  // a short phone (Safari with its bar), Grande: big pieces, none on top of another
+  await p.setViewportSize({ width: 740, height: 340 }); await p.waitForTimeout(100);
+  const box = sel => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, sel);
+  const apart = (a, b) => a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+  for (const [a, b] of [[".l3", ".cross"], [".r3", '[data-k="3"]'], [".r3", '[data-k="1"]'], [".rb", '[data-k="3"]'], [".lb", ".l3"], [".rb", ".r3"]]) assert.ok(apart(await box("#vpad " + a), await box("#vpad " + b)), a + " on " + b);
+  assert.ok((await box('[data-k="0"]'))[2] - (await box('[data-k="0"]'))[0] >= 56 * .9 * 1.15 - 1); step("short screen: nothing overlaps, buttons stay big");
 
   await fire("pointerdown", 10, await mid("[data-menu]")); await fire("pointerup", 10, await mid("[data-menu]"));
   await p.waitForSelector("#vpad", { state: "hidden" }); assert.equal(await p.evaluate(() => document.querySelector("#stage").classList.contains("live")), false); step("the PRO2SIR button opens the menu");

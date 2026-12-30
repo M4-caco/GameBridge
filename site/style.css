@@ -77,7 +77,7 @@ input:focus { border-color: var(--marca); outline: none; }
 #hud { position: absolute; top: 8px; left: max(12px, env(safe-area-inset-left)); padding: 4px 10px; border-radius: var(--r-1); background: rgba(14,15,17,.72); font: 600 13px/1.4 -apple-system, system-ui, "Segoe UI Variable", Roboto, sans-serif; font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; }
 /* the controller on the screen: flat graphite pieces with a thin line, white labels, solid orange only while pressed; no blur
    and no see-through group (one layer less while the game plays). Drawn for 960×440 and scaled by --u. */
-#vpad { position: absolute; inset: 0; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; --u: calc(var(--k, 1) * clamp(.78px, calc(100vmin / 440), 1.15px));
+#vpad { position: absolute; inset: 0; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; --u: calc(var(--k, 1) * clamp(.9px, calc(100vmin / 440), 1.15px)); /* never under .9: the pieces stay big enough to see */
   --x: max(calc(16 * var(--u)), env(safe-area-inset-left)); --r: max(calc(16 * var(--u)), env(safe-area-inset-right));
   --t: max(calc(16 * var(--u)), env(safe-area-inset-top)); --y: max(calc(10 * var(--u)), env(safe-area-inset-bottom));
   --peca: rgba(24,26,30,.58); --traco: rgba(255,255,255,.16); --rotulo: rgba(255,255,255,.85); --apertado: #1A0D04; }
@@ -95,12 +95,13 @@ input:focus { border-color: var(--marca); outline: none; }
 #vpad .l3 svg, #vpad .r3 svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); font-family: inherit; }
 #vpad .stick { left: 0; top: 0; width: calc(112 * var(--u)); height: calc(112 * var(--u)); border-radius: 50%; border: 1px solid var(--anel, rgba(255,255,255,.14)); visibility: hidden; } #vpad .stick.on { visibility: visible; }
 #vpad .stick i { width: 46%; height: 46%; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: var(--pino, rgba(40,43,49,.78)); }
-#vpad .cross { left: calc(var(--x) + 18 * var(--u)); bottom: calc(var(--y) + 102 * var(--u)); width: calc(132 * var(--u)); height: calc(132 * var(--u)); }
+/* on a short screen the cross and A/B/X/Y go down, out of L3/R3's way (they are 8 under it at most) */
+#vpad .cross { left: calc(var(--x) + 18 * var(--u)); bottom: calc(var(--y) + clamp(0px, 100% - var(--t) - var(--y) - 292 * var(--u), 102 * var(--u))); width: calc(132 * var(--u)); height: calc(132 * var(--u)); }
 #vpad .cross svg { width: 100%; height: 100%; overflow: visible; }
 #vpad .cross .base { fill: var(--peca); stroke: var(--traco); stroke-width: 1px; vector-effect: non-scaling-stroke; } #vpad .cross .arm { fill: transparent; } #vpad .cross .tri { fill: var(--rotulo); }
 #vpad .cross.u .arm.u, #vpad .cross.d .arm.d, #vpad .cross.l .arm.l, #vpad .cross.r .arm.r { fill: var(--marca); }
 #vpad .cross.u .tri.u, #vpad .cross.d .tri.d, #vpad .cross.l .tri.l, #vpad .cross.r .tri.r { fill: var(--apertado); }
-#vpad .face { right: calc(var(--r) + 2 * var(--u)); bottom: calc(var(--y) + 86 * var(--u)); width: calc(164 * var(--u)); height: calc(164 * var(--u)); }
+#vpad .face { right: calc(var(--r) + 2 * var(--u)); bottom: calc(var(--y) + clamp(0px, 100% - var(--t) - var(--y) - 324 * var(--u), 86 * var(--u))); width: calc(164 * var(--u)); height: calc(164 * var(--u)); }
 #vpad .face b { position: absolute; width: calc(56 * var(--u)); height: calc(56 * var(--u)); display: grid; place-items: center; font-size: calc(21 * var(--u)); pointer-events: none; }
 #vpad .face b:nth-child(1) { top: 0; } #vpad .face b:nth-child(2) { left: 0; } #vpad .face b:nth-child(3) { right: 0; } #vpad .face b:nth-child(4) { bottom: 0; }
 #vpad .face b:nth-child(1), #vpad .face b:nth-child(4) { left: calc(50% - 28 * var(--u)); } #vpad .face b:nth-child(2), #vpad .face b:nth-child(3) { top: calc(50% - 28 * var(--u)); }
