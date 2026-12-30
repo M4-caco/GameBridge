@@ -1,6 +1,6 @@
 // Always the newest page, so phones never run an old one; the copy kept here opens it when the site is down or too slow.
 const NAME = "pro2sir";
-const FILES = ["./", "app.js", "relay.js", "style.css", "manifest.json", "icon.png", "icon-192.png", "icon-512.png"];
+const FILES = ["./", "app.js", "adapt.js", "relay.js", "style.css", "manifest.json", "icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

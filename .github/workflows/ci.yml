@@ -100,7 +100,7 @@ jobs:
         run: go test .
 
       - name: Sintaxe do site
-        run: for f in ../site/*.js; do node --check "$f"; done
+        run: for f in ../site/*.js; do node --check "$f"; done && node ../site/test/adapt.test.mjs
 
       - name: Build
         env:
