@@ -1,8 +1,26 @@
 {
   "name": "PRO2SIR",
   "short_name": "PRO2SIR",
-  "display": "standalone",
-  "background_color": "#0F0F0F",
-  "theme_color": "#0F0F0F",
-  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+  "description": "Jogue os jogos do PC direto do navegador.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0E0F11",
+  "theme_color": "#0E0F11",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }

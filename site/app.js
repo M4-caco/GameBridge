@@ -579,7 +579,7 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
     if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
       stopCard(); video.srcObject = c.media; video.play().catch(() => {});
       game.live = true; overlay();
-      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, em cima, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
+      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, embaixo no meio, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
     }
   }
 }
@@ -670,7 +670,7 @@ for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross
     else if (d.stick) {
       const k = Math.max(1, Math.hypot(x, y)); drawn.axes[+d.stick] = x / k; drawn.axes[+d.stick + 1] = y / k;
       e.firstElementChild.style.transform = `translate(${x / k * 60}%, ${y / k * 60}%)`;
-    } else if (d.cross != null) [[12, y < -.3], [13, y > .3], [14, x < -.3], [15, x > .3]].forEach(([n, on]) => press(n, on));
+    } else if (d.cross != null) [[12, y < -.3, "u"], [13, y > .3, "d"], [14, x < -.3, "l"], [15, x > .3, "r"]].forEach(([n, on, arm]) => { press(n, on); e.classList.toggle(arm, on); }); // only the arm pressed lights up
     else if (d.face != null) { const n = !ev ? -1 : Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 2 : y > 0 ? 0 : 3; for (const b of e.children) { press(b.dataset.k, +b.dataset.k === n); b.classList.toggle("on", +b.dataset.k === n); } }
     e.classList.toggle("on", !!ev);
   };
