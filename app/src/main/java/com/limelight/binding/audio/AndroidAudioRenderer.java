@@ -202,11 +202,15 @@ public class AndroidAudioRenderer implements AudioRenderer {
         return 0;
     }
 
+    /** PRO2SIR: "Som" in the game menu mutes the phone only; silence is still written so the audio keeps its timing. */
+    public static volatile boolean gbMuted;
+
     @Override
     public void playDecodedAudio(short[] audioData) {
         if (track == null && !gbRetryTrack()) {
             return;
         }
+        if (gbMuted) java.util.Arrays.fill(audioData, (short) 0);
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
         if (MoonBridge.getPendingAudioDuration() < 40) {
             // This will block until the write is completed. That can cause a backlog

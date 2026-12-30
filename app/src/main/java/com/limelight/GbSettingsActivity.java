@@ -56,7 +56,6 @@ public class GbSettingsActivity extends Activity {
     private TextView where;
     private final View[] tiles = new View[NAMES.length];
     private int current = -1; // the group that is open; -1 = the list of groups
-    private int direct = -1; // the group the screen was opened on, if any
     private boolean diagnostics; // the "Diagnóstico" line shows (after holding the version)
     private volatile boolean asking; // the PC is being asked, or told, something
     private org.json.JSONObject pc; // what PRO2SIR on the PC says; null = it doesn't answer
@@ -125,8 +124,7 @@ public class GbSettingsActivity extends Activity {
         body.addView(page);
 
         setContentView(root);
-        direct = getIntent().getBooleanExtra(AWAY_PAGE, false) ? PC : getIntent().getIntExtra(GROUP, -1);
-        show(direct);
+        show(getIntent().getBooleanExtra(AWAY_PAGE, false) ? PC : getIntent().getIntExtra(GROUP, -1));
     }
 
     static Intent away(Activity from, com.limelight.nvstream.http.ComputerDetails pc) {
@@ -141,7 +139,7 @@ public class GbSettingsActivity extends Activity {
         return i;
     }
 
-    /** Straight on one group (from the game menu's "Mais…"); B goes back to where it was opened from. */
+    /** Straight on one group (from the game menu's "Mais…"); B shows the other groups, and B again goes back. */
     static Intent group(android.content.Context from, String pcUuid, String pcHost, int group) {
         Intent i = new Intent(from, GbSettingsActivity.class).putExtra(GROUP, group);
         if (pcUuid != null && pcHost != null) i.putExtra(PC_UUID, pcUuid).putExtra(PC_HOST, pcHost);
@@ -180,7 +178,7 @@ public class GbSettingsActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (current < 0 || current == direct) super.onBackPressed();
+        if (current < 0 || getIntent().getBooleanExtra(AWAY_PAGE, false)) super.onBackPressed();
         else show(-1);
     }
 

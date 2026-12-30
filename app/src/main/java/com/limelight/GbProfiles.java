@@ -57,6 +57,13 @@ final class GbProfiles {
         c.bitrate = PreferenceConfiguration.getDefaultBitrate(v[0], v[1]); // as Configurações does when these change
     }
 
+    /** Sets one field (0 resolution, 1 FPS, 2 quality) of the game's profile; "" = use the general setting. */
+    static void set(SharedPreferences p, String pcUuid, String game, int field, String value) {
+        String[] prof = get(p, pcUuid, game);
+        prof[field] = value;
+        put(p, pcUuid, game, prof);
+    }
+
     private static void put(SharedPreferences p, String pcUuid, String game, String[] prof) {
         String v = prof[0] + ";" + prof[1] + ";" + prof[2];
         if (v.equals(";;")) p.edit().remove(key(pcUuid, game)).apply();
