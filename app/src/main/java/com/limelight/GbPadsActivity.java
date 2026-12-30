@@ -15,22 +15,32 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.limelight.binding.input.ControllerHandler;
 import com.limelight.utils.UiHelper;
 
 import java.util.Locale;
 
 /**
  * Connected controllers and a live tester: what Android receives from each button, stick and trigger, before the
- * app's own mapping. Every button is tested here, B included, so leaving is: hold B, or touch "Voltar".
+ * app's own mapping. Every button is tested here, B included, so leaving is: hold B, or touch the top-right label ("Toque aqui para voltar" while no controller is found).
  */
 public class GbPadsActivity extends Activity {
     private GbPadView pad;
-    private TextView list, last;
+    private TextView list, last, back, hint, openBt;
     private long bDownAt;
-    private static final String WRONG_MODE = "Controle não aparece aqui? Ele pode estar no modo errado. No BSP-D3:\n"
-            + "1. Desligue: segure HOME por 3 segundos.\n2. Segure RB e aperte HOME.\n"
-            + "3. No Bluetooth do celular, esqueça o controle antigo e conecte o \"Xbox Wireless Controller\".";
+    private static final String WRONG_MODE = "Controle no modo errado? Troque para o modo Android ou Xbox e pareie de novo.\n\n"
+            + "No BSP-D3:\n1. No Bluetooth do celular, esqueça o \"D3\".\n2. Desligue o controle: segure HOME 3 s.\n"
+            + "3. Com RB apertado, aperte HOME.\n4. Pareie \"Xbox Wireless Controller\".";
+    private final android.hardware.input.InputManager.InputDeviceListener devs = new android.hardware.input.InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { listDevices(); }
+        @Override public void onInputDeviceRemoved(int id) { listDevices(); }
+        @Override public void onInputDeviceChanged(int id) { listDevices(); }
+    };
+
+    /** A real gamepad for this screen. ControllerHandler's test also accepts any non-alphabetic keyboard (touchscreen, phone buttons). */
+    private static boolean isPad(InputDevice d) {
+        int s = d.getSources();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,9 +64,11 @@ public class GbPadsActivity extends Activity {
         top.addView(b);
         top.addView(text("   Controles conectados", 18, true, GbSheet.DIM));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView back = text("Segure B (1 s)  Voltar", 12, true, 0x99FFFFFF);
+        back = text("Segure B (1 s)  Voltar", 12, true, 0x99FFFFFF);
         back.setPadding(px(12), px(8), px(4), px(8));
         back.setOnClickListener(v -> finish());
+        back.setFocusable(true); // reachable when the controller only sends keyboard arrows
+        back.setOnFocusChangeListener(this::showFocus);
         top.addView(back);
         all.addView(top);
 
@@ -69,10 +81,24 @@ public class GbPadsActivity extends Activity {
         side.setOrientation(LinearLayout.VERTICAL);
         side.setPadding(px(18), px(14), px(18), px(14));
         side.setBackground(glass(px(20)));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
         list = text("", 13, false, GbSheet.TEXT);
-        android.widget.ScrollView listScroll = new android.widget.ScrollView(this); // the help text is long on small phones
-        listScroll.addView(list);
-        side.addView(listScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        info.addView(list);
+        hint = text(WRONG_MODE, 12, false, GbSheet.DIM);
+        hint.setPadding(0, px(10), 0, 0);
+        info.addView(hint);
+        openBt = text("Abrir o Bluetooth do celular", 13, true, GbSheet.ORANGE);
+        openBt.setPadding(0, px(10), 0, px(4));
+        openBt.setFocusable(true);
+        openBt.setOnFocusChangeListener(this::showFocus);
+        openBt.setOnClickListener(v -> {
+            try { startActivity(new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (RuntimeException ignored) { }
+        });
+        info.addView(openBt);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this); // small phones: the hint scrolls, the status line stays
+        scroll.addView(info);
+        side.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         last = text("Aperte qualquer botão do controle.", 13, true, GbSheet.ORANGE);
         last.setPadding(0, px(14), 0, 0);
         side.addView(last);
@@ -85,17 +111,25 @@ public class GbPadsActivity extends Activity {
         body.addView(pad, plp);
 
         setContentView(root);
-        listDevices();
     }
 
     private void listDevices() {
         StringBuilder sb = new StringBuilder(), other = new StringBuilder();
+        java.util.Set<String> pads = new java.util.HashSet<>();
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && isPad(d)) pads.add(d.getDescriptor());
+        }
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice d = InputDevice.getDevice(id);
             if (d == null || d.isVirtual()) continue;
-            if (!ControllerHandler.isGameControllerDevice(d)) {
-                // A controller in the wrong mode shows up as a keyboard or mouse. shortcut: isExternal needs Android 10, older phones list only real controllers
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && d.isExternal()) other.append("\n").append(d.getName());
+            if (!isPad(d)) {
+                // A controller in the wrong mode shows up as a keyboard or mouse; a working pad's own extra key node shares its descriptor.
+                // shortcut: isExternal needs Android 10, older phones only get the hint
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && d.isExternal() && !pads.contains(d.getDescriptor())
+                        && (d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC || d.supportsSource(InputDevice.SOURCE_MOUSE))) {
+                    other.append("\n").append(d.getName());
+                }
                 continue;
             }
             if (sb.length() > 0) sb.append("\n\n");
@@ -111,22 +145,23 @@ public class GbPadsActivity extends Activity {
             sb.append(d.getVibrator().hasVibrator() ? "\nVibra" : "\nSem vibração").append(d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null
                     || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null ? " · gatilhos analógicos" : " · gatilhos como botão");
         }
-        boolean found = sb.length() > 0;
-        if (!found) sb.append("Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão.");
-        // only without a controller: a good one also lists extra parts (touchpad, media keys) as keyboard or mouse
-        if (!found && other.length() > 0) sb.append("\n\nChegou como teclado ou mouse, não como controle:").append(other);
-        if (!found) sb.append("\n\n").append(WRONG_MODE);
+        boolean none = pads.isEmpty();
+        if (none) sb.append("Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão.");
+        if (none && other.length() > 0) sb.append("\n\nAparece como teclado ou mouse, não como controle:").append(other);
         list.setText(sb);
+        hint.setVisibility(none ? View.VISIBLE : View.GONE);
+        openBt.setVisibility(none ? View.VISIBLE : View.GONE);
+        back.setText(none ? "Toque aqui para voltar" : "Segure B (1 s)  Voltar"); // holding B only works once a real controller is there
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getDevice() == null || !ControllerHandler.isGameControllerDevice(e.getDevice())) { // phone's own back, or a controller in keyboard mode
-            if (e.getDevice() != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e.getDevice().isExternal()
+        InputDevice dev = e.getDevice(); // looked up once: it can disconnect between calls
+        if (dev == null || !isPad(dev)) { // phone's own keys, or a controller in keyboard mode
+            if (dev != null && hint.getVisibility() == View.VISIBLE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && dev.isExternal()
                     && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                last.setText("Botão chegou como teclado (" + KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "") + ") · " + e.getDevice().getName());
+                last.setText(dev.getName() + " parece estar no modo teclado. Veja os passos acima.");
                 last.setTextColor(GbSheet.DIM);
-                listDevices();
             }
             return super.dispatchKeyEvent(e);
         }
@@ -137,14 +172,13 @@ public class GbPadsActivity extends Activity {
                 pad.down.add(k);
                 if (b) bDownAt = e.getEventTime();
                 last.setTextColor(GbSheet.ORANGE);
-                last.setText("Último: " + KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "") + (e.getDevice() != null ? " · " + e.getDevice().getName() : ""));
+                last.setText("Último: " + KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "") + " · " + dev.getName());
             }
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
             pad.down.remove(k);
             if (b && e.getEventTime() - bDownAt > 1200) finish();
         }
         pad.changed();
-        listDevices(); // a controller may have just connected
         return true;
     }
 
@@ -164,6 +198,19 @@ public class GbPadsActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(devs, null);
+        listDevices(); // back from the phone's Bluetooth settings
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ((android.hardware.input.InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(devs);
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) UiHelper.gbImmersive(this);
@@ -176,6 +223,10 @@ public class GbPadsActivity extends Activity {
         t.setTextColor(color);
         if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
         return t;
+    }
+
+    private void showFocus(View v, boolean has) {
+        v.setBackground(has ? glass(px(8)) : null);
     }
 
     private GradientDrawable glass(int radius) {
