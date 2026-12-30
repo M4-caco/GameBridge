@@ -107,6 +107,11 @@ input:focus { border-color: var(--marca); outline: none; }
 #vpad .mid svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
 #vpad .me { width: calc(60 * var(--u)); left: calc(50% - 30 * var(--u)); } #vpad .me svg { width: calc(34 * var(--u)); height: calc(23 * var(--u)); }
 #stage:has(#vpad:not([hidden])) #hud { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+/* the PC's window that asks something: a solid strip on top, never blurred, the game goes on under it */
+#pcAsk { position: absolute; z-index: 1; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(640px, 90vw); display: flex; gap: 12px; align-items: baseline; padding: 10px 16px; border-radius: var(--r-3);
+  background: rgba(23,24,28,.94); box-shadow: inset 3px 0 0 var(--aviso), var(--e2); pointer-events: none; }
+#stage:has(#hud:not([hidden])) #pcAsk { top: calc(max(8px, env(safe-area-inset-top)) + 36px); }
+#pcAsk b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pcAsk span { font-size: 13px; color: var(--texto-2); white-space: nowrap; }
 #over { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(14,15,17,.5); }
 #stage.live #over { display: none; }
 /* glass only on what floats (the game's menu, dialogs), never while the game plays: solid where blur isn't wanted or can't be */
@@ -115,7 +120,7 @@ input:focus { border-color: var(--marca); outline: none; }
   .sheet, #ask, #pick, #padTest { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 40%), var(--vidro); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(12px); }
 } }
 .sheet { width: min(740px, 100%); max-height: 100%; overflow-y: auto; padding: 18px; border-radius: var(--r-5); }
-.sheet > h1, .sheet > p { margin: 0 6px 4px; } .sheet .tl { margin-top: 10px; }
+.sheet > h1, .sheet > p { margin: 0 6px 4px; } .sheet .tl { margin-top: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); } /* the game's menu: two lines of four at most */
 /* tiles: settings, menus and choices all look the same */
 .tl { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); }
 .tl button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; min-width: 0; min-height: 84px; padding: 10px 14px; border: 1px solid var(--contorno); border-radius: var(--r-3); background: var(--folha); text-align: left; cursor: pointer;
@@ -132,16 +137,34 @@ dialog { color: var(--texto); width: min(420px, calc(100vw - 32px)); max-width: 
 #pick { width: min(560px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgba(0,0,0,.65); }
 dialog form, #padTest[open], #pick[open] { display: grid; gap: 14px; }
+#askText { white-space: pre-line; }
+/* settings: the groups on the left, the one open on the right; each line has its icon, name, value and a switch or an arrow */
 #settings { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--chao);
-  padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
-#settings[open] { display: flex; flex-direction: column; gap: 14px; }
-.top { display: flex; align-items: center; justify-content: space-between; }
-#tiles { flex: 1; gap: 10px; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(108px, 1fr); max-height: 440px; }
-#tiles button { padding: 12px 16px; border-radius: var(--r-4); }
-#tiles svg { width: 28px; height: 28px; margin-bottom: 8px; }
+  padding: max(10px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+#settings[open] { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+#settings .side, #settings .open { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: calc(100dvh - 20px); }
+#settings .side, #settings .open { overflow-y: auto; }
+.top { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+#settings h2 { flex: 1; margin: 0; font-size: 20px; line-height: 26px; font-weight: 600; }
+#groupSays { font-size: 14px; color: var(--texto-2); }
+.rows { display: flex; flex-direction: column; border-radius: var(--r-4); background: var(--folha); overflow: hidden; flex: none; }
+.rows button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: var(--linha); padding: 6px 12px 6px 16px; border: 0; background: none; text-align: left; cursor: pointer; transition: background-color var(--toque) var(--curva); }
+.rows button + button::before { content: ""; position: absolute; left: 54px; right: 0; top: 0; height: 1px; background: var(--contorno); }
+#groups button { min-height: 52px; }
+.rows button:hover, .rows button:focus-visible { background: var(--folha-2); outline: none; }
+.rows button:focus-visible { box-shadow: inset 0 0 0 2px var(--marca); }
+.rows [aria-current] { background: var(--folha-2); } .rows [aria-current]::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--marca); }
+.rows svg { width: 22px; height: 22px; flex: none; color: var(--texto-2); }
+.rows .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rows .what b { font-size: 16px; line-height: 20px; font-weight: 400; } .rows .what span { font-size: 13px; line-height: 16px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows .value { font-size: 14px; color: var(--texto-2); white-space: nowrap; }
+.rows .sw { position: relative; width: 48px; height: 28px; flex: none; border-radius: 999px; background: #3A3C42; transition: background-color var(--troca) var(--curva); }
+.rows .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: var(--e1); transition: transform var(--troca) var(--curva); }
+.rows [aria-checked=true] .sw { background: var(--marca); } .rows [aria-checked=true] .sw::after { transform: translateX(20px); }
+.rows .danger b { color: var(--perigo); } .rows .danger svg { color: var(--perigo); }
 #padKeys { display: flex; flex-wrap: wrap; gap: 8px; min-height: 80px; align-content: flex-start; }
 #padKeys b { padding: 6px 12px; border-radius: var(--r-2); background: var(--marca); color: var(--sobre-marca); }
-@media (max-width: 640px) { #tiles { grid-template-columns: 1fr 1fr; max-height: none; flex: none; } #library { --h: clamp(120px, 24vh, 200px); --name: 84px; } header .word { display: none; } }
+@media (max-width: 640px) { #library { --h: clamp(120px, 24vh, 200px); --name: 84px; } header .word { display: none; } }
 @media (max-height: 430px) { .sheet { padding: 14px; } #over { padding-block: 8px; } #info { grid-template-columns: auto 1fr; align-items: center; column-gap: 20px; } #info .btns { grid-row: 1 / 3; grid-column: 2; justify-self: end; margin: 0; } #padState { margin-top: -8px; } #library { gap: 6px; } }
 #toast { position: fixed; z-index: 20; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 90vw; padding: 14px 18px; border-radius: var(--r-3);
   background: var(--folha-2); border: 1px solid var(--contorno); box-shadow: inset 3px 0 0 var(--marca), var(--e2); }

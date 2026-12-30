@@ -27,6 +27,8 @@ jobs:
           go-version: '1.24'
       - name: Sintaxe do site
         run: for f in site/*.js; do node --check "$f"; done
+      - name: Qualidade automática igual à do app Android
+        run: node site/test/adapt.test.mjs
       - name: Página e PC combinam (mensagens, controle, relays, links)
         working-directory: host
         run: go test -run 'Page|Relay|Web|Site|Pad' .
