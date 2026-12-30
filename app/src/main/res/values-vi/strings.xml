@@ -156,10 +156,6 @@
     <string name="lost_connection">Đã mất kết nối đến PC</string>
     <string name="no">Không</string>
     <string name="conn_establishing_msg">Đang bắt đầu kết nối</string>
-    <string name="unpair_error">Thiết bị đã không được ghép đôi</string>
-    <string name="unpair_fail">Huỷ ghép đôi thất bại</string>
-    <string name="unpair_success">Huỷ ghép đôi thành công</string>
-    <string name="unpairing">Đang huỷ ghép đôi…</string>
     <string name="wol_fail">Gửi các gói Wake-On-LAN thất bại</string>
     <string name="wol_waking_msg">PC của bạn có thể sẽ mất một vài giây để thức giấc. Nếu nó không thức giấc, hãy chắc chắn là nó được thiết lập đúng cho Wake-On-LAN.</string>
     <string name="wol_waking_pc">Đang đánh thức PC…</string>
@@ -187,18 +183,7 @@
 \n
 \nViệc này có thể sẽ mất một vài giây…</string>
     <string name="nettest_title_waiting">Đang thử nghiệm kết nối mạng</string>
-    <string name="pcview_menu_details">Xem chi tiết</string>
-    <string name="pcview_menu_test_network">Thử nghiệm kết nối mạng</string>
-    <string name="pcview_menu_delete_pc">Xoá PC</string>
-    <string name="pcview_menu_send_wol">Gửi yêu cầu Wake-On-LAN</string>
     <string name="pcview_menu_unpair_pc">Huỷ ghép đôi</string>
-    <string name="pcview_menu_pair_pc">Ghép đôi với PC</string>
-    <string name="pcview_menu_app_list">Xem tất cả ứng dụng</string>
-    <string name="pcview_menu_header_unknown">Đang làm mới</string>
-    <string name="pcview_menu_header_offline">Ngoại tuyến</string>
-    <string name="pcview_menu_header_online">Trực tuyến</string>
-    <string name="help_loading_msg">Đang tải trang trợ giúp…</string>
-    <string name="help_loading_title">Trình xem trợ giúp</string>
     <string name="scut_invalid_app_id">Ứng dụng được cung cấp không hợp lệ</string>
     <string name="scut_invalid_uuid">PC được cung cấp không hợp lệ</string>
     <string name="scut_pc_not_found">Không tìm thấy PC</string>

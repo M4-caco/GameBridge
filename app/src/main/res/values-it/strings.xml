@@ -4,14 +4,8 @@
     <string name="scut_deleted_pc">PC eliminato</string>
     <string name="scut_not_paired">PC non accoppiato</string>
     <!-- Help strings -->
-    <string name="help_loading_title">Visualizza assistenza</string>
-    <string name="help_loading_msg">Caricamento pagina di assistenza…</string>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Vedi Tutte le Applicazioni</string>
-    <string name="pcview_menu_pair_pc">Accoppia PC</string>
     <string name="pcview_menu_unpair_pc">Disaccoppia PC</string>
-    <string name="pcview_menu_send_wol">Invia richiesta Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Rimuovi PC</string>
     <!-- Pair messages -->
     <string name="pairing">Accoppiamento…</string>
     <string name="pair_pc_offline">Il PC è offline</string>
@@ -30,10 +24,6 @@
     </string>
     <string name="wol_fail">Invio pacchetti Wake-On-LAN fallito</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Disaccoppiamento…</string>
-    <string name="unpair_success">Disaccoppiato con successo</string>
-    <string name="unpair_fail">Disaccoppiamento fallito</string>
-    <string name="unpair_error">Il dispositivo non è stato accoppiato</string>
     <!-- Errors -->
     <string name="error_pc_offline">PC offline</string>
     <string name="error_manager_not_running">Il servizio ComputerManager non è avviato. Attendi qualche secondo o riavvia l\'applicazione.</string>
@@ -139,14 +129,9 @@
     <string name="title_enable_hdr">Abilita HDR (sperimentale)</string>
     <string name="summary_enable_hdr">Utilizza l\'HDR quando il gioco e la scheda video del PC lo supportano. L\'HDR richiede una scheda video col supporto dell\'encoding HEVC Main 10.</string>
     <string name="suffix_osc_opacity">%</string>
-    <string name="pcview_menu_header_online">Online</string>
     <string name="scut_pc_not_found">PC non trovato</string>
     <string name="scut_invalid_uuid">Il PC indicato non è valido</string>
     <string name="scut_invalid_app_id">L\'App indicata non è valida</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_header_unknown">Aggiornando</string>
-    <string name="pcview_menu_details">Mostra Dettagli</string>
-    <string name="pcview_menu_test_network">Controlla la Connessione di Rete</string>
     <string name="title_details">Dettagli</string>
     <string name="delete_pc_msg">Sei sicuro di voler rimuovere questo PC\?</string>
     <string name="slow_connection_msg">Connessione lenta al PC
@@ -241,17 +226,10 @@
     <string name="perf_overlay_renderingfps">Frame rate renderizzato: %1$.2f FPS</string>
     <string name="perf_overlay_netdrops">Frame scartati dalla tua connessione di rete: %1$.2f%%</string>
     <string name="perf_overlay_netlatency">Latenza media della rete: %1$d ms (varianza: %2$d ms)</string>
-    <string name="category_help">Aiuto</string>
-    <string name="title_setup_guide">Guida configurazione</string>
     <string name="pacing_balanced_alt">Bilanciato con il limite FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che PRO2SIR è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
     <string name="summary_checkbox_absolute_mouse_mode">Questo può rendere l\'accelerazione del mouse più naturale per l\'utilizzo del desktop remoto, ma è incompatibile con molti giochi.</string>
-    <string name="summary_setup_guide">Visualizza le istruzioni su come configurare il tuo PC da gaming per lo streaming</string>
-    <string name="title_troubleshooting">Guida alla risoluzione dei problemi</string>
-    <string name="title_privacy_policy">Informativa sulla privacy</string>
-    <string name="summary_troubleshooting">Visualizza i suggerimenti per la diagnosi e la risoluzione dei problemi di streaming più comuni</string>
-    <string name="summary_privacy_policy">Visualizza l\'informativa sulla privacy di PRO2SIR</string>
     <string name="frame_conversion_error">Il PC host ha segnalato un errore fatale di codifica video.
 \n
 \nProva a disabilitare la modalità HDR, modificare la risoluzione dello streaming o la risoluzione del display del tuo PC host.</string>
@@ -265,7 +243,6 @@
     <string name="title_full_range">Forza video full range (sperimentale)</string>
     <string name="title_native_fps_dialog">Avviso FPS nativi</string>
     <string name="videoformat_av1always">Preferisci AV1 (Sperimentale)</string>
-    <string name="pcview_menu_eol">Terminazione del servizio NVIDIA GameStream</string>
     <string name="title_checkbox_gamepad_motion_sensors">Permetti l\'uso dei sensori giroscopici del gamepad</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forza l\'input del touchpad del gamepad a controllare il mouse dell\'host, anche quando si sta emulando un gamepad col touchpad.</string>
     <string name="toast_controller_type_changed">Il tipo di gamepad potrebbe cambiare se è attiva l\'emulazione dei sensori giroscopici</string>

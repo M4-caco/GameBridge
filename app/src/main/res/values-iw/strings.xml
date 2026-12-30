@@ -2,26 +2,14 @@
 <resources>
     <string name="scut_deleted_pc">מחשב נמחק</string>
     <string name="scut_not_paired">מחשב לא מצורף</string>
-    <string name="help_loading_msg">טוען עמוד עזרה…</string>
-    <string name="pcview_menu_header_online">פעיל</string>
     <string name="pcview_menu_unpair_pc">הסר אימות</string>
-    <string name="pcview_menu_details">הראה פרטים</string>
     <string name="nettest_text_waiting">מונלייט בודק את הרשת שלך ובודק אם ישנם פורטים הכרחיים חסומים
 \n
 \nהמתן כמה שניות…</string>
     <string name="wol_no_mac">לא מצליח להעיר את המחשב, אין כתובת MAC</string>
     <string name="scut_pc_not_found">מחשב לא נמצא</string>
-    <string name="help_loading_title">עזרה</string>
     <string name="scut_invalid_uuid">המחשב אינו תואם</string>
     <string name="scut_invalid_app_id">האפליקציה אינה מתאימה</string>
-    <string name="pcview_menu_header_offline">כבוי</string>
-    <string name="pcview_menu_header_unknown">מרענן</string>
-    <string name="pcview_menu_app_list">הראה את כל האפליקציות</string>
-    <string name="pcview_menu_pair_pc">אמת מחשב</string>
-    <string name="pcview_menu_send_wol">שלח פקודת \"Wake-On-LAN\"</string>
-    <string name="pcview_menu_delete_pc">מחק מחשב</string>
-    <string name="pcview_menu_test_network">בדוק חיבור רשת</string>
-    <string name="pcview_menu_eol">סוף פעילות שירות NVIDIA GameStream</string>
     <string name="nettest_title_waiting">בודק חיבור רשת</string>
     <string name="nettest_title_done">בדיקת רשת הושלמה</string>
     <string name="nettest_text_inconclusive">בדיקת הרשת לא התבצעה בגלל שאין קישוריות לשרתי הבדיקה של מונלייט. בבקשה בדוק את החיבור לאינטרנט או נסה שוב מאוחר יותר.</string>
@@ -38,10 +26,6 @@
     <string name="pair_fail">חיבור נכשל</string>
     <string name="wol_pc_online">מחשב פעיל</string>
     <string name="wol_fail">נכשל לשלוח פקודת Wake-On-LAN</string>
-    <string name="unpairing">מנתק חיבור…</string>
-    <string name="unpair_success">ניתוק הושלם</string>
-    <string name="unpair_fail">ניתוק נכשל</string>
-    <string name="unpair_error">המחשב לא חובר</string>
     <string name="error_pc_offline">המחשב לא פעיל</string>
     <string name="error_unknown_host">נכשל לאתר את המארח</string>
     <string name="title_decoding_error">מפענח וידיאו קרס</string>

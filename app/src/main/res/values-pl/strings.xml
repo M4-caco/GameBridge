@@ -2,7 +2,6 @@
 <resources>
     <string name="scut_deleted_pc">PC usunięty</string>
     <string name="scut_pc_not_found">PC nie znaleziony</string>
-    <string name="pcview_menu_header_unknown">Odświeżanie</string>
     <string name="scut_not_paired">PC niesparowany</string>
     <string name="check_ports_msg">Sprawdź zaporę sieciową i reguły przekierowania portów:</string>
     <string name="conn_establishing_title">Nawiązywanie połączenia</string>
@@ -120,9 +119,6 @@
     <string name="title_enable_post_stream_toast">Wyświetlanie komunikatu o opóźnieniu po przesyłaniu strumieniowym</string>
     <string name="summary_full_range">Spowoduje to utratę szczegółów w jasnych i ciemnych obszarach, jeśli urządzenie nie wyświetla prawidłowo treści wideo w pełnym zakresie.</string>
     <string name="summary_enable_post_stream_toast">Wyświetlanie komunikatu informującego o opóźnieniu po zakończeniu strumienia</string>
-    <string name="title_setup_guide">Instrukcja konfiguracji</string>
-    <string name="title_privacy_policy">Polityka prywatności</string>
-    <string name="summary_privacy_policy">Zobacz politykę prywatności PRO2SIR</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_720p">720p</string>
     <string name="toast_controller_type_changed">Typ gamepada może zostać zmieniony z powodu emulacji czujnika ruchu</string>
@@ -141,9 +137,6 @@
     <string name="analogscroll_left">Lewy drążek analogowy</string>
     <string name="scut_invalid_app_id">Podana aplikacja jest niepoprawna</string>
     <string name="scut_invalid_uuid">Podany PC jest niepoprawny</string>
-    <string name="pcview_menu_delete_pc">Usuń PC</string>
-    <string name="pcview_menu_test_network">Test połączenia sieciowego</string>
-    <string name="pcview_menu_details">Wyświetl szczegóły</string>
     <string name="nettest_title_done">Test sieci zakończony</string>
     <string name="nettest_text_failure">Bieżące połączenie sieciowe urządzenia wydaje się blokować PRO2SIR. Przesyłanie strumieniowe przez Internet może nie działać podczas połączenia z tą siecią.
 \n
@@ -159,8 +152,6 @@
     <string name="wol_no_mac">Nie można wybudzić komputera, ponieważ nie ma zapisanego adresu MAC</string>
     <string name="wol_waking_pc">Uruchamianie PC…</string>
     <string name="wol_waking_msg">Uruchomienie komputera może potrwać kilka sekund. Jeśli tak się nie stanie, upewnij się, że jest prawidłowo skonfigurowany do Wake-On-LAN.</string>
-    <string name="unpair_fail">Rozparowanie nie powiodło się</string>
-    <string name="unpair_error">Urządzenie nie zostało sparowane</string>
     <string name="error_pc_offline">Komputer jest offline</string>
     <string name="error_unknown_host">Nie udało się zlokalizować hosta</string>
     <string name="message_decoding_error">PRO2SIR uległ awarii z powodu niezgodności z dekoderem wideo tego urządzenia. Spróbuj dostosować ustawienia przesyłania strumieniowego jeśli awarie będą się powtarzać.</string>
@@ -184,12 +175,9 @@
     <string name="applist_menu_quit">Zakończenie sesji</string>
     <string name="title_seekbar_bitrate">Szybkość transmisji wideo</string>
     <string name="summary_checkbox_flip_face_buttons">Przełącza przyciski A/B i X/Y dla gamepadów i elementów sterujących na ekranie</string>
-    <string name="category_help">Pomoc</string>
     <string name="resolution_480p">480p</string>
     <string name="pair_pairing_msg">Wprowadź następujący kod PIN na komputerze docelowym:</string>
     <string name="pair_pairing_help">Jeśli na komputerze hosta działa PRO2SIR, przejdź do interfejsu użytkownika PRO2SIR aby wprowadzić kod PIN.</string>
-    <string name="unpairing">Rozparowywanie…</string>
-    <string name="unpair_success">Rozparowano z powodzeniem</string>
     <string name="unable_to_pin_shortcut">Obecny program uruchamiający nie pozwala na tworzenie przypiętych skrótów.</string>
     <string name="conn_client_latency">Średnie opóźnienie dekodowania ramki:</string>
     <string name="conn_client_latency_hw">opóźnienie dekodera sprzętowego:</string>
@@ -203,7 +191,6 @@
     <string name="summary_checkbox_enable_pip">Umożliwia wyświetlanie strumienia (ale nie sterowanie nim) podczas pracy wielozadaniowej</string>
     <string name="title_checkbox_small_icon_mode">Używaj małe ramki</string>
     <string name="title_enable_perf_overlay">Wyświetlanie statystyk wydajności podczas przesyłania strumieniowego</string>
-    <string name="summary_troubleshooting">Zobacz wskazówki dotyczące diagnozowania i naprawiania typowych problemów z transmisją strumieniową</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
     <string name="audioconf_71surround">7.1 Surround Sound</string>
     <string name="videoformat_hevcalways">Preferowany HEVC</string>
@@ -220,14 +207,7 @@
     <string name="resolution_prefix_native_fullscreen">Natywny pełny ekran</string>
     <string name="resolution_prefix_native_portrait">(Portretowy)</string>
     <string name="resolution_1080p">1080p</string>
-    <string name="help_loading_msg">Ładowanie strony pomocy…</string>
-    <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_app_list">Wyświetl wszystkie aplikacje</string>
-    <string name="help_loading_title">Przeglądarka pomocy</string>
-    <string name="pcview_menu_pair_pc">Sparuj z PC</string>
     <string name="pcview_menu_unpair_pc">Rozparuj</string>
-    <string name="pcview_menu_send_wol">Wyślij żądanie Wake-On-LAN</string>
     <string name="nettest_text_waiting">PRO2SIR testuje połączenie sieciowe w celu ustalenia, czy wymagane porty są zablokowane.
 \n
 \nMoże to potrwać kilka sekund…</string>
@@ -236,7 +216,6 @@
     <string name="nettest_text_success">Wygląda na to, że sieć nie blokuje PRO2SIR. Jeśli nadal masz problemy z połączeniem, sprawdź ustawienia zapory sieciowej na swoim komputerze.
 \n
 \nJeśli próbujesz przesyłać strumieniowo przez Internet, zainstaluj narzędzie PRO2SIR Internet Hosting Tool na swoim komputerze i uruchom dołączony tester przesyłania strumieniowego przez Internet, aby sprawdzić połączenie internetowe komputera.</string>
-    <string name="pcview_menu_eol">Zakończenie usług NVIDIA GameStream</string>
     <string name="nettest_text_inconclusive">Nie można było wykonać testu sieci ponieważ żaden z serwerów testujących połączenie PRO2SIR nie był osiągalny. Sprawdź połączenie internetowe lub spróbuj ponownie później.</string>
     <string name="nettest_title_waiting">Testowanie połączenia sieciowego</string>
     <string name="wol_fail">Nie udało się wysłać pakietów Wake-On-LAN</string>
@@ -266,10 +245,8 @@
     <string name="summary_checkbox_gamepad_motion_fallback">Używa wbudowanych czujników ruchu urządzenia, jeśli czujniki gamepada nie są obsługiwane przez podłączony gamepad lub wersję systemu Android.
 \nUwaga: Włączenie tej opcji może spowodować, że gamepad będzie wyświetlany na hoście jako kontroler PlayStation.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Może to sprawić, że akceleracja myszy będzie zachowywać się bardziej naturalnie podczas korzystania ze zdalnego pulpitu, ale jest niekompatybilna z wieloma grami.</string>
-    <string name="title_troubleshooting">Przewodnik rozwiązywania problemów</string>
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
     <string name="videoformat_auto">Automatycznie (zalecane)</string>
     <string name="videoformat_av1always">Preferowany AV1 (eksperymentalny)</string>
-    <string name="summary_setup_guide">Wyświetl instrukcje, jak skonfigurować komputer do gier do streamowania</string>
 </resources>

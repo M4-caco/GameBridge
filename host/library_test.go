@@ -214,10 +214,7 @@ func TestEmulatorAndRename(t *testing.T) {
 	os.WriteFile(emu, []byte("MZ"), 0o644)
 
 	_, app := newTestUI(t)
-	if err := app.AddEmulator(emu, filepath.Join(dir, "Jogos", "readme.txt")); err == nil {
-		t.Fatal("non-ROM accepted")
-	}
-	if err := app.AddEmulator(emu, filepath.Join(dir, "Jogos", "Zelda_v1.nsp")); err != nil {
+	if err := app.addEmulator(emu, filepath.Join(dir, "Jogos")); err != nil {
 		t.Fatal(err)
 	}
 	if a := app.Cfg().Emulators[0].Args; a != `--fullscreen --game "{rom}"` {

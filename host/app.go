@@ -372,17 +372,6 @@ func (a *App) AddEmulatorFolder(root string) (Emulator, error) {
 	return c.Emulators[len(c.Emulators)-1], nil
 }
 
-// AddEmulator registers an emulator; rom is any game file inside its games folder.
-func (a *App) AddEmulator(exe, rom string) error {
-	if !strings.EqualFold(filepath.Ext(exe), ".exe") || !fileExists(exe) {
-		return errors.New("escolha o .exe do emulador")
-	}
-	if !romExts[strings.ToLower(filepath.Ext(rom))] {
-		return errors.New("escolha um jogo .nup, .nsp, .xci ou .nro da pasta de jogos")
-	}
-	return a.addEmulator(exe, filepath.Dir(rom))
-}
-
 func (a *App) addEmulator(exe, folder string) error {
 	e := Emulator{Name: strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)), Exe: exe, Folder: folder, Args: `-f -g "{rom}"`}
 	switch low := strings.ToLower(e.Name); {

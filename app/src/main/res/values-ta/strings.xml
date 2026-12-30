@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pcview_menu_details">விவரங்களைக் காண்க</string>
     <string name="msg_add_pc">கணினியுடன் இணைக்கிறது…</string>
     <string name="title_add_pc">பிசி கைமுறையாக சேர்க்கவும்</string>
     <string name="addpc_fail">குறிப்பிட்ட கணினியுடன் இணைக்க முடியவில்லை. தேவையான துறைமுகங்கள் ஃபயர்வால் மூலம் அனுமதிக்கப்படுவதை உறுதிசெய்க.</string>
@@ -16,18 +15,7 @@
     <string name="scut_pc_not_found">பிசி கிடைக்கவில்லை</string>
     <string name="scut_invalid_uuid">வழங்கப்பட்ட பிசி செல்லுபடியாகாது</string>
     <string name="scut_invalid_app_id">வழங்கப்பட்ட பயன்பாடு செல்லுபடியாகாது</string>
-    <string name="help_loading_title">பார்வையாளருக்கு உதவுங்கள்</string>
-    <string name="help_loading_msg">உதவி பக்கத்தை ஏற்றுகிறது…</string>
-    <string name="pcview_menu_header_online">ஆன்லைனில்</string>
-    <string name="pcview_menu_header_offline">இணையமில்லாமல்</string>
-    <string name="pcview_menu_header_unknown">புத்துணர்ச்சி</string>
-    <string name="pcview_menu_app_list">எல்லா பயன்பாடுகளையும் காண்க</string>
-    <string name="pcview_menu_pair_pc">பிசியுடன் இணை</string>
     <string name="pcview_menu_unpair_pc">அவிழ்த்து விடுங்கள்</string>
-    <string name="pcview_menu_send_wol">வேக்-ஆன்-லான் கோரிக்கையை அனுப்பவும்</string>
-    <string name="pcview_menu_delete_pc">பிசி நீக்கு</string>
-    <string name="pcview_menu_test_network">பிணைய இணைப்பை சோதிக்கவும்</string>
-    <string name="pcview_menu_eol">என்விடியா கேம்ச்ட்ரீம் சேவையின் இறுதி</string>
     <string name="nettest_title_waiting">பிணைய இணைப்பை சோதித்தல்</string>
     <string name="nettest_text_waiting">தேவையான துறைமுகங்கள் தடுக்கப்பட்டுள்ளதா என்பதை தீர்மானிக்க மூன்லைட் உங்கள் பிணைய இணைப்பை சோதிக்கிறது.\n\n இதற்கு சில வினாடிகள் ஆகலாம்…</string>
     <string name="nettest_text_success">உங்கள் பிணையம் நிலவொளியைத் தடுப்பதாகத் தெரியவில்லை. இணைப்பதில் உங்களுக்கு இன்னும் சிக்கல் இருந்தால், உங்கள் கணினியின் ஃபயர்வால் அமைப்புகளை சரிபார்க்கவும்.\n\n நீங்கள் இணையத்தில் ச்ட்ரீம் செய்ய முயற்சிக்கிறீர்கள் என்றால், உங்கள் கணினியில் மூன்லைட் இணைய ஓச்டிங் கருவியை நிறுவி, உங்கள் கணினியின் இணைய இணைப்பை சரிபார்க்க சேர்க்கப்பட்ட இணைய ச்ட்ரீமிங் சோதனையாளரை இயக்கவும்.</string>
@@ -52,10 +40,6 @@
     <string name="error_unknown_host">ஓச்டைத் தீர்க்கத் தவறிவிட்டது</string>
     <string name="error_404">GFE ஒரு HTTP 404 பிழையை வழங்கியது. உங்கள் பிசி ஆதரிக்கப்பட்ட சி.பீ.யுவை இயக்குகிறது என்பதை உறுதிப்படுத்திக் கொள்ளுங்கள். தொலைநிலை டெச்க்டாப் மென்பொருளைப் பயன்படுத்துவதும் இந்த பிழையை ஏற்படுத்தும். உங்கள் இயந்திரத்தை மறுதொடக்கம் செய்ய முயற்சிக்கவும் அல்லது GFE ஐ மீண்டும் நிறுவவும் முயற்சிக்கவும்.</string>
     <string name="title_decoding_error">வீடியோ டிகோடர் செயலிழந்தது</string>
-    <string name="unpairing">அவிழ்த்து விடுங்கள்…</string>
-    <string name="unpair_success">வெற்றிகரமாக இணைக்கப்படாதது</string>
-    <string name="unpair_fail">அவிழ்க்கத் தவறிவிட்டது</string>
-    <string name="unpair_error">சாதனம் இணைக்கப்படவில்லை</string>
     <string name="error_pc_offline">கணினி ஆஃப்லைனில் உள்ளது</string>
     <string name="message_decoding_error">இந்த சாதனத்தின் வீடியோ டிகோடருடன் பொருந்தாத தன்மை காரணமாக மூன்லைட் செயலிழந்துள்ளது. செயலிழப்புகள் தொடர்ந்தால் ச்ட்ரீமிங் அமைப்புகளை சரிசெய்ய முயற்சிக்கவும்.</string>
     <string name="title_decoding_reset">வீடியோ அமைப்புகள் மீட்டமைக்கப்படுகின்றன</string>
@@ -215,13 +199,6 @@
     <string name="summary_enable_hdr">விளையாட்டு மற்றும் பிசி சி.பீ.யூ அதை ஆதரிக்கும் போது ச்ட்ரீம் எச்டிஆர். எச்.டி.ஆருக்கு எச்.வி.சி முதன்மையான 10 குறியாக்க ஆதரவுடன் சி.பீ.யூ தேவைப்படுகிறது.</string>
     <string name="title_full_range">முழு வீச்சு வீடியோவை (சோதனை) கட்டாயப்படுத்துங்கள்</string>
     <string name="summary_full_range">உங்கள் சாதனம் முழு அளவிலான வீடியோ உள்ளடக்கத்தை சரியாகக் காட்டாவிட்டால் இது ஒளி மற்றும் இருண்ட பகுதிகளில் விவரங்களை இழக்க நேரிடும்.</string>
-    <string name="category_help">உதவி</string>
-    <string name="title_setup_guide">அமைவு வழிகாட்டி</string>
-    <string name="summary_setup_guide">ச்ட்ரீமிங்கிற்காக உங்கள் கேமிங் கணினியை எவ்வாறு அமைப்பது என்பதற்கான வழிமுறைகளைக் காண்க</string>
-    <string name="title_troubleshooting">சரிசெய்தல் வழிகாட்டி</string>
-    <string name="summary_troubleshooting">பொதுவான ச்ட்ரீமிங் சிக்கல்களைக் கண்டறிந்து சரிசெய்வதற்கான உதவிக்குறிப்புகளைக் காண்க</string>
-    <string name="title_privacy_policy">தனியுரிமைக் கொள்கை</string>
-    <string name="summary_privacy_policy">மூன்லைட்டின் தனியுரிமைக் கொள்கையைக் காண்க</string>
     <string name="toast_controller_type_changed">இயக்க சென்சார் எமுலேசன் காரணமாக கேம்பேட் வகை மாற்றப்படலாம்</string>
     <string name="resolution_360p">360 ப</string>
     <string name="resolution_480p">480 ப</string>

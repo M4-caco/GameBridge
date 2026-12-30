@@ -34,11 +34,6 @@
             android:contentDescription="Adicionar PC pelo endereço"
             android:src="@drawable/ic_add" />
         <ImageButton
-            android:id="@+id/helpButton"
-            style="@style/GbTopIcon"
-            android:contentDescription="Ajuda"
-            android:src="@drawable/ic_help" />
-        <ImageButton
             android:id="@+id/settingsButton"
             style="@style/GbTopIcon"
             android:contentDescription="Configurações"

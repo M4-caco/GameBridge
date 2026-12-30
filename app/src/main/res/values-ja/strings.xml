@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">ゲームリストを表示</string>
-    <string name="pcview_menu_pair_pc">コンピュータとペアリング</string>
     <string name="pcview_menu_unpair_pc">ペアリングを解除r</string>
-    <string name="pcview_menu_send_wol">Wake-On-LANリクエストを送信する</string>
-    <string name="pcview_menu_delete_pc">コンピュータをリストから削除する</string>
     <!-- Pair messages -->
     <string name="pairing">ペアリング中</string>
     <string name="pair_pc_offline">コンピュータはオフラインです</string>
@@ -21,10 +17,6 @@
     <string name="wol_waking_msg">コンピュータが起動するまで数秒かかる可能性があります。Wake-On-LANが正しく構成されているか確認してください</string>
     <string name="wol_fail">Wake-On-LANパケットの送信に失敗しました</string>
     <!-- Unpair messages -->
-    <string name="unpairing">ペアリングの解除中</string>
-    <string name="unpair_success">ペアリングの解除に成功しました</string>
-    <string name="unpair_fail">ペアリングの解除に失敗しました</string>
-    <string name="unpair_error">このデバイスはペアリングされませんでした</string>
     <!-- Errors -->
     <string name="error_pc_offline">コンピュータはオフラインです</string>
     <string name="error_manager_not_running">ComputerManagerサービスが動作していません。しばらく待つか、PRO2SIRを再起動してください</string>
@@ -120,24 +112,16 @@
     <string name="scut_not_paired">コンピュータとペアリングされてません</string>
     <string name="scut_invalid_uuid">指定したコンピュータは有効ではないです</string>
     <string name="scut_invalid_app_id">指定したアプリは無効です</string>
-    <string name="help_loading_msg">ヘルプページを読み込み中…</string>
     <string name="nettest_text_success">ネットワークは PRO2SIR をブロックしていません。接続に問題があるようでしたらコンピュータのファイアーウォールの設定を確認してください。
 \n
 \nインターネット上でゲームをストリームする場合は PRO2SIR Internet Hosting Tool をインストールして付属のInternet Streaming Tester をはしらせコンピュータの接続を確認してください。</string>
     <string name="nettest_text_inconclusive">PRO2SIR のコネクションテスト用のサーバーがアクセスできなかったためネットワークテストができませんでした。インターネットの接続を確認し、再度お試しください。</string>
-    <string name="help_loading_title">ヘルプ表示</string>
-    <string name="pcview_menu_header_unknown">リロード中</string>
     <string name="scut_deleted_pc">コンピュータを検知しました</string>
     <string name="scut_pc_not_found">コンピュータが見つかりませんでした</string>
-    <string name="pcview_menu_header_offline">オフライン</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream はサービスが終了しています</string>
     <string name="nettest_text_waiting">PRO2SIR はポートがブロックされていないか確かめるためネットワーク接続をてすとしています。
 \n
 \n少々お待ちください…</string>
-    <string name="pcview_menu_header_online">オンライン</string>
-    <string name="pcview_menu_test_network">ネットワーク接続テスト</string>
     <string name="nettest_title_done">ネットワークテスト終了</string>
-    <string name="pcview_menu_details">詳細を表示</string>
     <string name="nettest_title_waiting">ネットワーク接続テスト中</string>
     <string name="nettest_text_blocked">デバイスの設定が PRO2SIR をブロックしているようです。このネットワークに接続している間ストリーミングが使えないかもしれません。</string>
     <string name="message_decoding_error">このデバイスのビデオデコーダーが PRO2SIR と非対応なため PRO2SIR がクラッシュしました。クラッシュが継続するようでしたらストリームの設定を変更してください。</string>

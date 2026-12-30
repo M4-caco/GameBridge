@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed (Android 13+) version of gb_scut_fg: one-color silhouette, buttons cut out (even-odd), as gb_icon_mono. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.78" android:scaleY="0.78">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M32,37 h8 v34 h-8 a10,10 0 0 1 -10,-10 v-14 a10,10 0 0 1 10,-10 z M68,37 h8 a10,10 0 0 1 10,10 v14 a10,10 0 0 1 -10,10 h-8 z M26.40,46.00 a4.6,4.6 0 1,0 9.2,0 a4.6,4.6 0 1,0 -9.2,0 M29.35,56.05 h3.3 v3.3 h3.3 v3.3 h-3.3 v3.3 h-3.3 v-3.3 h-3.3 v-3.3 h3.3 z M74.90,42.26 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M70.94,46.00 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M78.86,46.00 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M74.90,49.74 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M72.40,61.00 a4.6,4.6 0 1,0 9.2,0 a4.6,4.6 0 1,0 -9.2,0" />
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.55" android:fillType="evenOdd"
+            android:pathData="M40,38 h28 v32 h-28 z M43,41 v26 h22 v-26 z" />
+    </group>
+</vector>

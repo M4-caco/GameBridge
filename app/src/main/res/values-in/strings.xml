@@ -3,16 +3,7 @@
     <string name="scut_not_paired">Komputer tidak terpasang</string>
     <string name="scut_pc_not_found">Komputer tidak ditemukan</string>
     <string name="scut_invalid_uuid">Komputer yang diberikan tidak valid</string>
-    <string name="help_loading_title">Lihat bantuan</string>
-    <string name="help_loading_msg">Memuat laman bantuan…</string>
-    <string name="pcview_menu_header_online">Tersedia</string>
-    <string name="pcview_menu_header_offline">Tidak tersedia</string>
-    <string name="pcview_menu_header_unknown">Memuat ulang</string>
-    <string name="pcview_menu_app_list">Lihat semua aplikasi</string>
-    <string name="pcview_menu_pair_pc">Pasangkan dengan komputer</string>
     <string name="pcview_menu_unpair_pc">Batalkan pemasangan</string>
-    <string name="pcview_menu_send_wol">Kirim permintaan Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Hapus komputer</string>
     <string name="nettest_title_waiting">Menguji koneksi jaringan</string>
     <string name="nettest_text_waiting">PRO2SIR sedang menguji koneksi jaringan untuk mencari tahu apakah jalur diblokir.
 \n
@@ -33,9 +24,6 @@
     <string name="wol_no_mac">Tidak bisa membangunkan komputer karena tidak ada alamat MAC yang tersimpan</string>
     <string name="wol_waking_pc">Membangunkan komputer…</string>
     <string name="wol_waking_msg">Membangunkan komputer mungkin akan membutuhkan beberapa saat. Jika tidak bisa, pastikan konfigurasi Wake-On-LAN sudah benar.</string>
-    <string name="unpairing">Memutuskan pemasangan…</string>
-    <string name="unpair_success">Pemutusan pemasangan berhasil</string>
-    <string name="unpair_fail">Gagal memutuskan pemasangan</string>
     <string name="error_pc_offline">Komputer tidak tersedia</string>
     <string name="title_decoding_error">Dekoder video berhenti bekerja</string>
     <string name="message_decoding_error">PRO2SIR telah berhenti bekerja dikarenakan inkompatibilitas dengan dekoder video perangkat ini. Coba ganti pengaturan stream jika masih berlanjut.</string>
@@ -71,8 +59,6 @@
     <string name="perf_overlay_incomingfps">Kecepatan bingkai masuk dari jaringan: %1$.2f FPS</string>
     <string name="scut_deleted_pc">Komputer dihapus</string>
     <string name="scut_invalid_app_id">Aplikasi yang diberikan tidak valid</string>
-    <string name="pcview_menu_test_network">Uji koneksi jaringan</string>
-    <string name="pcview_menu_details">Lihat rincian</string>
     <string name="nettest_title_done">Uji jaringan selesai</string>
     <string name="pairing">Memasang…</string>
     <string name="nettest_text_success">Jaringan Anda sepertinya tidak memblokir PRO2SIR. Jika Anda masih mengalami masalah menghubungkan, cek pengaturan firewall komputer Anda.
@@ -80,7 +66,6 @@
 \nJika anda mencoba stream lewat internet, install PRO2SIR Internet Hosting Tool pada komputer anda dan jalankan Internet Streaming Tester untuk mengecek koneksi Internet komputer Anda.</string>
     <string name="pair_pc_ingame">Komputer sedang ada di game. Anda harus menutupnya terlebih dahulu.</string>
     <string name="wol_fail">Gagal mengirim paket Wake-On-LAN</string>
-    <string name="unpair_error">Perangkat tidak terpasang</string>
     <string name="error_manager_not_running">Layanan KomputerManager tidak berjalan. Silakan tunggu beberapa detik atau restart aplikasi.</string>
     <string name="error_404">GFE memberikan eror HTTP 404. Pastikan komputer anda menggunakan kartu grafis yang didukung. Penggunaan aplikasi remote desktop juga dapat menyebabakan eror ini. Coba mulai ulang perangkat Anda atau install ulang GFE.</string>
     <string name="unable_to_pin_shortcut">Peluncur Anda tidak memperbolehkan pembuatan shortcut yang disematkan.</string>
@@ -89,7 +74,6 @@
 \n
 \nPastikan tidak ada konten yang dilindungi DRM yang terbuka di komputer host Anda. Coba mulai ulang komputer host.</string>
     <string name="help">Bantuan</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream End-of-Service</string>
     <string name="applist_menu_resume">Lanjutkan Sesi</string>
     <string name="applist_menu_quit_and_start">Keluar dari Game Saat Ini dan Mulai</string>
     <string name="applist_menu_quit">Keluar dari Sesi</string>

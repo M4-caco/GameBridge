@@ -7,16 +7,8 @@
     <string name="scut_invalid_uuid">Angegebener Host ist ungültig</string>
     <string name="scut_invalid_app_id">Angegebene App ist unzulässig</string>
     <!-- Help strings -->
-    <string name="help_loading_title">Hilfsanzeige</string>
-    <string name="help_loading_msg">Hilfe wird geladen…</string>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Alle Apps anzeigen</string>
-    <string name="pcview_menu_pair_pc">Mit Host koppeln</string>
     <string name="pcview_menu_unpair_pc">Kopplung trennen</string>
-    <string name="pcview_menu_send_wol">Wake-On-LAN Anfrage senden</string>
-    <string name="pcview_menu_delete_pc">Host löschen</string>
-    <string name="pcview_menu_test_network">Netzwerkverbindung testen</string>
-    <string name="pcview_menu_details">Details anzeigen</string>
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Netzwerkverbindung wird getestet</string>
     <string name="nettest_text_waiting">PRO2SIR testet Ihre Netzwerkverbindung, um festzustellen, ob benötigte Ports blockiert sind.
@@ -48,10 +40,6 @@
     <string name="wol_waking_msg">Es kann einige Momente dauern deinen Host aufzuwecken. Sollte dies fehlschlagen, stelle bitte sicher, dass Wake-On-LAN korrekt konfiguriert ist.</string>
     <string name="wol_fail">Senden der Wake-On-LAN Pakete ist fehlgeschlagen</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Trenne Kopplung…</string>
-    <string name="unpair_success">Kopplung erfolgreich getrennt</string>
-    <string name="unpair_fail">Trennung der Kopplung fehlgeschlagen</string>
-    <string name="unpair_error">Gerät wurde nicht gekoppelt</string>
     <!-- Errors -->
     <string name="error_pc_offline">Host ist offline</string>
     <string name="error_manager_not_running">Der ComputerManager Dienst läuft nicht. Bitte warte ein paar Sekunden oder starte die App neu.</string>
@@ -212,9 +200,6 @@
     <string name="early_termination_error">Beim Starten des Streams auf deinem Host ist etwas schief gelaufen.
 \n
 \nStelle sicher, dass du keine DRM-geschützten Inhalte auf deinem Host geöffnet hast. Du kannst auch versuchen, deinen Host neu zu starten.</string>
-    <string name="pcview_menu_header_unknown">Aktualisiere</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_header_online">Online</string>
     <!-- Array strings -->
     <string name="videoformat_auto">Automatisch</string>
     <string name="videoformat_hevcalways">HEVC bevorzugen</string>
@@ -239,17 +224,10 @@
     <string name="resolution_720p">720p</string>
     <string name="fps_60">60 FPS</string>
     <string name="fps_90">90 FPS</string>
-    <string name="summary_troubleshooting">Tipps zur Diagnose und Behebung häufiger Streaming-Probleme anzeigen</string>
     <string name="pacing_balanced_alt">Ausbalanciert mit FPS-Limit</string>
     <string name="summary_checkbox_absolute_mouse_mode">Dies kann die Mausbeschleunigung für die Fernsteuerung natürlicher gestalten, ist aber mit vielen Spielen nicht kompatibel.</string>
-    <string name="title_troubleshooting">Anleitung zur Fehlersuche</string>
-    <string name="title_privacy_policy">Datenschutzbestimmungen</string>
     <string name="title_checkbox_enable_audiofx">Unterstützung des System-Equalizer aktivieren</string>
-    <string name="summary_setup_guide">Zeige Anweisungen zum Einrichten Ihres Gaming-PCs für das Streaming an</string>
     <string name="title_checkbox_absolute_mouse_mode">Modus für ferngesteuerte Maus</string>
-    <string name="category_help">Hilfe</string>
-    <string name="title_setup_guide">Einstellungsanleitung</string>
-    <string name="summary_privacy_policy">PRO2SIR\'s Datenschutzbestimmungen anzeigen</string>
     <string name="summary_seekbar_deadzone">Hinweis: Einige Spiele können eine größere Controller-Totzone erzwingen als die, die in PRO2SIR konfiguriert ist.</string>
     <string name="summary_checkbox_enable_audiofx">Ermöglicht das Funktionieren von Audioeffekten beim Streaming, kann aber die Audio-Latenz erhöhen</string>
     <string name="resolution_prefix_native_portrait">(Portrait)</string>
@@ -285,5 +263,4 @@
     <string name="summary_full_range">Dies führt zu Detailverlusten in hellen und dunklen Bereichen, wenn Ihr Gerät Full Range Video Inhalte nicht richtig anzeigt.</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Verwendet die integrierten Bewegungssensoren Ihres Geräts, wenn Gamepad-Sensoren von Ihrem angeschlossenen Gamepad oder Ihrer Android-Version nicht unterstützt werden.
 \nHinweis: Die Aktivierung dieser Option kann dazu führen, dass Ihr Gamepad auf dem Host als PlayStation-Controller angezeigt wird.</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream End-of-Service</string>
 </resources>

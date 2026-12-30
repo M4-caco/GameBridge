@@ -7,8 +7,6 @@
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
     <string name="summary_unlock_fps">Transmitir a 90 ou 120 FPS pode reduzir a latência em dispositivos de última geração, mas pode causar atraso ou instabilidade em dispositivos que não suportam</string>
     <string name="summary_checkbox_vibrate_osc">Vibra seu dispositivo para emular rumble nos controles de tela</string>
-    <string name="pcview_menu_header_offline">Indisponível</string>
-    <string name="pcview_menu_header_unknown">Atualizando</string>
     <string name="pacing_smoothness">Preferir vídeo mais suave (pode aumentar significativamente a latência)</string>
     <string name="summary_frame_pacing">Especifique o equilíbrio entre latência e suavidade do vídeo</string>
     <string name="title_checkbox_disable_warnings">Desabilitar mensagens de alerta</string>
@@ -28,7 +26,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="check_ports_msg">Verifique o firewall e permita a(s) seguinte(s) para porta(s):</string>
     <string name="wol_no_mac">Não foi possível acordar o PC porque não tem um endereço MAC armazenado</string>
     <string name="wol_waking_msg">Pode levar alguns segundos para o seu PC acordar. Se isso não acontecer, verifique se ele está configurado corretamente para Wake-On-LAN.</string>
-    <string name="error_404">GFE retornou um erro HTTP 404. Verifique se o seu PC está executando uma GPU compatível. O uso do software de área de trabalho remota também pode causar esse erro. Tente reiniciar sua máquina ou reinstalar o GFE.</string>
+    <string name="error_404">O PC respondeu com o erro HTTP 404. Confira se o PRO2SIR está aberto no PC; se continuar, reinicie o PC.</string>
     <string name="message_decoding_error">PRO2SIR crashou devido a uma incompatibilidade com o decodificador de vídeo deste dispositivo. Tente ajustar as configurações de transmissão se as falhas continuarem.</string>
     <string name="message_decoding_reset">O decodificador de vídeo do seu dispositivo continua crashando nas configurações de transmissão selecionadas. Suas configurações de transmissão foram redefinidas para o padrão.</string>
     <string name="error_usb_prohibited">O acesso USB é proibido pelo administrador do seu dispositivo. Verifique suas configurações de Knox ou MDM.</string>
@@ -56,21 +54,12 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="fps_90">90 FPS</string>
     <string name="scut_deleted_pc">PC deletado</string>
     <string name="scut_not_paired">PC não pareado</string>
-    <string name="help_loading_title">Ver Ajuda</string>
-    <string name="help_loading_msg">Carregando página de ajuda…</string>
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC informado não é válido</string>
     <string name="scut_invalid_app_id">O aplicativo informado não é válido</string>
-    <string name="pcview_menu_header_online">Disponível</string>
-    <string name="pcview_menu_app_list">Ver Todos os Jogos</string>
     <string name="pcview_menu_unpair_pc">Desparear</string>
-    <string name="pcview_menu_delete_pc">Deletar PC</string>
-    <string name="pcview_menu_test_network">Testar Conexão com a Internet</string>
-    <string name="pcview_menu_details">Ver Detalhes</string>
     <string name="nettest_title_waiting">Testando a Conexão com a Internet</string>
     <string name="nettest_title_done">Teste de Internet Completo</string>
-    <string name="pcview_menu_pair_pc">Parear com o PC</string>
-    <string name="pcview_menu_send_wol">Enviar Wake-On-LAN</string>
     <string name="nettest_text_waiting">O PRO2SIR está testando a sua conexão de internet para determinar se alguma das portas requeridas estão bloqueadas.\n\nIsso pode levar alguns segundos…</string>
     <string name="nettest_text_inconclusive">O teste de rede não pôde ser executado porque nenhum dos servidores de teste de conexão do PRO2SIR estava acessível. Verifique sua conexão com a Internet ou tente novamente mais tarde.</string>
     <string name="nettest_text_failure">A conexão de rede atual do seu dispositivo parece estar bloqueando o PRO2SIR. A transmissão pela Internet pode não funcionar enquanto estiver conectado a esta rede.
@@ -89,10 +78,6 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="wol_pc_online">Esse computador está disponível</string>
     <string name="wol_waking_pc">Acordando o PC…</string>
     <string name="wol_fail">Falha ao enviar pacotes Wake-On-LAN</string>
-    <string name="unpairing">Despareando…</string>
-    <string name="unpair_success">Despareado com sucesso</string>
-    <string name="unpair_fail">Falha ao desparear</string>
-    <string name="unpair_error">Dispositivo não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie o aplicativo.</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>
@@ -149,13 +134,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_resolution_list">Resolução</string>
     <string name="summary_resolution_list">Aumente para melhorar a clareza da imagem. Diminua para melhor desempenho em dispositivos de baixo custo e redes mais lentas.</string>
     <string name="title_native_res_dialog">Alerta de Resolução Nativa</string>
-    <string name="text_native_res_dialog">Os modos de resolução nativa não são oficialmente suportados pelo GeForce Experience, portanto, ele não definirá a resolução da tela do host. Você precisará configurá-lo manualmente durante o jogo.
-\n
-\nSe você optar por criar uma resolução personalizada no Painel de controle da NVIDIA para corresponder à resolução do seu dispositivo, certifique-se de ter lido e entendido o aviso da NVIDIA sobre possíveis danos ao monitor, instabilidade do PC e outros problemas potenciais.
-\n
-\nNão nos responsabilizamos por quaisquer problemas resultantes da criação de uma resolução personalizada em seu PC.
-\n
-\nPor fim, seu dispositivo ou PC host pode não suportar transmissões na resolução nativa. Se não funcionar no seu dispositivo, você está sem sorte, infelizmente.</string>
+    <string name="text_native_res_dialog">Nem todo PC ou aparelho consegue transmitir na resolução nativa da tela. Se a imagem não abrir ou ficar estranha, volte para uma resolução comum, como 1080p.</string>
     <string name="title_fps_list">Taxa de quadros por segundo</string>
     <string name="summary_fps_list">Aumente para uma transmissão de vídeo mais suave. Diminua para melhor desempenho em dispositivos de baixo custo.</string>
     <string name="title_seekbar_bitrate">Taxa de bits</string>
@@ -194,7 +173,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_checkbox_host_audio">Reproduzir áudio no PC</string>
     <string name="summary_checkbox_host_audio">Reproduz o áudio do computador e deste dispositivo</string>
     <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
-    <string name="summary_checkbox_enable_sops">Permitir que o GFE modifique as configurações do jogo para otimizar a transmissão</string>
+    <string name="summary_checkbox_enable_sops">Deixa o PC ajustar as configurações do jogo para a transmissão</string>
     <string name="title_language_list">Idioma</string>
     <string name="summary_language_list">Idioma para ser usado no PRO2SIR</string>
     <string name="summary_checkbox_enable_pip">Permite que a transmissão seja visualizada (mas não controlada) enquanto usa outros apps</string>
@@ -218,14 +197,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_enable_post_stream_toast">Mostrar aviso de latência após terminar a transmissão</string>
     <string name="summary_enable_perf_overlay">Exibe informações de performance em tempo real durante a transmissão</string>
     <string name="title_enable_perf_overlay">Mostrar status de performance durante a transmissão</string>
-    <string name="category_help">Ajuda</string>
-    <string name="title_troubleshooting">Guia de solução de problemas</string>
-    <string name="title_setup_guide">Guia de configuração</string>
-    <string name="summary_setup_guide">Veja instruções sobre como configurar seu PC para streaming</string>
-    <string name="summary_troubleshooting">Veja dicas para diagnosticar e corrigir problemas comuns de streaming</string>
-    <string name="title_privacy_policy">Política de privacidade</string>
     <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do mouse para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
-    <string name="summary_privacy_policy">Veja a política de privacidade do PRO2SIR</string>
     <string name="pacing_balanced_alt">Equilibrado com limite de FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alguns jogos podem impor uma zona morta maior do que o PRO2SIR está configurado para usar.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de mouse para área de trabalho remota</string>
@@ -247,5 +219,23 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="summary_analog_scrolling">Selecciona um stick analógico para fazer scroll quando a emulação de rato está ativada</string>
     <string name="error_code_prefix">Código de erro:</string>
     <string name="fps_suffix_fps">FPS</string>
-    <string name="pcview_menu_eol">Fim do serviço NVIDIA GameStream</string>
+    <!-- Textos que caíam no inglês (sem tradução pt-BR) -->
+    <string name="perf_overlay_hostprocessinglatency">Tempo de processamento no PC mín./máx./média: %1$.1f/%2$.1f/%3$.1f ms</string>
+    <string name="title_native_fps_dialog">Aviso de FPS nativo</string>
+    <string name="category_gamepad_settings">Controle</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Força da vibração imitada</string>
+    <string name="summary_seekbar_vibrate_fallback_strength">Aumenta ou diminui a vibração no aparelho</string>
+    <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
+    <string name="title_checkbox_gamepad_touchpad_as_mouse">Touchpad do controle sempre move o mouse</string>
+    <string name="summary_checkbox_gamepad_touchpad_as_mouse">O touchpad do controle move o mouse do PC, mesmo quando o jogo recebe um controle com touchpad.</string>
+    <string name="title_checkbox_gamepad_motion_sensors">Usar o sensor de movimento do controle</string>
+    <string name="summary_checkbox_gamepad_motion_sensors">Deixa o PC pedir os dados do sensor de movimento do controle. Desligar pode gastar um pouco menos de bateria e internet se o jogo não usa movimento.</string>
+    <string name="title_checkbox_gamepad_motion_fallback">Imitar o sensor de movimento</string>
+    <string name="summary_checkbox_gamepad_motion_fallback">Usa o sensor de movimento do aparelho quando o controle conectado ou a versão do Android não oferece um.\nObservação: com isso, o PC pode ver o seu controle como um controle de PlayStation.</string>
+    <string name="title_show_guide_button">Mostrar o botão Guia</string>
+    <string name="summary_show_guide_button">Mostra o botão Guia no controle na tela</string>
+    <string name="toast_controller_type_changed">O tipo do controle pode mudar por causa do sensor de movimento imitado</string>
+    <string name="local_network_rationale">O PRO2SIR precisa de acesso à rede local para encontrar e falar com o seu PC</string>
+    <string name="videoformat_av1always">Prefira AV1 (experimental)</string>
+    <string name="videoformat_h264always">Prefira H.264</string>
 </resources>

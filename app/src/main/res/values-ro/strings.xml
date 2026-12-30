@@ -7,15 +7,8 @@
     <string name="scut_invalid_uuid">PC-ul este invalid</string>
     <string name="scut_invalid_app_id">Aplicația este invalidă</string>
     <!-- Help strings -->
-    <string name="help_loading_title">Ajutor</string>
-    <string name="help_loading_msg">Se încarcă pagina de ajutor…</string>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Vezi lista de jocuri</string>
-    <string name="pcview_menu_pair_pc">Împerechează PC-ul</string>
     <string name="pcview_menu_unpair_pc">Desperechează</string>
-    <string name="pcview_menu_send_wol">Trimite o cerere Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Șterge PC</string>
-    <string name="pcview_menu_details">Vezi detalii</string>
     <!-- Pair messages -->
     <string name="pairing">Se împerechează…</string>
     <string name="pair_pc_offline">PC-ul nu este accesibil</string>
@@ -32,10 +25,6 @@
     <string name="wol_waking_msg">Poate dura puțin până PC-ul pornește. Dacă nu pornește, verifică dacă este configurat corect pentru Wake-On-LAN.</string>
     <string name="wol_fail">Nu s-au putut trimite pachetele Wake-On-LAN</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Desperecherechere…</string>
-    <string name="unpair_success">Desperecherechere efectuată cu succes</string>
-    <string name="unpair_fail">Desperecherea a eșuat</string>
-    <string name="unpair_error">Dispozitivul nu este împerecheat</string>
     <!-- Errors -->
     <string name="error_pc_offline">PC-ul este inaccesibil</string>
     <string name="error_manager_not_running">Serviciul ComputerManager nu este pornit. Te rugăm să aștepți câteva secunde sau să repornești aplicația.</string>
