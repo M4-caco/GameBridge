@@ -242,8 +242,14 @@ async function start() {
       link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`], start);
   }
   $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
+  if (pcOld() && !toldOld) { toldOld = true; toast("O PRO2SIR do PC está desatualizado. Atualize no PC para tudo funcionar."); }
   await library().catch(e => { if (!conn?.closed) help("O PC não mostrou os jogos", e.message, [], start); });
 }
+
+// The page is always the newest; the PC updates on its own, but may be behind (or never, built at home).
+const PC_MIN = "1.0.0"; // the oldest PRO2SIR on the PC this page fully works with: raise it when the messages change
+const pcOld = () => { const v = conn?.welcome.v; if (!v) return true; const a = v.split(".").map(Number), b = PC_MIN.split(".").map(Number); const i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && !(a[i] > b[i]); };
+let toldOld = false;
 
 let watchNow = new URLSearchParams(location.search).has("assistir");
 
@@ -431,22 +437,25 @@ function drawPhone(g, x, y, u) { // u = size of one of the app's units
 let loaderT;
 function loader(on) {
   clearInterval(loaderT); if (!on) return;
-  const c = $("#loader"), g = c.getContext("2d"), draw = () => { g.clearRect(0, 0, c.width, c.height); drawPhone(g, 300, 240, 3); };
+  const c = $("#loader"), g = c.getContext("2d"), draw = () => { if (!document.hidden) { g.clearRect(0, 0, c.width, c.height); drawPhone(g, 300, 240, 3); } };
   draw(); loaderT = setInterval(draw, 33);
 }
 function drawCard(text, name) {
-  const g = card.getContext("2d"); g.fillStyle = "#121212"; g.fillRect(0, 0, 1280, 592);
+  const g = card.getContext("2d"); g.fillStyle = "#121316"; g.fillRect(0, 0, 1280, 592);
   drawPhone(g, 640, 215, 2);
-  g.save(); g.translate(640 - 1134 * .11, 350); g.scale(.22, .22); for (const [p, c] of word) { g.fillStyle = c === "currentColor" ? "#F2F2F2" : c; g.fill(p); } g.restore();
-  g.textAlign = "center"; g.fillStyle = "#F2F2F2"; g.font = "700 38px -apple-system, system-ui, sans-serif"; g.fillText(name, 640, 460, 1200);
-  g.fillStyle = "#A6A6A6"; g.font = "28px -apple-system, system-ui, sans-serif"; g.fillText(text, 640, 505, 1200);
+  g.save(); g.translate(640 - 1134 * .11, 350); g.scale(.22, .22); for (const [p, c] of word) { g.fillStyle = c === "currentColor" ? "#F4F4F5" : c; g.fill(p); } g.restore();
+  g.textAlign = "center"; g.fillStyle = "#F4F4F5"; g.font = "700 38px -apple-system, system-ui, sans-serif"; g.fillText(name, 640, 460, 1200);
+  g.fillStyle = "#A1A1AA"; g.font = "28px -apple-system, system-ui, sans-serif"; g.fillText(text, 640, 505, 1200);
 }
-let cardT;
+let cardT, cardSays = null; // what the card says while it is in the video
 function showCard(text, name = game?.name || "") {
-  clearInterval(cardT); drawCard(text, name); cardT = setInterval(() => drawCard(text, name), 33);
+  cardSays = [text, name]; drawCard(text, name); cardTimer();
   if (video.srcObject !== cardStream) video.srcObject = cardStream;
   video.play().catch(() => {});
 }
+// it moves only where it is seen: behind the list once a second is enough to keep a picture in the video, and nothing in the background
+function cardTimer() { clearInterval(cardT); if (cardSays && !document.hidden) cardT = setInterval(() => drawCard(...cardSays), stage.hidden ? 1000 : 33); }
+const stopCard = () => { cardSays = null; clearInterval(cardT); };
 
 // Opened from its icon, the page already has the whole screen: the game plays right in it, with this page's own menu.
 // The same with a browser that lets a page fill the screen. The iPhone's browser lets only the video.
@@ -490,7 +499,7 @@ function overlay() {
 }
 let framesAt = null;
 setInterval(async () => { // the bar: what this device measures
-  if (!game?.live || $("#hud").hidden) return framesAt = null;
+  if (!game?.live || $("#hud").hidden || document.hidden) return framesAt = null;
   const now = performance.now(), all = [...(await conn.pc.getStats()).values()], v = all.find(s => s.type === "inbound-rtp" && s.kind === "video"), way = all.find(s => s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime != null);
   if (!v) return;
   if (framesAt) {
@@ -504,7 +513,7 @@ setInterval(async () => { // the bar: what this device measures
 let most = Infinity, was = null, bad = 0; // kbps this internet takes
 setInterval(async () => {
   const c = conn, mine = game;
-  if (!mine || mine.held || mine.watch || !c || c.closed) { was = null; bad = 0; return; }
+  if (!mine || mine.held || mine.watch || !c || c.closed || document.hidden) { was = null; bad = 0; return; }
   const v = [...(await c.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video"), before = was;
   if (!v || game !== mine) return;
   was = { got: v.packetsReceived, lost: v.packetsLost, bytes: v.bytesReceived, at: performance.now() };
@@ -568,9 +577,9 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
   for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) {
     const n = await decoded(c);
     if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
-      clearInterval(cardT); video.srcObject = c.media; video.play().catch(() => {});
+      stopCard(); video.srcObject = c.media; video.play().catch(() => {});
       game.live = true; overlay();
-      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, em cima, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
+      if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, embaixo no meio, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
     }
   }
 }
@@ -578,7 +587,7 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
 async function leave(quiet) {
   if (!game) return;
   note(game.live ? "saiu" : "saiu sem imagem");
-  game = null; clearInterval(cardT);
+  game = null; stopCard();
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (document.fullscreenElement && fullForGame) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
   fullForGame = menu = false;
@@ -614,28 +623,43 @@ $("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").oncl
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
 document.addEventListener("fullscreenchange", overlay);
+// In the background the picture stops after a few seconds, as in the phone's app (it costs data and battery); the game
+// goes on open on the PC and the picture comes back with the page.
+let awayT = 0, away = false;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (game) { video.play().catch(() => {}); sound.play().catch(() => {}); navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {}); }
+  cardTimer(); clearTimeout(awayT);
+  if (document.hidden) {
+    if (game) awayT = setTimeout(() => { if (!game || !conn || conn.closed) return; away = true; game.live = false; conn.send({ t: "stop" }); }, 5000);
+    return;
+  }
+  if (game) {
+    if (away) again("Voltando ao jogo…");
+    video.play().catch(() => {}); sound.play().catch(() => {}); navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
+  }
+  away = false;
 });
 
 // ---- controllers. A timer, not requestAnimationFrame: that one stops while the iPhone's own player is on screen.
-let guideWas = false, seq = 0, lastPads = "", lastSent = 0, exitAt = 0, nav = {};
+let seq = 0, lastSent = 0, exitAt = 0, nav = {};
+// The home button: a tap opens this page's menu, as always; held, it goes to the PC (the Xbox Game Bar, Steam's menu).
+let guideAt = 0, guideToPC = false;
 // The browser may list a controller that isn't one ahead of the real one, and a game listens to the first: the first here
-// is the one whose buttons are used.
-const used = [];
+// is the one whose buttons are used. The list is the same array each time: this runs 250 times a second during a game.
+const used = [], padsOn = [];
 function pads() {
-  const all = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
-  for (const p of all) if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index);
-  const on = used.map(i => all.find(p => p.index === i)).filter(Boolean);
-  return on.length ? on.slice(0, 4) : all.slice(0, 1);
+  const all = navigator.getGamepads?.() || [];
+  let first = null; padsOn.length = 0;
+  for (const p of all) if (p?.connected) { first ??= p; if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index); }
+  for (const i of used) for (const p of all) if (p?.connected && p.index === i && padsOn.length < 4) padsOn.push(p);
+  if (!padsOn.length && first) padsOn.push(first);
+  return padsOn;
 }
 
 // a controller on the screen, for who has none: it is there while no real one is used
 const touch = navigator.maxTouchPoints > 0, screenPad = () => touch && localStorage.getItem("vpad") !== "0";
 const drawn = { index: -1, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-const padOnScreen = () => !!game && !game.watch && screenPad() && !pads().some(p => used.includes(p.index)); // one that was never used may not be a controller
-const players = () => padOnScreen() ? [drawn] : pads();
+const padOnScreen = (all = pads()) => !!game && !game.watch && screenPad() && !all.some(p => used.includes(p.index)); // one that was never used may not be a controller
+const drawnOnly = [drawn], players = (all = pads()) => padOnScreen(all) ? drawnOnly : all;
 $("#vpad [data-menu]").onclick = openMenu;
 for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross], [data-face]")) {
   const d = e.dataset, press = (n, on) => { const b = drawn.buttons[n]; if (on && !b.pressed) navigator.vibrate?.(8); b.pressed = on; b.value = +on; };
@@ -646,7 +670,7 @@ for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross
     else if (d.stick) {
       const k = Math.max(1, Math.hypot(x, y)); drawn.axes[+d.stick] = x / k; drawn.axes[+d.stick + 1] = y / k;
       e.firstElementChild.style.transform = `translate(${x / k * 60}%, ${y / k * 60}%)`;
-    } else if (d.cross != null) [[12, y < -.3], [13, y > .3], [14, x < -.3], [15, x > .3]].forEach(([n, on]) => press(n, on));
+    } else if (d.cross != null) [[12, y < -.3, "u"], [13, y > .3, "d"], [14, x < -.3, "l"], [15, x > .3, "r"]].forEach(([n, on, arm]) => { press(n, on); e.classList.toggle(arm, on); }); // only the arm pressed lights up
     else if (d.face != null) { const n = !ev ? -1 : Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 2 : y > 0 ? 0 : 3; for (const b of e.children) { press(b.dataset.k, +b.dataset.k === n); b.classList.toggle("on", +b.dataset.k === n); } }
     e.classList.toggle("on", !!ev);
   };
@@ -654,27 +678,36 @@ for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross
   e.onpointermove = ev => { if (ev.pointerId === finger) touchAt(ev); };
   e.onpointerup = e.onpointercancel = e.onlostpointercapture = ev => { if (ev.pointerId === finger) { finger = null; touchAt(null); } };
 }
-function sendPads(none) {
-  const list = none ? [] : players(), v = new DataView(new ArrayBuffer(2 + 15 * list.length));
-  const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
-  list.forEach((p, i) => {
-    const at = 2 + 15 * i; let bits = 0;
-    p.buttons.forEach((b, n) => { if (n < 16 && b.pressed) bits |= 1 << n; });
+const padOut = new DataView(new ArrayBuffer(2 + 15 * 4)), padLast = new Uint8Array(15 * 4);
+let padLastLen = -1;
+const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
+function sendPads(none, list = players()) {
+  const n = none ? 0 : list.length, v = padOut, len = 2 + 15 * n;
+  for (let i = 0; i < n; i++) {
+    const p = list[i], b = p.buttons, at = 2 + 15 * i; let bits = 0;
+    for (let k = 0; k < b.length && k < 17; k++) if (b[k].pressed && (k < 16 || i > 0 || guideToPC)) bits |= 1 << k; // the first one's Guide only when held
     v.setUint8(at, i); v.setUint32(at + 1, bits >>> 0);
-    v.setUint8(at + 5, Math.round((p.buttons[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((p.buttons[7]?.value || 0) * 255));
-    [0, 1, 2, 3].forEach(n => v.setInt16(at + 7 + 2 * n, axis(p.axes[n])));
-  });
-  const now = performance.now(), sig = new Uint8Array(v.buffer, 2).join();
-  if (sig === lastPads && now - lastSent < 50 && !none) return; // again now and then: packets may get lost
-  lastPads = sig; lastSent = now; seq = seq + 1 & 0xffff; v.setUint16(0, seq);
-  if (conn?.pad.readyState === "open") conn.pad.send(v.buffer);
+    v.setUint8(at + 5, Math.round((b[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((b[7]?.value || 0) * 255));
+    for (let k = 0; k < 4; k++) v.setInt16(at + 7 + 2 * k, axis(p.axes[k]));
+  }
+  const now = performance.now();
+  let same = len === padLastLen;
+  for (let k = 2; same && k < len; k++) same = v.getUint8(k) === padLast[k - 2];
+  if (same && now - lastSent < 50 && !none) return; // again now and then: packets may get lost
+  for (let k = 2; k < len; k++) padLast[k - 2] = v.getUint8(k);
+  padLastLen = len; lastSent = now; seq = seq + 1 & 0xffff; v.setUint16(0, seq);
+  if (conn?.pad.readyState === "open") conn.pad.send(new Uint8Array(v.buffer, 0, len));
 }
-setInterval(() => {
-  const p = players()[0], live = stage.classList.contains("live"), guide = !!p?.buttons[16]?.pressed;
-  if ($("#vpad").hidden === (game && live && padOnScreen())) $("#vpad").hidden = !$("#vpad").hidden;
-  if (guide !== guideWas) { // the controller's home button opens this page's menu, and closes it
-    guideWas = guide;
-    if (guide && game) { if (live) { sendPads(true); nav = held(); openMenu(); } else if (inFull() || app || game.inline) { menu = false; overlay(); } return; }
+// fast only with a game on screen; the menus are fine with 60 times a second, and the background with less
+setTimeout(function padLoop() { try { padTick(); } finally { setTimeout(padLoop, document.hidden ? 250 : game && stage.classList.contains("live") ? 4 : 16); } });
+function padTick() {
+  const all = pads(), list = players(all), p = list[0], live = stage.classList.contains("live"), guide = !!p?.buttons[16]?.pressed, now = performance.now();
+  if ($("#vpad").hidden === (game && live && padOnScreen(all))) $("#vpad").hidden = !$("#vpad").hidden;
+  if (guide && !guideAt) guideAt = now;
+  if (guide && game && live && now - guideAt > 500) guideToPC = true;
+  if (!guide && guideAt) {
+    const tap = !guideToPC && now - guideAt <= 500; guideAt = 0; guideToPC = false;
+    if (tap && game) { if (live) { sendPads(true); nav = held(); openMenu(); } else if (inFull() || app || game.inline) { menu = false; overlay(); } return; } // opens this page's menu, and closes it
   }
   if ($("#padTest").open) {
     showPad(p);
@@ -682,13 +715,13 @@ setInterval(() => {
     return;
   }
   if (game && live) {
-    sendPads(); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
+    sendPads(false, list); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
     const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
-    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
+    if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = now; else if (now - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
     return;
   }
   if (p) navigate(p);
-}, 4);
+}
 const held = () => Object.fromEntries(["a", "b", "y", "up", "down", "left", "right", "l", "r"].map(k => [k, Infinity]));
 const topDialog = () => [...document.querySelectorAll("dialog[open]")].pop();
 function navigate(p) {
@@ -798,6 +831,8 @@ function drawTiles() {
       if (!await ask("Esquecer este PC?", "Este " + thing + " deixa de abrir " + conn.welcome.pc + ". Para voltar, peça um link novo.", "Esquecer")) return;
       const id = hex(conn.fp); conn.close(); conn = null; await forget({ id }); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
     }),
+    conn && tile("pc", "Sobre", pcOld() ? "PC desatualizado" : "PC na versão " + conn.welcome.v, false, () =>
+      ask("Sobre", `PRO2SIR no PC: ${conn.welcome.v ? "versão " + conn.welcome.v : "uma versão antiga"}.${pcOld() ? " Atualize o PRO2SIR no PC para tudo funcionar." : ""} Página de ${document.lastModified}.`, "Entendi")),
   ].filter(Boolean));
   if (at >= 0) $("#tiles").children[at]?.focus();
 }

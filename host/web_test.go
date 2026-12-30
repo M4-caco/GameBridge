@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -9,6 +10,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"net"
 	"path/filepath"
 	"strings"
@@ -276,5 +280,41 @@ func TestGuestNeverClosesAGame(t *testing.T) {
 		if verb, closes, err := launchVerb(c.guest, c.current, c.id, c.force); verb != c.verb || closes != c.closes || (err == nil) != c.ok {
 			t.Errorf("%+v: %q %v %v", c, verb, closes, err)
 		}
+	}
+}
+
+func TestShrinkPicture(t *testing.T) {
+	pic := func(w, h int) []byte {
+		m := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for i := range m.Pix {
+			m.Pix[i] = 200
+		}
+		m.Set(0, 0, color.NRGBA{}) // see-through corner
+		var b bytes.Buffer
+		png.Encode(&b, m)
+		return b.Bytes()
+	}
+	for _, c := range []struct {
+		kind       string
+		w, h, W, H int
+		format     string
+	}{
+		{"hero", 3840, 1240, 1600, 517, "jpeg"},
+		{"", 600, 900, 400, 600, "jpeg"},
+		{"logo", 1280, 720, 800, 450, "png"},
+		{"hero", 1200, 400, 1200, 400, "png"}, // small enough: as it is
+	} {
+		got := shrinkPicture(pic(c.w, c.h), c.kind)
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(got))
+		if err != nil || cfg.Width != c.W || cfg.Height != c.H || format != c.format {
+			t.Fatalf("%+v: %dx%d %s %v", c, cfg.Width, cfg.Height, format, err)
+		}
+	}
+	if b := []byte("not a picture"); !bytes.Equal(shrinkPicture(b, "hero"), b) {
+		t.Fatal("changed what it can't read")
+	}
+	m, _ := png.Decode(bytes.NewReader(shrinkPicture(pic(1600, 1600), "logo")))
+	if c := color.NRGBAModel.Convert(m.At(1, 1)).(color.NRGBA); c.A != 200 || c.R < 198 || c.R > 201 || c.G != c.R || c.B != c.R {
+		t.Fatalf("averaged badly: %v", c)
 	}
 }

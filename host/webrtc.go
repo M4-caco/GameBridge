@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -11,6 +12,10 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"image"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"log"
 	"math/big"
 	"net"
@@ -504,7 +509,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			s.mu.Unlock()
 			s.web.drop(d.ID, s) // the same phone came back (page reloaded, network changed): its old connection may still hold the game
 			name, _ := os.Hostname()
-			s.send(map[string]any{"t": "welcome", "pc": name, "guest": d.Guest, "addrs": s.web.addrs(), "near": s.near()})
+			s.send(map[string]any{"t": "welcome", "pc": name, "guest": d.Guest, "addrs": s.web.addrs(), "near": s.near(), "v": version})
 			continue
 		}
 		var err error
@@ -532,7 +537,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 					case "hero", "logo":
 						g.image = artFile(s.web.app.path, r.Kind, g.Name)
 					}
-					s.sendCover(g)
+					s.sendCover(g, r.Kind)
 				}
 			}
 		case "play":
@@ -613,9 +618,12 @@ func (s *webSession) ended(why string) {
 	s.send(map[string]any{"t": "ended", "msg": why})
 }
 
-// sendCover sends a picture as {"t":"cover"} followed by its bytes in pieces.
-func (s *webSession) sendCover(g webGame) {
+// sendCover sends a picture as {"t":"cover"} followed by its bytes in pieces, made small enough for a phone first.
+func (s *webSession) sendCover(g webGame, kind string) {
 	b, err := os.ReadFile(g.image)
+	if err == nil {
+		b = shrinkPicture(b, kind)
+	}
 	if err != nil || len(b) > 4<<20 {
 		b = nil
 	}
@@ -627,4 +635,65 @@ func (s *webSession) sendCover(g webGame) {
 		}
 		b = b[n:]
 	}
+}
+
+// The largest each picture needs to be on a phone: decoded, a 3840-wide hero alone takes about 19 MB there.
+var pictureMax = map[string]image.Point{"": {400, 600}, "hero": {1600, 1 << 14}, "logo": {800, 800}}
+
+// shrinkPicture makes a picture no larger than its kind needs. A logo stays PNG (it is see-through), the others go as
+// JPEG. One already small enough, or one it can't read, goes as it is.
+func shrinkPicture(b []byte, kind string) []byte {
+	box, ok := pictureMax[kind]
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if !ok || err != nil || cfg.Width <= box.X && cfg.Height <= box.Y || cfg.Width*cfg.Height > 64<<20 {
+		return b
+	}
+	src, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		return b
+	}
+	k := min(float64(box.X)/float64(cfg.Width), float64(box.Y)/float64(cfg.Height))
+	small := downscale(src, max(1, int(float64(cfg.Width)*k+.5)), max(1, int(float64(cfg.Height)*k+.5)))
+	var out bytes.Buffer
+	if kind == "logo" {
+		err = png.Encode(&out, small)
+	} else {
+		err = jpeg.Encode(&out, small, &jpeg.Options{Quality: 85})
+	}
+	if err != nil {
+		return b
+	}
+	return out.Bytes()
+}
+
+// downscale averages each box of the picture's pixels into one, premultiplied so see-through edges stay clean.
+func downscale(src image.Image, w, h int) *image.RGBA {
+	r := src.Bounds()
+	in, ok := src.(*image.RGBA)
+	if !ok {
+		in = image.NewRGBA(r)
+		draw.Draw(in, r, src, r.Min, draw.Src)
+	}
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		y0 := y * r.Dy() / h
+		y1 := max((y+1)*r.Dy()/h, y0+1)
+		for x := range w {
+			x0 := x * r.Dx() / w
+			x1 := max((x+1)*r.Dx()/w, x0+1)
+			var sum [4]int
+			for sy := y0; sy < y1; sy++ {
+				at := in.PixOffset(r.Min.X+x0, r.Min.Y+sy)
+				for _, v := range in.Pix[at : at+4*(x1-x0)] {
+					sum[at%4] += int(v)
+					at++
+				}
+			}
+			n, o := (y1-y0)*(x1-x0), out.PixOffset(x, y)
+			for c, v := range sum {
+				out.Pix[o+c] = uint8(v / n)
+			}
+		}
+	}
+	return out
 }
