@@ -3000,6 +3000,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 c.action(GbSettingsActivity.PAD_MODE_LABEL[i], m.equals(mode) ? "Em uso" : null,
                         () -> gp.edit().putString(GbSettingsActivity.PAD_MODE, m).apply()).icon(R.drawable.gb_i_pad);
             }
+            // the controller follows these at once (GbTouchPad listens to the preferences)
+            int si = Math.max(0, java.util.Arrays.asList(GbSettingsActivity.PAD_SIZES).indexOf(gp.getString(GbSettingsActivity.PAD_SIZE, "m")));
+            c.sub("Tamanho", GbSettingsActivity.PAD_SIZE_LABEL[si], () -> GbSheet.choose(this, "Tamanho", null, GbSettingsActivity.PAD_SIZE_LABEL, si,
+                    i -> gp.edit().putString(GbSettingsActivity.PAD_SIZE, GbSettingsActivity.PAD_SIZES[i]).apply())).icon(R.drawable.gb_i_pad);
+            int ai = java.util.Arrays.asList(GbSettingsActivity.PAD_ALPHAS).indexOf(String.valueOf(GbSettingsActivity.padAlpha(gp)));
+            c.sub("Transparência", ai < 0 ? "" : GbSettingsActivity.PAD_ALPHA_LABEL[ai], () -> GbSheet.choose(this, "Transparência",
+                    "Quanto dá para ver o jogo através do controle.", GbSettingsActivity.PAD_ALPHA_LABEL, ai,
+                    i -> gp.edit().putInt(GbSettingsActivity.PAD_ALPHA, Integer.parseInt(GbSettingsActivity.PAD_ALPHAS[i])).apply())).icon(R.drawable.gb_i_pad);
             c.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
                     GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
                             new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
@@ -3018,8 +3026,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }).icon(R.drawable.gb_i_monitor);
         // the stream pauses while Configurações is open and comes back with what changed there (onStop keeps the
         // session and onRestart reopens it; Game has no noHistory, which would end it as soon as a screen covers it)
-        s.action("Mais…", "Barra, histórico e o resto", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
-                getIntent().getStringExtra(EXTRA_HOST), GbSettingsActivity.PLAY))).icon(R.drawable.gb_i_cog);
+        s.action("Mais…", "Todas as configurações", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
+                getIntent().getStringExtra(EXTRA_HOST), -1))).icon(R.drawable.gb_i_cog);
         Integer away = gbHud != null ? gbHud.pcInt("awayMin") : null; // the PC mutes its sound and closes a game nobody plays
         s.action("Voltar aos jogos", away == null || away == 0 ? "Este fica aberto" : away < 0 ? "Fica aberto, sem som no PC"
                 : "Fecha sozinho em " + (away >= 60 ? away / 60 + " h" : away + " min") + " se ninguém jogar", this::finish).icon(R.drawable.gb_i_back);

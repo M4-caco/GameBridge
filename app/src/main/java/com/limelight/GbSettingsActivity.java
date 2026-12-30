@@ -142,7 +142,7 @@ public class GbSettingsActivity extends Activity {
         return i;
     }
 
-    /** Straight on one group (from the game menu's "Mais…"); B shows the other groups, and B again goes back. */
+    /** Straight on one group (-1: the list of groups, from the game menu's "Mais…"); B shows the groups, and B again goes back. */
     static Intent group(android.content.Context from, String pcUuid, String pcHost, int group) {
         Intent i = new Intent(from, GbSettingsActivity.class).putExtra(GROUP, group);
         if (pcUuid != null && pcHost != null) i.putExtra(PC_UUID, pcUuid).putExtra(PC_HOST, pcHost);
