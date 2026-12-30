@@ -2872,7 +2872,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
-    static final String[] GB_FPS = {"60", "90", "120"};
+    static final String[] GB_FPS = {"60", "90", "120"}, GB_FPS_LABEL = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
     static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch", GB_ADAPT = "gb_adapt", GB_ADAPT_KBPS = "gb_adapt_kbps";
     static final String[] GB_Q = {"auto", "high", "medium", "low"};
     static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
@@ -3039,23 +3039,28 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return GB_Q_LABEL[Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q))].replaceAll(" \\(.*", "");
     }
 
-    // Qualidade, resolução e FPS in use; a game with its own profile is asked "Só neste jogo / Em todos os jogos".
+    // Qualidade straight away (as the Link's menu), resolução and FPS one level down; a game with its own profile is
+    // asked "Só neste jogo / Em todos os jogos".
     private void gbQualityMenu() {
         android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
         String game = getIntent().getStringExtra(EXTRA_APP_NAME), pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
         String q = GbProfiles.quality(gp, pcUuid, game, gp.getString(GB_QUALITY, "auto"));
         String[] v = GbProfiles.video(GbProfiles.get(gp, pcUuid, game), gp.getString("list_resolution", "1920x1080"), gp.getString("list_fps", "120"));
         boolean own = GbProfiles.has(gp, pcUuid, game);
-        GbSheet m = new GbSheet(this, "Qualidade", own ? "Este jogo usa o próprio perfil. A imagem reconecta em instantes; o jogo continua aberto."
-                : "A imagem reconecta em instantes; o jogo continua aberto.");
-        int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
-        m.sub("Qualidade", gbQualityLabel(q), () -> GbSheet.choose(this, "Qualidade", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
-                GB_Q_LABEL, qi, i -> gbChange(2, GB_Q[i], q))).icon(R.drawable.gb_i_signal);
-        m.sub("Resolução", GbSettingsActivity.resLabel(v[0]), () -> GbSheet.choose(this, "Resolução", "720p usa menos Wi-Fi; 1080p é mais nítida.",
-                GB_RES_LABEL, java.util.Arrays.asList(GB_RES).indexOf(v[0]), i -> gbChange(0, GB_RES[i], v[0]))).icon(R.drawable.gb_i_image);
-        m.sub("Taxa de quadros", v[1] + " FPS", () -> GbSheet.choose(this, "Taxa de quadros", "Quantas imagens por segundo.",
-                new String[]{"60 FPS", "90 FPS", "120 FPS (mais suave)"}, java.util.Arrays.asList(GB_FPS).indexOf(v[1]),
-                i -> gbChange(1, GB_FPS[i], v[1]))).icon(R.drawable.gb_i_speed);
+        String again = "A imagem reconecta em instantes; o jogo continua aberto.";
+        GbSheet m = new GbSheet(this, "Qualidade", own ? "Este jogo usa o próprio perfil. " + again : again);
+        for (int i = 0; i < GB_Q.length; i++) {
+            final String to = GB_Q[i];
+            m.action(GB_Q_LABEL[i], to.equals(q) ? "Em uso" : null, () -> gbChange(2, to, q)).icon(R.drawable.gb_i_signal);
+        }
+        m.sub("Resolução e FPS…", GbSettingsActivity.resLabel(v[0]) + " · " + v[1] + " FPS", () -> {
+            GbSheet r = new GbSheet(this, "Resolução e FPS", again);
+            r.sub("Resolução", GbSettingsActivity.resLabel(v[0]), () -> GbSheet.choose(this, "Resolução", "720p usa menos Wi-Fi; 1080p é mais nítida.",
+                    GB_RES_LABEL, java.util.Arrays.asList(GB_RES).indexOf(v[0]), i -> gbChange(0, GB_RES[i], v[0]))).icon(R.drawable.gb_i_image);
+            r.sub("FPS", v[1] + " FPS", () -> GbSheet.choose(this, "FPS", "Quantas imagens por segundo.",
+                    GB_FPS_LABEL, java.util.Arrays.asList(GB_FPS).indexOf(v[1]), i -> gbChange(1, GB_FPS[i], v[1]))).icon(R.drawable.gb_i_speed);
+            r.show();
+        }).icon(R.drawable.gb_i_image);
         m.show();
     }
 
