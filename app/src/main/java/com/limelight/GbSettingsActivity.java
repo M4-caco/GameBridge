@@ -398,6 +398,15 @@ public class GbSettingsActivity extends Activity {
                     toggle("Manter monitor ligado", "Desligado: durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui.",
                             pc.optBoolean("keep"), on -> tellPc("keep"));
                     toggle("Luzes do PC", "Ligado: as luzes do PC apagam durante o jogo.", pc.optBoolean("night"), on -> tellPc("night"));
+                    if (pc.optBoolean("canShutdown")) button("Desligar o PC", () -> GbSheet.confirm(this, "Desligar o PC?",
+                            "O Windows desliga em 20 segundos. O que não foi salvo nos jogos abertos se perde.", "Desligar", () -> {
+                                android.content.Context app = getApplicationContext();
+                                new Thread(() -> {
+                                    boolean ok = GbHud.set(pcUrl, pcToken, "shutdown", true);
+                                    runOnUiThread(() -> Toast.makeText(app, ok ? "O PC desliga em 20 segundos." : "O PC não aceitou desligar. Desligue por lá.",
+                                            Toast.LENGTH_LONG).show());
+                                }).start();
+                            }));
                 }
                 section("Fora de casa");
                 note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");
