@@ -77,11 +77,13 @@ input:focus { border-color: var(--marca); outline: none; }
 #hud { position: absolute; top: 8px; left: max(12px, env(safe-area-inset-left)); padding: 4px 10px; border-radius: var(--r-1); background: rgba(14,15,17,.72); font: 600 13px/1.4 -apple-system, system-ui, "Segoe UI Variable", Roboto, sans-serif; font-variant-numeric: tabular-nums; white-space: pre; pointer-events: none; }
 /* the controller on the screen: flat graphite pieces with a thin line, white labels, solid orange only while pressed; no blur
    and no see-through group (one layer less while the game plays). Drawn for 960×440 and scaled by --u. */
-#vpad { position: absolute; inset: 0; pointer-events: none; --u: clamp(.78px, calc(100vmin / 440), 1.15px);
+#vpad { position: absolute; inset: 0; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; --u: calc(var(--k, 1) * clamp(.78px, calc(100vmin / 440), 1.15px));
   --x: max(calc(16 * var(--u)), env(safe-area-inset-left)); --r: max(calc(16 * var(--u)), env(safe-area-inset-right));
   --t: max(calc(16 * var(--u)), env(safe-area-inset-top)); --y: max(calc(10 * var(--u)), env(safe-area-inset-bottom));
   --peca: rgba(24,26,30,.58); --traco: rgba(255,255,255,.16); --rotulo: rgba(255,255,255,.85); --apertado: #1A0D04; }
-#vpad > * { position: absolute; pointer-events: auto; touch-action: none; -webkit-touch-callout: none; display: grid; place-items: center; }
+/* one surface takes every finger (app.js finds the piece under it); a finger on no piece is a stick, centred where it lands */
+#vpad > * { position: absolute; pointer-events: none; display: grid; place-items: center; }
+#vpad.only { pointer-events: none; } #vpad.only > :not([data-menu]) { visibility: hidden; } #vpad.only [data-menu] { pointer-events: auto; } /* off: only the menu */
 #vpad b { color: var(--rotulo); background: var(--peca); border: 1px solid var(--traco); border-radius: 999px; font-weight: 500; line-height: 1; transition: transform 80ms var(--curva), background-color 80ms, color 80ms; }
 #vpad b.on { background: var(--marca); border-color: transparent; color: var(--apertado); transform: scale(.96); }
 #vpad .tab { top: var(--t); width: calc(116 * var(--u)); height: calc(42 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 600; letter-spacing: .03em; }
@@ -91,9 +93,8 @@ input:focus { border-color: var(--marca); outline: none; }
 #vpad .rb { right: var(--r); top: calc(var(--t) + 52 * var(--u)); border-radius: calc(12 * var(--u)) calc(21 * var(--u)) calc(21 * var(--u)) calc(12 * var(--u)); }
 #vpad .l3, #vpad .r3 { top: calc(var(--t) + 108 * var(--u)); width: calc(44 * var(--u)); height: calc(44 * var(--u)); } #vpad .l3 { left: var(--x); } #vpad .r3 { right: var(--r); }
 #vpad .l3 svg, #vpad .r3 svg { width: calc(32 * var(--u)); height: calc(32 * var(--u)); font-family: inherit; }
-#vpad .stick { width: calc(112 * var(--u)); height: calc(112 * var(--u)); bottom: calc(var(--y) + 38 * var(--u)); border-radius: 50%; border: 1px solid rgba(255,255,255,.14); }
-#vpad .stick.l { left: calc(var(--x) + 218 * var(--u)); } #vpad .stick.r { right: calc(var(--r) + 218 * var(--u)); }
-#vpad .stick i { width: 46%; height: 46%; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(40,43,49,.78); }
+#vpad .stick { left: 0; top: 0; width: calc(112 * var(--u)); height: calc(112 * var(--u)); border-radius: 50%; border: 1px solid var(--anel, rgba(255,255,255,.14)); visibility: hidden; } #vpad .stick.on { visibility: visible; }
+#vpad .stick i { width: 46%; height: 46%; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: var(--pino, rgba(40,43,49,.78)); }
 #vpad .cross { left: calc(var(--x) + 18 * var(--u)); bottom: calc(var(--y) + 102 * var(--u)); width: calc(132 * var(--u)); height: calc(132 * var(--u)); }
 #vpad .cross svg { width: 100%; height: 100%; overflow: visible; }
 #vpad .cross .base { fill: var(--peca); stroke: var(--traco); stroke-width: 1px; vector-effect: non-scaling-stroke; } #vpad .cross .arm { fill: transparent; } #vpad .cross .tri { fill: var(--rotulo); }
@@ -105,6 +106,7 @@ input:focus { border-color: var(--marca); outline: none; }
 #vpad .face b:nth-child(1), #vpad .face b:nth-child(4) { left: calc(50% - 28 * var(--u)); } #vpad .face b:nth-child(2), #vpad .face b:nth-child(3) { top: calc(50% - 28 * var(--u)); }
 #vpad .mid { bottom: var(--y); width: calc(40 * var(--u)); height: calc(40 * var(--u)); left: calc(50% - 20 * var(--u)); } #vpad .se { margin-left: calc(-72 * var(--u)); } #vpad .st { margin-left: calc(72 * var(--u)); }
 #vpad .mid svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+#vpad .gd { bottom: calc(var(--y) + 52 * var(--u)); }
 #vpad .me { width: calc(60 * var(--u)); left: calc(50% - 30 * var(--u)); } #vpad .me svg { width: calc(34 * var(--u)); height: calc(23 * var(--u)); }
 #stage:has(#vpad:not([hidden])) #hud { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
 #over { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(14,15,17,.5); }

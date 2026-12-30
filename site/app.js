@@ -3,6 +3,7 @@
 // The link's part after "#" never leaves the phone; it says where the PC is, which certificate it must show, and
 // carries a secret that works once. From then on the phone has a key of its own.
 import { meet, stun } from "./relay.js";
+import * as V from "./vpad-math.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
@@ -655,40 +656,110 @@ function pads() {
   return padsOn;
 }
 
-// a controller on the screen, for who has none: it is there while no real one is used
-const touch = navigator.maxTouchPoints > 0, screenPad = () => touch && localStorage.getItem("vpad") !== "0";
+// The controller on the screen, for who has none (matriz-paridade.md §3). Automático: there while no real one is used, and
+// back when the screen is touched; Sempre; Desligado: only the menu's button, while no real one is used. Settings and the
+// game's menu write gbPadMode (auto|always|off), gbPadSize (s|m|l), gbPadAlpha (30-80), gbPadGuide ("1": the Xbox button)
+// and call gbPadPrefsChanged(); it is read again each time the controller comes back too.
+const touch = navigator.maxTouchPoints > 0, vpad = $("#vpad");
+const readMode = () => { const m = localStorage.getItem("gbPadMode"); return ["auto", "always", "off"].includes(m) ? m : localStorage.getItem("vpad") === "0" ? "off" : "auto"; };
+const screenPad = () => touch && readMode() !== "off";
 const drawn = { index: -1, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-const padOnScreen = (all = pads()) => !!game && !game.watch && screenPad() && !all.some(p => used.includes(p.index)); // one that was never used may not be a controller
-const drawnOnly = [drawn], players = (all = pads()) => padOnScreen(all) ? drawnOnly : all;
-$("#vpad [data-menu]").onclick = openMenu;
-for (const e of $("#vpad").querySelectorAll("[data-n], [data-stick], [data-cross], [data-face]")) {
-  const d = e.dataset, press = (n, on) => { const b = drawn.buttons[n]; if (on && !b.pressed) navigator.vibrate?.(8); b.pressed = on; b.value = +on; };
-  let finger = null;
-  const touchAt = ev => { // where the finger is, from the middle: -1 to 1
-    const r = e.getBoundingClientRect(), x = ev ? (ev.clientX - r.left) / r.width * 2 - 1 : 0, y = ev ? (ev.clientY - r.top) / r.height * 2 - 1 : 0;
-    if (d.n) press(d.n, !!ev);
-    else if (d.stick) {
-      const k = Math.max(1, Math.hypot(x, y)); drawn.axes[+d.stick] = x / k; drawn.axes[+d.stick + 1] = y / k;
-      e.firstElementChild.style.transform = `translate(${x / k * 60}%, ${y / k * 60}%)`;
-    } else if (d.cross != null) [[12, y < -.3, "u"], [13, y > .3, "d"], [14, x < -.3, "l"], [15, x > .3, "r"]].forEach(([n, on, arm]) => { press(n, on); e.classList.toggle(arm, on); }); // only the arm pressed lights up
-    else if (d.face != null) { const n = !ev ? -1 : Math.abs(x) > Math.abs(y) ? x > 0 ? 1 : 2 : y > 0 ? 0 : 3; for (const b of e.children) { press(b.dataset.k, +b.dataset.k === n); b.classList.toggle("on", +b.dataset.k === n); } }
-    e.classList.toggle("on", !!ev);
-  };
-  e.onpointerdown = ev => { ev.preventDefault(); sound.play().catch(() => {}); if (finger != null) return; finger = ev.pointerId; e.setPointerCapture(finger); touchAt(ev); };
-  e.onpointermove = ev => { if (ev.pointerId === finger) touchAt(ev); };
-  e.onpointerup = e.onpointercancel = e.onlostpointercapture = ev => { if (ev.pointerId === finger) { finger = null; touchAt(null); } };
+let padMode = "auto", touchWins = false, padView = "", padShown = false, zones = null, drawnBits = 0;
+function padPrefs() {
+  padMode = readMode();
+  const a = Math.max(30, Math.min(80, +localStorage.getItem("gbPadAlpha") || 60)) / 100, s = vpad.style; // see-through pieces, not a see-through layer
+  s.setProperty("--k", { s: .85, l: 1.15 }[localStorage.getItem("gbPadSize")] || 1);
+  s.setProperty("--peca", `rgba(24,26,30,${a * .97})`); s.setProperty("--traco", `rgba(255,255,255,${a * .27})`); s.setProperty("--rotulo", `rgba(255,255,255,${Math.min(1, .45 + a * .67)})`);
+  s.setProperty("--anel", `rgba(255,255,255,${a * .23})`); s.setProperty("--pino", `rgba(40,43,49,${Math.min(1, a * 1.3)})`);
+  $("#vpad .gd").hidden = localStorage.getItem("gbPadGuide") !== "1";
+  zones = null;
 }
+window.gbPadPrefsChanged = padPrefs; addEventListener("storage", padPrefs); addEventListener("resize", () => zones = null); padPrefs();
+const realUsed = all => all.some(p => used.includes(p.index)); // one that was never used may not be a controller
+const padOnScreen = (all = pads()) => !!game && !game.watch && touch && (padMode === "always" || padMode === "auto" && (touchWins || !realUsed(all)));
+// with a real one in use too (Sempre, or the screen touched), the screen's presses join the first real one's
+const drawnOnly = [drawn], players = (all = pads()) => padOnScreen(all) && !realUsed(all) ? drawnOnly : all;
+video.addEventListener("pointerdown", () => { if (game && padMode === "auto") touchWins = true; }); // before its click: no menu, the controller comes back
+$("#vpad [data-menu]").onclick = openMenu; // Desligado: the button alone takes touches
+function padSet(v) { // "pad", "only" (the menu's button) or "" (hidden)
+  if (v && !padView) padPrefs();
+  padView = v; padShown = v === "pad"; vpad.hidden = !v; vpad.classList.toggle("only", v === "only");
+  fingers.clear(); padUpdate(); // let go of everything
+}
+// Every finger lands on the one surface and is looked up here: on a piece it presses it, and buttons, cross and A/B/X/Y
+// follow it (sliding from A to B, or onto RB, works; between two face buttons both); on no piece it is the left or right stick,
+// centred where it landed, held until it lifts. LT/RT hold the finger too: down presses more.
+const fingers = new Map(), lastDown = [0, 0], lights = [];
+for (const el of vpad.querySelectorAll("[data-n]")) lights[+el.dataset.n] = [el, "on"];
+for (const el of vpad.querySelectorAll("[data-k]")) lights[+el.dataset.k] = [el, "on"];
+[..."udlr"].forEach((c, i) => lights[12 + i] = [vpad.querySelector("[data-cross]"), c]); // only the arm pressed lights up
+function zonesNow() { // where the pieces are, measured once each time the controller shows or the screen turns
+  const o = vpad.getBoundingClientRect(), list = [], at = q => ({ x: (q.left + q.right) / 2 - o.left, y: (q.top + q.bottom) / 2 - o.top });
+  for (const el of vpad.querySelectorAll("[data-n], [data-menu], [data-cross], [data-face]")) {
+    if (!el.getClientRects().length) continue;
+    const r = el.getBoundingClientRect(), z = { el, l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top, n: el.dataset.n ? +el.dataset.n : -1 };
+    if (el.dataset.face != null) { z.face = [...el.children].map(b => ({ n: +b.dataset.k, ...at(b.getBoundingClientRect()) })); z.fr = el.firstElementChild.offsetWidth * 40 / 56; } // neighbours overlap a little
+    list.push(z);
+  }
+  const sticks = [...vpad.querySelectorAll(".stick")];
+  return zones = { o, list, sticks, reach: sticks[0].offsetWidth / 2 };
+}
+function aim(f, x, y) { // what a finger presses where it is now
+  f.bits = 0; f.tn = -1;
+  if (f.stick != null) { const s = V.stick(x - f.x0, y - f.y0, zones.reach); f.ax = s.x; f.ay = s.y; f.px = s.px; f.py = s.py; if (f.l3) f.bits = 1 << 10 + f.side; return; }
+  const z = f.cap || zones.list[V.pick(zones.list, x, y)];
+  f.z = z;
+  if (!z) return;
+  if (z.face) f.bits = V.face(x, y, z.face, z.fr);
+  else if (z.el.dataset.cross != null) f.bits = V.cross((x - z.l) / (z.r - z.l) * 2 - 1, (y - z.t) / (z.b - z.t) * 2 - 1);
+  else if (z.n === 6 || z.n === 7) { f.tn = z.n; f.v = V.trigger(f.cap ? y - f.y0 : 0, z.b - z.t); }
+  else if (z.n >= 0) f.bits = 1 << z.n;
+}
+function padUpdate() { // the fingers into the controller the game gets, and the pieces lit
+  let bits = 0, t6 = 0, t7 = 0; const on = [null, null];
+  drawn.axes.fill(0);
+  for (const f of fingers.values()) {
+    bits |= f.bits;
+    if (f.stick != null) { drawn.axes[f.stick] = f.ax; drawn.axes[f.stick + 1] = f.ay; on[f.side] = f; }
+    if (f.tn === 6) t6 = Math.max(t6, f.v); else if (f.tn === 7) t7 = Math.max(t7, f.v);
+  }
+  bits |= (t6 > 0) << 6 | (t7 > 0) << 7;
+  for (let n = 0; n < 17; n++) { const b = drawn.buttons[n]; b.pressed = !!(bits >> n & 1); b.value = n === 6 ? t6 : n === 7 ? t7 : +b.pressed; }
+  if (bits & ~drawnBits) navigator.vibrate?.(8); // no such thing on the iPhone
+  for (let n = 0, c = bits ^ drawnBits; n < 17; n++) if (c >> n & 1) lights[n][0].classList.toggle(lights[n][1], !!(bits >> n & 1));
+  drawnBits = bits;
+  zones?.sticks.forEach((r, i) => { r.classList.toggle("on", !!on[i]); if (on[i]) r.firstElementChild.style.transform = `translate(${on[i].px}px, ${on[i].py}px)`; });
+}
+vpad.addEventListener("pointerdown", ev => {
+  if (!padShown) return;
+  ev.preventDefault(); sound.play().catch(() => {});
+  const zs = zones || zonesNow(), x = ev.clientX - zs.o.left, y = ev.clientY - zs.o.top, z = zs.list[V.pick(zs.list, x, y)], f = { x0: x, y0: y };
+  if (!z) {
+    const side = x < zs.o.width / 2 ? 0 : 1, now = performance.now();
+    for (const g of fingers.values()) if (g.side === side) return; // one finger per stick
+    f.stick = side * 2; f.side = side; f.l3 = now - lastDown[side] <= V.TWICE; lastDown[side] = f.l3 ? 0 : now; // a second tap holds L3/R3 while it lasts
+    zs.sticks[side].style.transform = `translate(${x - zs.reach}px, ${y - zs.reach}px)`;
+  } else if (z.n === 6 || z.n === 7) f.cap = z;
+  f.menu = z?.el.dataset.menu != null;
+  fingers.set(ev.pointerId, f); aim(f, x, y); padUpdate();
+});
+vpad.addEventListener("pointermove", ev => { const f = fingers.get(ev.pointerId), zs = f && (zones || zonesNow()); if (f) { aim(f, ev.clientX - zs.o.left, ev.clientY - zs.o.top); padUpdate(); } });
+for (const t of ["pointerup", "pointercancel"]) vpad.addEventListener(t, ev => {
+  const f = fingers.get(ev.pointerId); if (!f) return;
+  fingers.delete(ev.pointerId); padUpdate();
+  if (t === "pointerup" && f.menu && f.z?.el.dataset.menu != null) { sendPads(true); openMenu(); } // the PRO2SIR button: this page's menu, never the PC
+});
 const padOut = new DataView(new ArrayBuffer(2 + 15 * 4)), padLast = new Uint8Array(15 * 4);
 let padLastLen = -1;
 const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
 function sendPads(none, list = players()) {
   const n = none ? 0 : list.length, v = padOut, len = 2 + 15 * n;
   for (let i = 0; i < n; i++) {
-    const p = list[i], b = p.buttons, at = 2 + 15 * i; let bits = 0;
-    for (let k = 0; k < b.length && k < 17; k++) if (b[k].pressed && (k < 16 || i > 0 || guideToPC)) bits |= 1 << k; // the first one's Guide only when held
+    const p = list[i], b = p.buttons, at = 2 + 15 * i, mix = i === 0 && p !== drawn && padShown, d = drawn.buttons; let bits = mix ? drawnBits : 0;
+    for (let k = 0; k < b.length && k < 17; k++) if (b[k].pressed && (k < 16 || i > 0 || guideToPC || p === drawn)) bits |= 1 << k; // a real first one's Guide only when held; the screen's Xbox button always
     v.setUint8(at, i); v.setUint32(at + 1, bits >>> 0);
-    v.setUint8(at + 5, Math.round((b[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((b[7]?.value || 0) * 255));
-    for (let k = 0; k < 4; k++) v.setInt16(at + 7 + 2 * k, axis(p.axes[k]));
+    v.setUint8(at + 5, Math.round(Math.max(b[6]?.value || 0, mix ? d[6].value : 0) * 255)); v.setUint8(at + 6, Math.round(Math.max(b[7]?.value || 0, mix ? d[7].value : 0) * 255));
+    for (let k = 0; k < 4; k++) v.setInt16(at + 7 + 2 * k, axis(mix && (drawn.axes[k & 2] || drawn.axes[k | 1]) ? drawn.axes[k] : p.axes[k]));
   }
   const now = performance.now();
   let same = len === padLastLen;
@@ -701,8 +772,10 @@ function sendPads(none, list = players()) {
 // fast only with a game on screen; the menus are fine with 60 times a second, and the background with less
 setTimeout(function padLoop() { try { padTick(); } finally { setTimeout(padLoop, document.hidden ? 250 : game && stage.classList.contains("live") ? 4 : 16); } });
 function padTick() {
-  const all = pads(), list = players(all), p = list[0], live = stage.classList.contains("live"), guide = !!p?.buttons[16]?.pressed, now = performance.now();
-  if ($("#vpad").hidden === (game && live && padOnScreen(all))) $("#vpad").hidden = !$("#vpad").hidden;
+  const all = pads(), list = players(all), p = list[0], live = stage.classList.contains("live"), guide = p !== drawn && !!p?.buttons[16]?.pressed, now = performance.now();
+  if (touchWins && all.some(q => used.includes(q.index) && q.buttons.some(b => b.pressed))) touchWins = false; // Automático: a real one in use hides the screen's
+  const view = !game || !live || game.watch || !touch ? "" : padOnScreen(all) ? "pad" : padMode === "off" && !realUsed(all) ? "only" : "";
+  if (view !== padView) padSet(view);
   if (guide && !guideAt) guideAt = now;
   if (guide && game && live && now - guideAt > 500) guideToPC = true;
   if (!guide && guideAt) {
@@ -716,7 +789,7 @@ function padTick() {
   }
   if (game && live) {
     sendPads(false, list); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
-    const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
+    const out = p !== drawn && p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p !== drawn && p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
     if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = now; else if (now - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
     return;
   }
