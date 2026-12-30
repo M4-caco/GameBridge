@@ -43,7 +43,13 @@ public class GbPadsActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(text("Controles conectados", 18, true, GbSheet.TEXT));
+        android.text.SpannableString brand = new android.text.SpannableString("PRO2SIR"); // same top bar as Configurações
+        brand.setSpan(new android.text.style.ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
+        TextView b = text("", 18, false, GbSheet.TEXT);
+        b.setText(brand);
+        b.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.audiowide));
+        top.addView(b);
+        top.addView(text("   Controles conectados", 18, true, GbSheet.DIM));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         TextView back = text("Segure B  Voltar", 12, true, 0x99FFFFFF);
         back.setPadding(px(12), px(8), px(4), px(8));

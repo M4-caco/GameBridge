@@ -83,8 +83,10 @@ final class GbProfiles {
                         prof[field] = values[field][i];
                         put(p, pcUuid, game, prof);
                         if (changed != null) changed.run();
+                        edit(a, pcUuid, game, changed); // a pick closes the menus: back with the new value, to change the next one
                     })).icon(icons[f]);
         }
+        s.action("Pronto", null, null).icon(R.drawable.gb_i_back);
         if (has(p, pcUuid, game)) s.danger("Apagar o perfil", () -> {
             put(p, pcUuid, game, new String[]{"", "", ""});
             if (changed != null) changed.run();
