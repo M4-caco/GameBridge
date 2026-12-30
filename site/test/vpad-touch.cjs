@@ -1,0 +1,71 @@
+// node site/test/vpad-touch.cjs — the controller on the screen in a real browser (Chrome, through playwright-core): fingers on
+// the page's own layout, and what the game would get. A game is faked: app.js is served with a hook at its end.
+const { chromium } = require("playwright-core");
+const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
+
+const site = path.join(__dirname, ".."), types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".json": "application/json" };
+const hook = `\nwindow.__t = { drawn, go() { conn = { welcome: { guest: true }, pad: {}, closed: false }; game = { name: "Teste", live: true, inline: true }; stage.hidden = false; menu = false; overlay(); } };\n`;
+const server = http.createServer((q, r) => {
+  const name = q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0].slice(1), file = path.join(site, name);
+  if (!file.startsWith(site) || !fs.existsSync(file)) { r.writeHead(404); return r.end(); }
+  let body = fs.readFileSync(file);
+  if (name === "app.js") body = body.toString().replace(/\nstart\(\);\s*$/, "\n") + hook;
+  if (name === "sw.js") body = "";
+  r.writeHead(200, { "Content-Type": types[path.extname(name)] || "application/octet-stream" }); r.end(body);
+});
+
+(async () => {
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const p = await (await browser.newContext({ viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true })).newPage();
+  p.on("pageerror", e => { console.log("page error:", e.message); process.exitCode = 1; });
+  await p.goto(`http://127.0.0.1:${server.address().port}/`);
+  await p.waitForFunction(() => window.__t);
+  await p.evaluate(() => window.__t.go());
+  await p.waitForSelector("#vpad:not([hidden])");
+  const state = () => p.evaluate(() => { const d = window.__t.drawn; return { on: d.buttons.flatMap((b, n) => b.pressed ? [n] : []), axes: d.axes.map(a => Math.round(a * 100) / 100), lt: d.buttons[6].value, lit: [...document.querySelectorAll("#vpad .on")].map(e => e.className) }; });
+  const mid = sel => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  const fire = (type, id, [x, y]) => p.evaluate(([type, id, x, y]) => document.querySelector("#vpad").dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: y, bubbles: true, cancelable: true })), [type, id, x, y]);
+  const step = name => console.log("ok:", name);
+
+  const A = await mid('[data-k="0"]'), B = await mid('[data-k="1"]');
+  await fire("pointerdown", 1, A); await fire("pointerdown", 2, B);
+  assert.deepEqual((await state()).on, [0, 1]); step("two face buttons with two fingers");
+  await fire("pointerup", 1, A); await fire("pointermove", 2, A);
+  assert.deepEqual((await state()).on, [0]); step("a finger slides from B to A");
+  await fire("pointerup", 2, A);
+  assert.deepEqual((await state()).on, []);
+  await fire("pointerdown", 3, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]);
+  assert.deepEqual((await state()).on, [0, 1]); await fire("pointerup", 3, A); step("one finger between A and B presses both");
+
+  const L = [300, 260], R = [560, 260];
+  await fire("pointerdown", 4, L); await fire("pointerdown", 5, R);
+  let s = await state(); assert.deepEqual(s.axes, [0, 0, 0, 0]); assert.equal(s.lit.filter(c => c.includes("stick")).length, 2); step("both sticks appear where the fingers land");
+  await fire("pointermove", 4, [L[0] + 3, L[1]]); assert.deepEqual((await state()).axes, [0, 0, 0, 0]); step("dead zone");
+  await fire("pointermove", 4, [L[0] + 300, L[1]]); await fire("pointermove", 5, [R[0], R[1] - 30]);
+  s = await state(); assert.equal(s.axes[0], 1); assert.equal(s.axes[1], 0); assert.ok(s.axes[3] < -.3 && s.axes[3] > -.8, s.axes); step("full past the ring, partial inside it");
+  await fire("pointerup", 4, L); await fire("pointerup", 5, R);
+  s = await state(); assert.deepEqual(s.axes, [0, 0, 0, 0]); assert.deepEqual(s.lit, []); step("let go: centred and hidden");
+  await p.waitForTimeout(400); // longer than a double tap since the fingers above
+  await fire("pointerdown", 6, L); await fire("pointerup", 6, L); await fire("pointerdown", 6, L);
+  assert.deepEqual((await state()).on, [10]); await fire("pointerup", 6, L); step("double tap on the left stick holds L3");
+
+  const LT = await mid(".lt");
+  await fire("pointerdown", 7, LT); assert.equal((await state()).lt, .7);
+  await fire("pointermove", 7, [LT[0], LT[1] + 60]); s = await state(); assert.equal(s.lt, 1); assert.deepEqual(s.on, [6]); step("LT presses more going down, and keeps the finger off LB");
+  await fire("pointerup", 7, LT);
+
+  await fire("pointerdown", 8, await mid(".r3")); assert.deepEqual((await state()).on, [11]); await fire("pointerup", 8, [0, 0]); step("R3 button");
+  const C = await mid("[data-cross]"), h = (await p.evaluate(() => document.querySelector("[data-cross]").getBoundingClientRect().height)) / 2;
+  await fire("pointerdown", 9, [C[0] + h * .8, C[1] - h * .8]); assert.deepEqual((await state()).on, [12, 15]); await fire("pointerup", 9, C); step("cross diagonal");
+
+  await p.evaluate(() => { localStorage.setItem("gbPadMode", "off"); window.gbPadPrefsChanged(); });
+  await p.waitForSelector("#vpad.only:not([hidden])"); step("Desligado: only the menu's button");
+  await p.evaluate(() => { localStorage.setItem("gbPadMode", "auto"); localStorage.setItem("gbPadSize", "l"); window.gbPadPrefsChanged(); });
+  await p.waitForSelector("#vpad:not(.only):not([hidden])");
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#vpad")).getPropertyValue("--k").trim()), "1.15"); step("size");
+
+  await fire("pointerdown", 10, await mid("[data-menu]")); await fire("pointerup", 10, await mid("[data-menu]"));
+  await p.waitForSelector("#vpad", { state: "hidden" }); assert.equal(await p.evaluate(() => document.querySelector("#stage").classList.contains("live")), false); step("the PRO2SIR button opens the menu");
+  await browser.close(); server.close();
+})().catch(e => { console.log("FAILED", e); process.exit(1); });

@@ -102,6 +102,12 @@ jobs:
       - name: Sintaxe do site
         run: for f in ../site/*.js; do node --check "$f"; done
 
+      - name: Controle na tela do site (contas e toques num Chrome de verdade)
+        run: |
+          node ../site/test/vpad.test.mjs
+          npm install --prefix "$RUNNER_TEMP/site" playwright-core
+          NODE_PATH="$RUNNER_TEMP/site/node_modules" node ../site/test/vpad-touch.cjs
+
       - name: Build
         env:
           CGO_ENABLED: 1
