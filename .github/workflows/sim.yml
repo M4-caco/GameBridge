@@ -1,9 +1,9 @@
 name: iPhone (simulador)
-on: {push: {branches: [teste-ios, iphone-safari]}}
+on: {push: {branches: [teste-ios, 'iphone-safari*']}}
 permissions: {contents: read}
 jobs:
   sim:
-    strategy: {fail-fast: false, matrix: {os: [macos-26], modo: [controle, larga]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-26], modo: [controle, perda]}}
     name: sim ${{ matrix.modo }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -27,8 +27,13 @@ jobs:
           cd .github/sim && xcodegen > /dev/null
           xcrun simctl list devices available | grep -E "^--|iPhone 1[67] Pro \("
           U=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $U; xcrun simctl bootstatus $U > /dev/null
+          if [ ${{ matrix.modo }} = perda ]; then # as over a real Wi-Fi or another house's internet: some packets never arrive
+            sudo dnctl pipe 1 config plr 0.02 delay 15
+            printf 'dummynet out proto udp from any to any pipe 1\n' | sudo pfctl -f - 2>&1 | tail -2; sudo pfctl -E 2>&1 | tail -1; sudo dnctl list | head -3
+          fi
           xcodebuild test -project Sim.xcodeproj -scheme UITests -destination "id=$U" CODE_SIGNING_ALLOWED=NO > /tmp/sim/test.log 2>&1; R=$?
           grep -E "error:|Test Case|OS version" /tmp/sim/test.log | head -20; grep -vE "PAGE" /tmp/sim/site.log | tail -60; grep -E 'PAGE ."ev' /tmp/sim/site.log | head -40; grep first /tmp/sim/test.log; grep '"live":' /tmp/sim/site.log | cut -c1-700 | cat | head -60
+          grep -q '"live":true' /tmp/sim/site.log || { echo "SEM IMAGEM: o jogo nunca apareceu no Safari"; R=1; }
           exit $R
       - if: always()
         run: |
