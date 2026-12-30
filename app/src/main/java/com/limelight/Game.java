@@ -2926,7 +2926,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         String q = gp.getString(GB_QUALITY, "auto");
         int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
         GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
-        s.action("Continuar jogando", null, null).icon(R.drawable.gb_i_play);
         s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
             int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
             if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)

@@ -157,6 +157,7 @@ final class GbHud {
     }
 
     void onFrameTimes(float[] ms) {
+        if (!prefs.getBoolean(ON, true) || !shown(prefs, GRAPH)) return; // no UI work for a graph that isn't shown
         act.runOnUiThread(() -> graph.add(ms));
     }
 

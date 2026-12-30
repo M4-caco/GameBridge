@@ -18,7 +18,9 @@ import java.util.Locale;
  */
 final class GbHistory {
     static final int KEEP = 50;
-    private static final Object LOCK = new Object();
+    private static final Object LOCK = new Object(), FILE = new Object();
+    // sample() runs on the video receive thread: file work there made the image stutter every 30 s
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
     private static JSONObject cur;
     private static GbSessionStats stats;
     private static long startMs, lastSaveMs;
@@ -81,17 +83,27 @@ final class GbHistory {
         }
     }
 
-    // Writes the session in progress into the file, replacing its earlier copy.
+    // Writes the session in progress into the file, replacing its earlier copy (on the IO thread).
     private static void save() {
         try {
             lastSaveMs = System.currentTimeMillis();
             cur.put("secs", (lastSaveMs - startMs) / 1000).put("avgFps", stats.avgFps()).put("avgLow", stats.avgLow())
                     .put("avgPing", stats.avgPing()).put("avgKbps", stats.avgRxKbps()).put("worstLoss", stats.worstLoss);
-            JSONArray old = read(app), out = new JSONArray().put(cur);
-            for (int i = 0; i < old.length() && out.length() < KEEP; i++) {
-                if (old.getJSONObject(i).optLong("id") != cur.getLong("id")) out.put(old.get(i));
-            }
-            write(app, out);
+            final JSONObject snap = new JSONObject(cur.toString());
+            final Context c = app;
+            IO.execute(() -> {
+                synchronized (FILE) {
+                    try {
+                        JSONArray old = read(c), out = new JSONArray().put(snap);
+                        for (int i = 0; i < old.length() && out.length() < KEEP; i++) {
+                            if (old.getJSONObject(i).optLong("id") != snap.getLong("id")) out.put(old.get(i));
+                        }
+                        write(c, out);
+                    } catch (Exception e) {
+                        LimeLog.warning("PRO2SIR history: " + e);
+                    }
+                }
+            });
         } catch (Exception e) {
             LimeLog.warning("PRO2SIR history: " + e);
         }
@@ -123,7 +135,7 @@ final class GbHistory {
     }
 
     private static void remove(Context c, long id) {
-        synchronized (LOCK) {
+        synchronized (FILE) {
             JSONArray old = read(c), out = new JSONArray();
             for (int i = 0; i < old.length(); i++) {
                 JSONObject s = old.optJSONObject(i);
