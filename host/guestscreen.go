@@ -258,7 +258,7 @@ func (g *openGame) focus(stop <-chan struct{}) {
 				tries[w.ID] = 4
 				break
 			}
-			if userIdle() < 3*time.Second && !isShell(foregroundExe()) { // someone is typing or clicking in another program
+			if userIdle() < 3*time.Second { // someone is typing or clicking: the game waits for a pause
 				break
 			}
 			tries[w.ID]++

@@ -91,7 +91,7 @@ func foregroundDialog() string {
 // that asks something before starting doesn't need a mouse or a finger.
 func runDialogPad() {
 	m := NewMapper()
-	on, checked := false, time.Time{}
+	on, armed, checked := false, false, time.Time{}
 	t := time.NewTicker(10 * time.Millisecond)
 	defer t.Stop()
 	for range t.C {
@@ -99,12 +99,22 @@ func runDialogPad() {
 			checked = time.Now()
 			if now := foregroundDialog() != ""; now != on {
 				inject(Output{Up: m.ReleaseAll()})
-				on = now
+				on, armed = now, false
 			}
 		}
-		if p, _, ok := readPad(); on && ok {
-			inject(m.Step(p, dialogProfile))
+		if !on {
+			continue
 		}
+		p, _, ok := readPad()
+		if !ok {
+			inject(Output{Up: m.ReleaseAll()})
+			continue
+		}
+		if !armed { // a button already held when the window appeared must not answer it unread
+			armed = p.Buttons == 0
+			continue
+		}
+		inject(m.Step(p, dialogProfile))
 	}
 }
 
@@ -148,6 +158,9 @@ func runMapper(stop <-chan struct{}, cfg func() Config, status func(string)) {
 		if time.Since(lastFg) > 500*time.Millisecond { // foreground lookup is comparatively slow
 			lastFg = time.Now()
 			exe := foregroundExe()
+			if foregroundDialog() != "" { // runDialogPad answers it; a profile's keys would land in the window too
+				exe = ""
+			}
 			if exe != cur {
 				inject(Output{Up: m.ReleaseAll()})
 				cur = exe
