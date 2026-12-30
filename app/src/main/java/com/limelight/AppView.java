@@ -1048,10 +1048,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         s.sub("Perfil deste jogo", GbProfiles.has(android.preference.PreferenceManager.getDefaultSharedPreferences(this), uuidString, name) ? "Próprio" : "Geral",
                 () -> GbProfiles.edit(this, uuidString, name, null)).icon(R.drawable.gb_i_cog);
         if (!running || app.isHidden) {
-            s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
+            s.action(app.isHidden ? "Mostrar neste celular" : "Ocultar neste celular", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
         }
-        s.action("Configurações", null, () -> gbAction(GB_SETTINGS_ID, app, null)).icon(R.drawable.gb_i_cog);
-        s.action("Trocar de PC", null, () -> gbAction(GB_PICK_PC_ID, app, null)).icon(R.drawable.gb_i_monitor);
+        // the home-screen shortcut lived in the old long-press menu (A with a game open), which no longer opens
+        View cover = gbList == null ? null : gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && gbCoverOf(pos) != null && cover != null && cover.findViewById(R.id.grid_image) != null)
+            s.action("Atalho na tela inicial", null, () -> gbAction(CREATE_SHORTCUT_ID, app, cover)).icon(R.drawable.gb_i_play);
         s.show();
     }
 
