@@ -122,7 +122,7 @@ func removeInstall(dir, self string) (err error) {
 func messageBoxYesNo(title, text string) bool {
 	t, _ := windows.UTF16PtrFromString(title)
 	m, _ := windows.UTF16PtrFromString(text)
-	r, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x04|0x20) // MB_YESNO|MB_ICONQUESTION
+	r, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x04|0x20|0x10000|0x40000) // MB_YESNO|MB_ICONQUESTION|MB_SETFOREGROUND|MB_TOPMOST: a tray click must not open it behind the game
 	return r == 6                                                                                                       // IDYES
 }
 

@@ -193,6 +193,13 @@ func (w *awayWatch) mutePC(game string) {
 		}
 		return
 	}
+	w.mu.Lock()
+	kept := w.kept // "Manter aberto" pressed while we were muting
+	w.mu.Unlock()
+	if kept {
+		w.release()
+		return
+	}
 	log.Printf("sessão: %s ficou aberto sem ninguém jogando; som do PC mudo", game)
 }
 
