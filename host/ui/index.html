@@ -433,9 +433,9 @@
             <div class="pin d" id="webLeft"></div>
           </div>
         </div>
-        <h3>iPhones conectados</h3>
+        <h3>Seus aparelhos com o link</h3>
         <div class="card"><div class="rows" id="webList"></div>
-          <div class="row"><div class="d">O iPhone é de outra pessoa? Mande um convite: ela só joga, sem mexer no resto do PC.</div><button class="btn ghost" data-goto="g-share">Convidar alguém</button></div>
+          <div class="row"><div class="d">O aparelho é de outra pessoa? Mande um convite: ela só joga, sem mexer no resto do PC.</div><button class="btn ghost" data-goto="g-share">Convidar alguém</button></div>
         </div>
       </div>
       <h3 id="away">Jogar fora de casa</h3>
@@ -803,13 +803,13 @@ async function loadWeb() {
   if (webLink && !s.links.some(l => l.id === webLink.id)) { // used, cancelled or expired
     const used = Date.now() < new Date(webLink.until);
     webLink = null; $("#webCopy").hidden = true; $("#webLeft").textContent = "";
-    $("#webQR").classList.toggle("paired", used); $("#webQR").textContent = used ? "✓ iPhone conectado" : "O QR code expirou. Gere outro.";
+    $("#webQR").classList.toggle("paired", used); $("#webQR").textContent = used ? "✓ Aparelho conectado" : "O QR code expirou. Gere outro.";
   }
   if (webLink) $("#webLeft").textContent = "Vale por mais " + clock(new Date(webLink.until) - Date.now()) + ", uma vez só";
   if (changed("web", mine)) {
     $("#webList").replaceChildren(...mine.map(d => row(d.name, d.on ? "Conectado agora" : "Entra sozinho ao abrir o site", button("Remover", "btn ghost", async () => {
       if (!await ask({ title: "Remover " + d.name + "?", text: "Ele deixa de acessar este PC na hora. Para voltar, gere outro QR code.", ok: "Remover", danger: true })) return;
-      api("/api/web/remove", { ID: d.id }).then(() => { toast("iPhone removido"); loadWeb(); }).catch(fail);
+      api("/api/web/remove", { ID: d.id }).then(() => { toast("Aparelho removido"); loadWeb(); }).catch(fail);
     }))));
     if (!mine.length) $("#webList").append(el("div", "empty", "Nenhum ainda."));
   }
