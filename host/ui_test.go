@@ -181,7 +181,7 @@ func TestUITokenSurvivesRestart(t *testing.T) {
 	}
 }
 
-// Every action answers {"ok":true} or {"error":"..."}, and one with an unreadable body does nothing.
+// Every action answers {"ok":true} or {"error":"..."} (with the raw text in "detail" when it was rewritten), and one with an unreadable body does nothing.
 func TestUIActionAnswers(t *testing.T) {
 	u, app := newTestUI(t)
 	for _, c := range []struct {
@@ -189,13 +189,13 @@ func TestUIActionAnswers(t *testing.T) {
 		code             int
 	}{
 		{"/api/role", `{"Guest":true}`, `{"ok":true}`, 200},
-		{"/api/role", `{"Guest":`, `{"error":"unexpected EOF"}`, 400},
+		{"/api/role", `{"Guest":`, `{"detail":"unexpected EOF","error":"A conexão caiu no meio. Tente de novo."}`, 400},
 		{"/api/games/rename", `{"Key":"Steam:1","Title":"Novo"}`, `{"ok":true}`, 200},
 		{"/api/games/hide", `{"Key":"Steam:1","Hidden":true}`, `{"ok":true}`, 200},
 		{"/api/emulators/update", `{"I":0,"Args":"-f"}`, `{"error":"o comando precisa ter {rom}, que vira o caminho do jogo"}`, 400},
 		{"/api/web/link", `{}`, `{"error":"` + errNeedLogin.Error() + `"}`, 400},
 		{"/api/open", `{"What":"x"}`, `{"error":"destino desconhecido"}`, 400},
-		{"/api/role", `{"Guest":true,"x":"` + strings.Repeat("a", 65<<10) + `"}`, `{"error":"http: request body too large"}`, 400},
+		{"/api/role", `{"Guest":true,"x":"` + strings.Repeat("a", 65<<10) + `"}`, `{"detail":"http: request body too large","error":"O pedido é grande demais. Se for uma imagem, use uma menor."}`, 400},
 	} {
 		w := call(u, "POST", c.path, u.token, u.addr, c.body)
 		if got := strings.TrimSpace(w.Body.String()); w.Code != c.code || got != c.want || w.Header().Get("Content-Type") != "application/json" {
@@ -226,5 +226,22 @@ func TestRunningInstance(t *testing.T) {
 	os.WriteFile(instanceFile(app.path), []byte("lixo"), 0o600)
 	if _, _, ok := runningInstance(app.path); ok {
 		t.Fatal("garbage accepted")
+	}
+}
+
+// "Quem acessa este PC" still lists the browsers when the streaming service doesn't answer, and says why.
+func TestDevicesWithoutService(t *testing.T) {
+	u, app := newTestUI(t)
+	app.update(func(c *Config) {
+		c.WebDevices = []WebDevice{{ID: "d1", Name: "iPhone", UUID: "u1"}, {ID: "d2", Name: "Ana", Guest: true}}
+	})
+	w := call(u, "GET", "/api/devices", u.token, u.addr, "")
+	var r struct {
+		Devices []Device
+		Error   string
+	}
+	json.Unmarshal(w.Body.Bytes(), &r)
+	if w.Code != 200 || len(r.Devices) != 2 || r.Devices[0].Kind != "web" || !r.Devices[1].Guest || r.Error == "" {
+		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }

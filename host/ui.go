@@ -21,12 +21,18 @@ import (
 //go:embed ui/index.html
 var indexHTML string
 
-// writeJSON answers with out, or with the error as {"error": "..."} and status 400.
+// writeJSON answers with out, or with the error as {"error": "...", "detail": "..."} and status 400: the error in
+// words with what to do, and the raw text, when it was rewritten, for "Detalhes".
 func writeJSON(w http.ResponseWriter, out any, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out = map[string]string{"error": err.Error()}
+		msg, detail := explain(err.Error())
+		e := map[string]string{"error": msg}
+		if detail != "" {
+			e["detail"] = detail
+		}
+		out = e
 	}
 	json.NewEncoder(w).Encode(out)
 }
@@ -140,12 +146,15 @@ func (u *UI) Handler() http.Handler {
 
 	api("GET /api/status", func(r *http.Request) (any, error) {
 		st, msg := u.app.SunshineState()
+		msg, msgDetail := explain(msg)
+		pair := u.app.Pair()
+		pair.Message, _ = explain(pair.Message)
 		_, slot, pad := readPad()
 		c := u.app.Cfg()
 		return map[string]any{
-			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
+			"sunshine": st, "sunshineMsg": msg, "sunshineDetail": msgDetail, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
-			"playing": u.app.Playing(), "open": u.app.OpenGame(), "away": u.app.Away(), "awayMin": c.AwayCloseMin, "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
+			"playing": u.app.Playing(), "open": u.app.OpenGame(), "away": u.app.Away(), "awayMin": c.AwayCloseMin, "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": pair,
 			"profiles": c.Profiles, "emulators": c.Emulators, "emuPads": emuPads(c.Emulators), "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
@@ -216,6 +225,14 @@ func (u *UI) Handler() http.Handler {
 		}
 		return s.Guests()
 	})
+	api("GET /api/devices", func(r *http.Request) (any, error) { // everyone with access; without the service, the page's devices only
+		list, err := u.app.Devices()
+		out := map[string]any{"devices": list}
+		if err != nil {
+			out["error"], out["detail"] = explain(err.Error())
+		}
+		return out, nil
+	})
 	api("POST /api/guests/remove", with(func(in struct{ UUID string }) (any, error) {
 		if phone, err := u.app.web.ForgetDevice(in.UUID); phone {
 			return done, err
@@ -279,11 +296,12 @@ func (u *UI) Handler() http.Handler {
 			out = append(out, it)
 		}
 		go ensureArt(u.app.path, names)
-		warn := []string{}
+		raw := []string{}
 		for _, e := range errs {
-			warn = append(warn, e.Error())
+			raw = append(raw, e.Error())
 		}
-		return map[string]any{"games": out, "warnings": warn}, nil
+		warn, detail := explainAll(raw)
+		return map[string]any{"games": out, "warnings": warn, "warningDetail": detail}, nil
 	})
 	api("POST /api/sync", func(r *http.Request) (any, error) {
 		msg, err := u.app.Sync()

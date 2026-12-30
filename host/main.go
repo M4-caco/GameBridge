@@ -162,7 +162,7 @@ func main() {
 		fail(startPairing(cfg, func(s string) { fmt.Println(s) }))
 	case "pad":
 		testPad()
-	case "night": // night on|off — called by Sunshine when a stream starts/ends (Configurações › Monitor e luzes)
+	case "night": // night on|off — called by Sunshine when a stream starts/ends (Configurações › Durante o jogo)
 		on := len(os.Args) > 2 && os.Args[2] == "on"
 		// Always exit 0: Sunshine cancels the game launch when a start command fails,
 		// and a missing OpenRGB must never stop the game from opening.
