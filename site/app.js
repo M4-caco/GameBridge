@@ -216,6 +216,7 @@ async function start(back) {
     await enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
   } catch (e) {
     if (back && back.n < 3 && !(e instanceof Refused) && !(e instanceof OwnPC)) return reconnect(back.g, back.n + 1);
+    if (back && fullForGame) { fullForGame = false; document.exitFullscreen?.().catch(() => {}); } // no game to go back to: the help needs no full screen
     if (e instanceof OwnPC) {
       help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
       return $("#retry").textContent = "Usar neste computador mesmo";
