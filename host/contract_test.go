@@ -126,13 +126,13 @@ func TestPageAnswersAreSent(t *testing.T) {
 
 func TestPagePadPacket(t *testing.T) {
 	js := readPage(t)
-	m := regexp.MustCompile(`new ArrayBuffer\((\d+) \+ (\d+) \* list\.length\)`).FindStringSubmatch(js)
-	at := regexp.MustCompile(`const at = (\d+) \+ (\d+) \* i\b`).FindStringSubmatch(js)
+	m := regexp.MustCompile(`\blen = (\d+) \+ (\d+) \* n\b`).FindStringSubmatch(js) // bytes sent for n controllers
+	at := regexp.MustCompile(`\bat = (\d+) \+ (\d+) \* i\b`).FindStringSubmatch(js)
 	if m == nil || at == nil {
 		t.Fatal("the test no longer finds how site/app.js builds the pad packet (sendPads): update its patterns")
 	}
 	if m[1] != at[1] || m[2] != at[2] {
-		t.Fatalf("sendPads sizes the packet %s + %s×n but writes controllers at %s + %s×i", m[1], m[2], at[1], at[2])
+		t.Fatalf("sendPads sends %s + %s×n bytes but writes controllers at %s + %s×i", m[1], m[2], at[1], at[2])
 	}
 	head, stride := atoi(t, m[1]), atoi(t, m[2])
 	if head != 2 || stride != padBytes {
