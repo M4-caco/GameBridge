@@ -36,6 +36,7 @@ func runTray(path string, minimized bool) error {
 		return err
 	}
 	ui.onQuit = func() {
+		app.away.release()
 		app.applyMapping(false)
 		app.web.Close()
 		systray.Quit()
@@ -53,6 +54,7 @@ func runTray(path string, minimized bool) error {
 	go runDialogPad()
 	go watchRemote()
 	go app.web.Start()
+	go app.watchAway()
 	if !minimized {
 		openAppWindow(ui.URL())
 	}
@@ -63,14 +65,38 @@ func runTray(path string, minimized bool) error {
 		systray.SetTooltip("PRO2SIR " + version)
 		systray.SetOnTapped(func() { openAppWindow(ui.URL()) }) // left click opens the window
 		mOpen := systray.AddMenuItem("Abrir PRO2SIR", "")
+		mEnd := systray.AddMenuItem("Nenhum jogo aberto", "")
+		mEnd.Disable()
 		systray.AddSeparator()
 		mQuit := systray.AddMenuItem("Sair", "")
+		go func() { // the close item names the open game, so one click ends the session from the PC
+			shown := ""
+			for ; ; time.Sleep(2 * time.Second) {
+				if g := app.OpenGame(); g != shown {
+					shown = g
+					if g == "" {
+						mEnd.SetTitle("Nenhum jogo aberto")
+						mEnd.Disable()
+					} else {
+						mEnd.SetTitle("Fechar " + g)
+						mEnd.Enable()
+					}
+				}
+			}
+		}()
 		go func() {
 			for {
 				select {
 				case <-mOpen.ClickedCh:
 					openAppWindow(ui.URL())
+				case <-mEnd.ClickedCh:
+					go func() {
+						if err := app.EndPlaying(); err != nil {
+							log.Printf("bandeja: não fechou o jogo: %v", err)
+						}
+					}()
 				case <-mQuit.ClickedCh:
+					app.away.release()
 					app.applyMapping(false) // releases held keys, keeps the saved preference
 					app.web.Close()
 					systray.Quit()

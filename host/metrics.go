@@ -49,6 +49,8 @@ type Metrics struct {
 	// A Windows dialog is in front (title): a game that asks something before starting would otherwise leave
 	// the phone on its loading screen; the phone shows the screen and says so.
 	Dialog string `json:"dialog,omitempty"`
+	// Minutes a game left open with nobody playing stays before the PC closes it; -1 = never.
+	AwayMin int `json:"awayMin"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -118,6 +120,7 @@ func metricsHandler(token string, playing func() *Playing, state func() (keep, n
 		m.KeepMonitors, m.Night = state()
 		m.Nonce = nonce
 		m.CanShutdown = canShutdown
+		m.AwayMin = int(awayMinutes.Load())
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})

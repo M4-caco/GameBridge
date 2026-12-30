@@ -2981,7 +2981,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             gp.edit().putBoolean(GB_ADAPT, on).apply();
             gbAdapt = on ? new GbAdapt(gbAdaptTarget, prefConfig.bitrate) : null;
         }).icon(R.drawable.gb_i_signal);
-        s.action("Voltar aos jogos", "Este fica aberto", this::finish).icon(R.drawable.gb_i_back);
+        Integer away = gbHud != null ? gbHud.pcInt("awayMin") : null; // the PC mutes its sound and closes a game nobody plays
+        s.action("Voltar aos jogos", away == null || away == 0 ? "Este fica aberto" : away < 0 ? "Fica aberto, sem som no PC"
+                : "Fica aberto por até " + (away >= 60 ? away / 60 + " h" : away + " min"), this::finish).icon(R.drawable.gb_i_back);
         s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
         if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_power);
         s.show();
