@@ -267,6 +267,52 @@ func (g *openGame) focus(stop <-chan struct{}) {
 	}
 }
 
+// front is the game's window on the game screen and whether it has the focus now; nil before it shows up.
+func (g *openGame) front() (w *window, focused bool) {
+	for _, d := range displays() {
+		if !d.Virtual {
+			continue
+		}
+		l := g.look(d.Rect, windowsOpen())
+		if w = l.Top; w == nil {
+			w = l.Fit
+		}
+		if w != nil {
+			g.mu.Lock()
+			focused = g.pids[foregroundPID()]
+			g.mu.Unlock()
+			return w, focused
+		}
+	}
+	return nil, false
+}
+
+// giveFocus is the phone asking for the focus back, after someone at the PC clicked another window.
+func (g *openGame) giveFocus() {
+	if w, focused := g.front(); w != nil && !focused {
+		log.Printf("jogo: o celular pediu o foco para %s: %v", exeName(w.Exe), focusWindow(w.ID))
+	}
+}
+
+// watchFocus tells the phone each time the game loses or gets back the focus, so it can offer a tap to give it back.
+func watchFocus(stop <-chan struct{}, every time.Duration, look func() (seen, focused bool), tell func(focused bool)) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	last := true
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		seen, focused := look()
+		if on := !seen || focused; on != last { // before the game shows up there is nothing to give the focus to
+			last = on
+			tell(on)
+		}
+	}
+}
+
 func exeName(path string) string { return path[strings.LastIndex(path, `\`)+1:] }
 
 // ownersScreenMain makes the owner's monitor the main one again, whatever happened to the game.

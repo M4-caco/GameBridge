@@ -110,6 +110,7 @@ class Connection {
     const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
     if (m.t === "ended") return onEnded(m.msg);
     if (m.t === "hold") return onHold(m.on);
+    if (m.t === "focus") return onFocus(m.on);
     if (m.t === "art") return artNews().catch(() => {});
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
@@ -582,7 +583,7 @@ async function leave(quiet) {
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (document.fullscreenElement && fullForGame) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
   fullForGame = menu = false;
-  stage.hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
+  stage.hidden = true; $("#away").hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
   sendPads(true);
   if (!conn || conn.closed) return;
   if (!quiet) conn.send({ t: "stop" });
@@ -605,6 +606,12 @@ async function onHold(on) { // for a moment there is something else than the gam
   mine.live = false; showCard("Voltando ao jogo…"); overlay();
   c.before = await decoded(c);
 }
+function onFocus(on) { // someone at the PC clicked another window: many games then ignore the controller
+  if (!game) return;
+  $("#away").hidden = on;
+  if (!on) note("jogo sem foco no PC");
+}
+$("#away").onclick = () => conn?.send({ t: "focus" });
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 

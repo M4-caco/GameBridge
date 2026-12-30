@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -110,5 +111,22 @@ func TestProgram(t *testing.T) {
 		if got := program(cmd); got != want {
 			t.Errorf("%q: %q", cmd, got)
 		}
+	}
+}
+
+func TestWatchFocusTellsOnlyChanges(t *testing.T) {
+	steps := [][2]bool{{false, false}, {true, true}, {true, false}, {true, false}, {true, true}, {false, false}}
+	stop, got, i := make(chan struct{}), []bool{}, 0
+	watchFocus(stop, time.Millisecond, func() (bool, bool) {
+		if i == len(steps) {
+			close(stop)
+			return false, false
+		}
+		s := steps[i]
+		i++
+		return s[0], s[1]
+	}, func(on bool) { got = append(got, on) })
+	if want := []bool{false, true}; !slices.Equal(got, want) { // nothing before the game shows up; lost once, back once
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }

@@ -401,8 +401,14 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 		return nil, err
 	}
 	log.Printf("site: %s recebendo o jogo", d.Name)
+	if !p.Watch && game == nil { // the owner going back to the game: the one already known, or found now
+		game, _ = w.opened(d, id, false)
+	}
 	if game != nil && !p.Watch {
+		g.game = game
 		go game.focus(g.done)
+		go watchFocus(g.done, time.Second, func() (bool, bool) { win, on := game.front(); return win != nil, on },
+			func(on bool) { s.send(map[string]any{"t": "focus", "on": on}) })
 	}
 	if d.Guest {
 		first := true
@@ -427,6 +433,7 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 // gameStream passes the phone's controllers on.
 type gameStream struct {
 	web  *Web
+	game *openGame // nil when it isn't known which game it is
 	mu   sync.Mutex
 	last uint16
 	any  bool
