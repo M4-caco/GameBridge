@@ -318,3 +318,24 @@ func TestShrinkPicture(t *testing.T) {
 		t.Fatalf("averaged badly: %v", c)
 	}
 }
+
+type idleStream struct{}
+
+func (idleStream) Pad(padState)  {}
+func (idleStream) Release()      {}
+func (idleStream) NeedKeyframe() {}
+func (idleStream) Stop()         {}
+
+// "Jogando agora" in the PC's window: only with a game's picture open, not with the list of games.
+func TestWebPlayingNeedsAStream(t *testing.T) {
+	w := NewWeb(nil)
+	s := &webSession{web: w, name: "a", dev: WebDevice{ID: "d1"}}
+	w.sessions["a"] = s
+	if !w.connected("d1") || w.playing("d1") {
+		t.Fatal("connected to the list only: not playing")
+	}
+	s.stream = idleStream{}
+	if !w.playing("d1") || w.playing("d2") {
+		t.Fatal("with a stream: playing, and only that device")
+	}
+}

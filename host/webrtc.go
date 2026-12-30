@@ -198,6 +198,21 @@ func (w *Web) connected(device string) bool {
 	return false
 }
 
+// playing: one of the device's sessions has a game's picture open (connected alone may be only the list of games).
+func (w *Web) playing(device string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, s := range w.sessions {
+		s.mu.Lock()
+		on := s.dev.ID == device && s.stream != nil
+		s.mu.Unlock()
+		if on {
+			return true
+		}
+	}
+	return false
+}
+
 const maxSessions = 16
 
 // stranger gets every packet that belongs to no connection. A phone's first one is a STUN request named

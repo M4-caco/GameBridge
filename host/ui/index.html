@@ -181,6 +181,8 @@
   .qrbox { white-space: pre-line; width: 248px; height: 248px; border-radius: var(--raio-cartao); background: var(--chao); border: 1px solid var(--contorno); display: grid; place-items: center;
     color: var(--texto-2); text-align: center; font-size: 13px; padding: 12px; }
   .qrbox img { width: 224px; height: 224px; background: #fff; border-radius: var(--raio-campo); padding: 8px; }
+  .apk { display: flex; gap: 14px; align-items: center; margin-top: 20px; } .apk img { width: 96px; height: 96px; flex: none; background: #fff; border-radius: var(--raio-campo); padding: 4px; }
+  .apk .btn { margin-top: 8px; }
   .qrbox.paired { background: rgba(52,211,153,.10); color: var(--ok); font-weight: 600; }
   .pin { margin-top: 10px; text-align: center; min-height: 26px; }
   .pin b { color: var(--marca); letter-spacing: .3em; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -512,6 +514,7 @@
         <li>Toque no botão laranja de QR code e aponte para esta tela.</li>
       </ol>
       <button class="btn ghost" id="pairBtn">Gerar QR code</button>
+      <div class="apk"><img id="apkQR" alt="QR code para baixar o app PRO2SIR para Android" hidden><p class="d"><b>Ainda não tem o app?</b> Aponte a câmera do celular para este QR code para baixar o PRO2SIR e instale.<br><button class="btn ghost" id="apkCopy" type="button">Copiar link do app</button></p></div>
     </div>
     <div>
       <div class="qrbox" id="qrBox" aria-live="polite">O QR code aparece aqui</div>
@@ -523,7 +526,7 @@
       <h3 class="first">iPhone ou navegador</h3>
       <ol class="steps">
         <li>Aponte a câmera do iPhone para o QR code e toque no link amarelo.</li>
-        <li>Toque num jogo: ele abre em tela cheia. Jogue com um controle Bluetooth.</li>
+        <li>Toque num jogo: ele abre em tela cheia. Jogue com o controle na tela ou um controle Bluetooth.</li>
       </ol>
       <div class="btns"><button class="btn ghost" id="webBtn">Gerar QR code</button><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button></div>
       <p class="d" style="margin-top:12px">Depois da primeira vez, é só abrir o mesmo site. Na primeira vez o Windows pede a sua permissão.</p>
@@ -625,7 +628,7 @@ const pickTab = id => {
   pressed(page.querySelectorAll(".tabs [data-tab]"), b => b.dataset.tab === id);
   if (page.id === "connect") $("#cBack").hidden = id === "c-pick";
   ({ "l-all": renderGames, "l-emu": renderGames, // the wizard shows the QR code right away
-    "c-android": () => guestOnly || $("#qrBox img") || $("#pairBtn").click(), "c-web": () => guestOnly || webLink || $("#webBtn").click() })[id]?.();
+    "c-android": () => { loadApk(); guestOnly || $("#qrBox img") || $("#pairBtn").click(); }, "c-web": () => guestOnly || webLink || $("#webBtn").click() })[id]?.();
 };
 const openPage = (page, to) => {
   $$("dialog[open]").forEach(d => d.close());
@@ -784,6 +787,11 @@ $("#pairBtn").onclick = async () => {
   catch (e) { fail(e); }
   finally { $("#pairBtn").disabled = false; }
 };
+
+// the Android app for a phone that doesn't have it yet
+let apkLink = "";
+const loadApk = () => apkLink || api("/api/apk").then(r => { apkLink = r.url; $("#apkQR").src = r.qr; $("#apkQR").hidden = false; }).catch(() => {});
+$("#apkCopy").onclick = async () => { await loadApk(); if (apkLink) copyText(apkLink, "Link do app copiado. Abra no celular Android para baixar"); };
 
 // iPhone and browsers: a page that talks straight to this PC. The QR code here is the owner's, with every permission.
 let webLink = null;

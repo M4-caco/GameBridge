@@ -160,6 +160,7 @@ func (u *UI) Handler() http.Handler {
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
 		}, nil
 	})
+	api("GET /api/apk", func(r *http.Request) (any, error) { return apkQR() })
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
 	api("GET /api/pad", func(r *http.Request) (any, error) {
 		p, n := readPads()

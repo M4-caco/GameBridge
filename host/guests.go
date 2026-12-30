@@ -51,7 +51,7 @@ func (a *App) Devices() ([]Device, error) {
 	out, web := []Device{}, map[string]bool{}
 	for _, d := range a.Cfg().WebDevices {
 		web[d.UUID] = true
-		out = append(out, Device{d.ID, d.Name, "web", d.Guest, a.web.connected(d.ID)})
+		out = append(out, Device{d.ID, d.Name, "web", d.Guest, a.web.playing(d.ID)})
 	}
 	s, err := a.client()
 	if err != nil {
