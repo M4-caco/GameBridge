@@ -18,7 +18,7 @@ import android.view.View;
 public class GbBaseView extends View {
     private final Paint pool = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int color = 0xFFFF6A00;
+    private int color = GbSheet.ORANGE;
 
     public GbBaseView(Context c, AttributeSet a) {
         super(c, a);

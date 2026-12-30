@@ -13,7 +13,7 @@
         <ImageView
             android:id="@+id/grid_image"
             android:layout_centerInParent="true"
-            android:tint="@color/gb_orange"
+            android:tint="@color/gb_marca"
             android:layout_width="96dp"
             android:layout_height="96dp" />
         <ImageView
@@ -26,7 +26,7 @@
             android:id="@+id/grid_spinner"
             android:layout_centerHorizontal="true"
             android:layout_marginTop="26dp"
-            android:indeterminateTint="@color/gb_text"
+            android:indeterminateTint="@color/gb_texto"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:indeterminate="true" />
@@ -42,5 +42,5 @@
         android:ellipsize="end"
         android:textSize="17sp"
         android:textStyle="bold"
-        android:textColor="@color/gb_text" />
+        android:textColor="@color/gb_texto" />
 </RelativeLayout>

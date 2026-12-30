@@ -26,12 +26,12 @@ public class GbViewfinderView extends ViewfinderView {
         super(context, attrs);
         float dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1, getResources().getDisplayMetrics());
         radius = 18 * dp;
-        mask.setColor(0xCC141414);
+        mask.setColor(0xCC000000 | (GbSheet.FLOOR & 0xFFFFFF));
         inside.setColor(0x26FFFFFF); // "mais claro" than the mask: the camera image shows through brighter
-        border.setColor(0xFFFF6A00);
+        border.setColor(GbSheet.ORANGE);
         border.setStyle(Paint.Style.STROKE);
         border.setStrokeWidth(2 * dp);
-        text.setColor(0xFFF2F2F2);
+        text.setColor(GbSheet.TEXT);
         text.setTextSize(16 * TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1, getResources().getDisplayMetrics()));
         text.setTextAlign(Paint.Align.CENTER);
         text.setFakeBoldText(true);

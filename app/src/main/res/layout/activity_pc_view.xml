@@ -50,7 +50,7 @@
             android:layout_marginLeft="18dp"
             android:format12Hour="h:mm"
             android:format24Hour="HH:mm"
-            android:textColor="@color/gb_text"
+            android:textColor="@color/gb_texto"
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -68,7 +68,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             android:text="Escolha o seu PC"
-            android:textColor="@color/gb_text_dim"
+            android:textColor="@color/gb_texto_2"
             android:textSize="15sp" />
         <FrameLayout
             android:id="@+id/pcFragmentContainer"
@@ -93,6 +93,6 @@
         android:orientation="horizontal">
         <TextView style="@style/GbHintBadge" android:text="A" />
         <TextView style="@style/GbHintLabel" android:text="Entrar" />
-        <TextView style="@style/GbHintLabel" android:layout_marginLeft="22dp" android:textColor="@color/gb_text_dim" android:text="Toque e segure para opções" />
+        <TextView style="@style/GbHintLabel" android:layout_marginLeft="22dp" android:textColor="@color/gb_texto_2" android:text="Toque e segure para opções" />
     </LinearLayout>
 </FrameLayout>

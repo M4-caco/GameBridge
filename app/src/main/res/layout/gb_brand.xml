@@ -20,7 +20,7 @@
         android:layout_marginLeft="6dp"
         android:fontFamily="@font/audiowide"
         android:letterSpacing="0.06"
-        android:textColor="@color/gb_text"
+        android:textColor="@color/gb_texto"
         android:textSize="20sp"
         android:text="PRO2SIR" />
 </LinearLayout>

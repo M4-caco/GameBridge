@@ -64,7 +64,7 @@ public class GbPadsActivity extends Activity {
         top.addView(b);
         top.addView(text("   Controles conectados", 18, true, GbSheet.DIM));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        back = text("Segure B (1 s)  Voltar", 12, true, 0x99FFFFFF);
+        back = text("Segure B (1 s)  Voltar", 12, true, GbSheet.DIM);
         back.setPadding(px(12), px(8), px(4), px(8));
         back.setOnClickListener(v -> finish());
         back.setFocusable(true); // reachable when the controller only sends keyboard arrows
@@ -230,9 +230,10 @@ public class GbPadsActivity extends Activity {
     }
 
     private GradientDrawable glass(int radius) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66303030, 0x55181818});
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(GbSheet.SHEET);
         g.setCornerRadius(radius);
-        g.setStroke(Math.max(1, px(1)), 0x24FFFFFF);
+        g.setStroke(Math.max(1, px(1)), GbSheet.LINE);
         return g;
     }
 

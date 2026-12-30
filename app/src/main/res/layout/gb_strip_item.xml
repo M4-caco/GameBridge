@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:padding="6dp"
-            android:textColor="@color/gb_text"
+            android:textColor="@color/gb_texto"
             android:textSize="10sp"
             android:textStyle="bold" />
         <ImageView
@@ -31,7 +31,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_gravity="center"
-            android:tint="@color/gb_orange" />
+            android:tint="@color/gb_marca" />
     </FrameLayout>
     <TextView
         android:id="@+id/gb_name"

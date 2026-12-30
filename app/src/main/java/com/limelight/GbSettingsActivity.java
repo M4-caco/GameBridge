@@ -86,7 +86,7 @@ public class GbSettingsActivity extends Activity {
         where = text("", 18, true, GbSheet.DIM);
         top.addView(where);
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(text("A  Escolher      B  Voltar", 12, true, 0x99FFFFFF));
+        top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM));
         all.addView(top);
 
         FrameLayout body = new FrameLayout(this);
@@ -180,6 +180,7 @@ public class GbSettingsActivity extends Activity {
         t.setBackground(bg);
         android.widget.ImageView icon = new android.widget.ImageView(this);
         icon.setImageResource(ICONS[i]);
+        icon.setColorFilter(GbSheet.ORANGE);
         t.addView(icon, new LinearLayout.LayoutParams(px(30), px(30)));
         TextView name = text(NAMES[i], 15, true, GbSheet.TEXT);
         name.setMaxLines(2);
@@ -466,8 +467,8 @@ public class GbSettingsActivity extends Activity {
         e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         e.setPadding(px(14), px(12), px(14), px(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x22FFFFFF);
-        bg.setCornerRadius(px(12));
+        bg.setColor(GbSheet.SHEET_2);
+        bg.setCornerRadius(getResources().getDimension(R.dimen.gb_r_field));
         e.setBackground(bg);
         Runnable store = () -> {
             save.accept(e.getText().toString().trim());
@@ -504,9 +505,10 @@ public class GbSettingsActivity extends Activity {
     }
 
     private GradientDrawable glass(int radius) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x66303030, 0x55181818});
+        GradientDrawable g = new GradientDrawable(); // a solid sheet: glass is only for what floats
+        g.setColor(GbSheet.SHEET);
         g.setCornerRadius(radius);
-        g.setStroke(Math.max(1, px(1)), 0x24FFFFFF);
+        g.setStroke(Math.max(1, px(1)), GbSheet.LINE);
         return g;
     }
 
@@ -515,9 +517,9 @@ public class GbSettingsActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(px(100));
         bg.setColor(selected ? GbSheet.ORANGE : 0x33FFFFFF);
-        if (c.isFocused()) bg.setStroke(px(2), 0xFFFFFFFF);
+        if (c.isFocused()) bg.setStroke(px(2), GbSheet.TEXT);
         c.setBackground(bg);
-        c.setTextColor(selected ? 0xFF111111 : GbSheet.TEXT);
+        c.setTextColor(selected ? GbSheet.ON_ORANGE : GbSheet.TEXT);
     }
 
     private void stylePill(TextView p, boolean on) {
@@ -526,7 +528,7 @@ public class GbSettingsActivity extends Activity {
         g.setColor(on ? GbSheet.ORANGE : 0x33FFFFFF);
         p.setBackground(g);
         p.setText(on ? "LIGADO" : "DESLIGADO");
-        p.setTextColor(on ? 0xFF111111 : GbSheet.DIM);
+        p.setTextColor(on ? GbSheet.ON_ORANGE : GbSheet.DIM);
     }
 
     private TextView text(String s, int sp, boolean bold, int color) {

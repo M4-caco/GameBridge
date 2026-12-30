@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GameBridge palette: solid dark grays + one orange accent. -->
+<!-- PRO2SIR tokens ("Grafite e sinal"): graphite base, orange only for what matters now.
+     The same values live in GbSheet.java for code that has no Context (GbColorsTest keeps them equal). -->
 <resources>
-    <color name="gb_bg">#1A1A1A</color>
-    <color name="gb_surface">#262626</color>
-    <color name="gb_surface_hi">#333333</color>
-    <color name="gb_orange">#FF6A00</color>
-    <color name="gb_orange_dark">#CC5500</color>
-    <color name="gb_text">#F2F2F2</color>
-    <color name="gb_text_dim">#9E9E9E</color>
+    <color name="gb_chao">#0E0F11</color>          <!-- window background -->
+    <color name="gb_chao_2">#121316</color>        <!-- loading, game -->
+    <color name="gb_folha">#17181C</color>         <!-- solid surfaces, content -->
+    <color name="gb_folha_2">#1E2025</color>       <!-- pressed/selected row -->
+    <color name="gb_contorno">#14FFFFFF</color>
+    <color name="gb_contorno_forte">#24FFFFFF</color>
+    <color name="gb_vidro">#B818191D</color>       <!-- only what floats, with blur -->
+    <color name="gb_vidro_solido">#F018191D</color> <!-- the same without blur -->
+    <color name="gb_vidro_borda">#1AFFFFFF</color>
+    <color name="gb_texto">#F4F4F5</color>
+    <color name="gb_texto_2">#A1A1AA</color>
+    <color name="gb_texto_3">#71717A</color>       <!-- only 14sp and up, never essential -->
+    <color name="gb_marca">#FF6A00</color>
+    <color name="gb_marca_forte">#FF7A1A</color>   <!-- highlight -->
+    <color name="gb_marca_escura">#E05A00</color>  <!-- pressed -->
+    <color name="gb_sobre_marca">#120A04</color>   <!-- text on orange (and on the light hint badge) -->
+    <color name="gb_marca_suave">#24FF6A00</color> <!-- background of an active item -->
+    <color name="gb_ok">#34D399</color>
+    <color name="gb_aviso">#FBBF24</color>
+    <color name="gb_perigo">#F87171</color>
 </resources>

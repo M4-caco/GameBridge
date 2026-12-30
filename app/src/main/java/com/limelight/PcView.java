@@ -193,7 +193,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         findViewById(R.id.scanQrBig).setOnClickListener(scanQr);
         // PRO2SIR wordmark with the "2" in the accent color
         android.text.SpannableString brand = new android.text.SpannableString("PRO2SIR");
-        brand.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF6A00), 3, 4, 0);
+        brand.setSpan(new android.text.style.ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
         ((android.widget.TextView) findViewById(R.id.brandTitle)).setText(brand);
         helpButton.setVisibility(View.GONE);
 

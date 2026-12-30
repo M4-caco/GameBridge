@@ -4,7 +4,7 @@
     android:id="@+id/gb_loading"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212"
+    android:background="@color/gb_chao_2"
     android:clickable="true">
     <LinearLayout
         android:layout_width="wrap_content"
@@ -46,7 +46,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/audiowide"
             android:letterSpacing="0.08"
-            android:textColor="@color/gb_text"
+            android:textColor="@color/gb_texto"
             android:textSize="22sp"
             android:text="PRO2SIR" />
         <TextView
@@ -56,7 +56,7 @@
             android:layout_marginTop="22dp"
             android:maxWidth="520dp"
             android:gravity="center"
-            android:textColor="@color/gb_text"
+            android:textColor="@color/gb_texto"
             android:textSize="18sp"
             android:textStyle="bold" />
         <TextView
@@ -66,7 +66,7 @@
             android:layout_marginTop="6dp"
             android:gravity="center"
             android:maxWidth="520dp"
-            android:textColor="@color/gb_text_dim"
+            android:textColor="@color/gb_texto_2"
             android:textSize="14sp"
             android:text="Conectando ao PC…" />
     </LinearLayout>

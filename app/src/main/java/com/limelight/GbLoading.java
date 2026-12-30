@@ -33,7 +33,7 @@ final class GbLoading {
         dp = a.getResources().getDisplayMetrics().density;
 
         SpannableString brand = new SpannableString("PRO2SIR");
-        brand.setSpan(new ForegroundColorSpan(0xFFFF6A00), 3, 4, 0);
+        brand.setSpan(new ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
         ((TextView) dialog.findViewById(R.id.gb_load_brand)).setText(brand);
         ((TextView) dialog.findViewById(R.id.gb_load_game)).setText(game != null ? game : "");
 

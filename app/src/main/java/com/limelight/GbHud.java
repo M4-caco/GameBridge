@@ -63,7 +63,7 @@ final class GbHud {
         bar = new TextView(a);
         bar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         bar.setTypeface(Typeface.MONOSPACE);
-        bar.setTextColor(0xFFF2F2F2);
+        bar.setTextColor(GbSheet.TEXT);
         bar.setPadding(Math.round(10 * dp), Math.round(4 * dp), Math.round(10 * dp), Math.round(4 * dp));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x99000000);
@@ -83,8 +83,8 @@ final class GbHud {
         ask.setGravity(Gravity.CENTER);
         ask.setPadding(Math.round(16 * dp), Math.round(8 * dp), Math.round(16 * dp), Math.round(8 * dp));
         GradientDrawable abg = new GradientDrawable();
-        abg.setColor(0xCC181818);
-        abg.setStroke(Math.max(1, Math.round(dp)), 0x24FFFFFF);
+        abg.setColor(GbSheet.GLASS_SOLID); // no blur while playing
+        abg.setStroke(Math.max(1, Math.round(dp)), GbSheet.LINE_STRONG);
         abg.setCornerRadius(18 * dp);
         ask.setBackground(abg);
         ask.setVisibility(android.view.View.GONE);
@@ -242,7 +242,7 @@ final class GbHud {
         if (sb.length() > 0) sb.append("  |  ");
         int s = sb.length();
         sb.append(label).append(' ');
-        sb.setSpan(new ForegroundColorSpan(0xFFFF6A00), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new ForegroundColorSpan(GbSheet.ORANGE), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int v = sb.length();
         sb.append(value);
         sb.setSpan(new StyleSpan(Typeface.BOLD), v, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
