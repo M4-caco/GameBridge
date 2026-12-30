@@ -37,6 +37,8 @@ public class GbSettingsActivity extends Activity {
             PACING = "frame_pacing", STRETCH = "checkbox_stretch_video", AUDIO = "list_audio_config", DEADZONE = "seekbar_deadzone",
             FLIP = "checkbox_flip_face_buttons", VIBRATE = "checkbox_vibrate_fallback", MULTI = "checkbox_multi_controller";
     static final String SHOW_HIDDEN = "gb_show_hidden";
+    // the real controller's dead zone, the same list as the Link's (7 is Moonlight's default here)
+    static final String[] DEADZONES = {"0", "5", "7", "10", "15", "20"}, DEADZONE_LABEL = {"Nenhuma", "5%", "7%", "10%", "15%", "20%"};
     // The on-screen controller's own preferences (read by GbTouchPad): mode auto|always|off, size s|m|l, alpha 30..80 (int, %)
     static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha",
             PAD_GUIDE = GbTouchPad.GUIDE;
@@ -278,10 +280,6 @@ public class GbSettingsActivity extends Activity {
         if (hasFocus) UiHelper.gbImmersive(this);
     }
 
-    private static String pct(int v) {
-        return v + "%";
-    }
-
     static int padAlpha(SharedPreferences prefs) {
         try {
             return prefs.getInt(PAD_ALPHA, 60);
@@ -315,8 +313,8 @@ public class GbSettingsActivity extends Activity {
                         new String[]{"720p", "1080p"}, new String[]{"1280x720", "1920x1080"}, java.util.Arrays.asList("1280x720", "1920x1080").indexOf(res),
                         v -> { applyVideo(prefs, v, null); show(IMAGE); });
                 String fps = prefs.getString(FPS, "120");
-                choice("Taxa de quadros", "Quantas imagens por segundo. 120 FPS aproveita a tela do seu celular; pede Wi-Fi 5 GHz e um PC que rode o jogo a 120.",
-                        new String[]{"60 FPS", "90 FPS", "120 FPS"}, new String[]{"60", "90", "120"}, java.util.Arrays.asList("60", "90", "120").indexOf(fps),
+                choice("FPS", "Quantas imagens por segundo. 120 FPS aproveita a tela do seu celular; pede Wi-Fi 5 GHz e um PC que rode o jogo a 120. 30 FPS gasta menos internet.",
+                        new String[]{"30", "60", "90", "120"}, Game.GB_FPS, java.util.Arrays.asList(Game.GB_FPS).indexOf(fps),
                         v -> { applyVideo(prefs, null, v); show(IMAGE); });
                 int rec = PreferenceConfiguration.getDefaultBitrate(res, fps), kbps = prefs.getInt(BITRATE, rec);
                 String[] rates = {String.valueOf(rec), "10000", "20000", "40000", "80000"};
@@ -359,9 +357,8 @@ public class GbSettingsActivity extends Activity {
                         prefs.getBoolean(PAD_GUIDE, false), on -> prefs.edit().putBoolean(PAD_GUIDE, on).apply());
                 section("Controle");
                 int dz = prefs.getInt(DEADZONE, 7);
-                String[] zones = {"0", "5", "7", "10", "15"};
                 choice("Zona morta dos analógicos", "Quanto o analógico pode mexer sem o jogo ver. Aumente se o personagem anda sozinho.",
-                        new String[]{pct(0), pct(5), pct(7), pct(10), pct(15)}, zones, java.util.Arrays.asList(zones).indexOf(String.valueOf(dz)),
+                        DEADZONE_LABEL, DEADZONES, java.util.Arrays.asList(DEADZONES).indexOf(String.valueOf(dz)),
                         v -> prefs.edit().putInt(DEADZONE, Integer.parseInt(v)).apply());
                 toggle("Inverter A/B e X/Y", "Para controles com os botões no lugar do Nintendo.", prefs.getBoolean(FLIP, false),
                         on -> prefs.edit().putBoolean(FLIP, on).apply());

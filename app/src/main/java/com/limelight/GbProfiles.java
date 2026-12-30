@@ -12,7 +12,7 @@ import com.limelight.preferences.PreferenceConfiguration;
  */
 final class GbProfiles {
     static final String[] RES = {"", "1280x720", "1920x1080"}, RES_LABEL = {"Igual às configurações", "720p", "1080p"};
-    static final String[] FPS = {"", "60", "90", "120"}, FPS_LABEL = {"Igual às configurações", "60 FPS", "90 FPS", "120 FPS"};
+    static final String[] FPS = {"", "30", "60", "90", "120"}, FPS_LABEL = {"Igual às configurações", "30 FPS", "60 FPS", "90 FPS", "120 FPS"};
     static final String[] Q = {"", "auto", "high", "medium", "low"}, Q_LABEL = {"Igual às configurações", "Automática", "Alta", "Média", "Leve"};
 
     private static String key(String pcUuid, String game) {
@@ -81,7 +81,7 @@ final class GbProfiles {
         String[] prof = get(p, pcUuid, game);
         GbSheet s = new GbSheet(a, "Perfil de " + game, "Vale só para este jogo. \"Geral\" usa as Configurações.");
         String[][] values = {RES, FPS, Q}, labels = {RES_LABEL, FPS_LABEL, Q_LABEL};
-        String[] titles = {"Resolução", "Taxa de quadros", "Qualidade"};
+        String[] titles = {"Resolução", "FPS", "Qualidade"};
         int[] icons = {R.drawable.gb_i_image, R.drawable.gb_i_speed, R.drawable.gb_i_signal};
         for (int f = 0; f < 3; f++) {
             final int field = f;

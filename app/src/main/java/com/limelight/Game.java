@@ -2888,7 +2888,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
-    static final String[] GB_FPS = {"60", "90", "120"}, GB_FPS_LABEL = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
+    static final String[] GB_FPS = {"30", "60", "90", "120"}, GB_FPS_LABEL = {"30 FPS (leve)", "60 FPS", "90 FPS", "120 FPS (mais suave)"};
     static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch", GB_ADAPT = "gb_adapt", GB_ADAPT_KBPS = "gb_adapt_kbps";
     static final String[] GB_Q = {"auto", "high", "medium", "low"};
     static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
