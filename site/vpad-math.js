@@ -1,6 +1,6 @@
 // The controller on the screen, its arithmetic only (site/test/vpad.test.mjs checks it with node; app.js does the touching).
 
-export const DEAD = .1, TWICE = 350; // dead zone of a stick, of its reach; a second tap on a stick within this many ms is L3/R3
+export const DEAD = .1; // dead zone of a stick, of its reach (L3/R3 are buttons only: a tap again on a stick was a crouch by mistake)
 
 // A floating stick: where the finger landed is the middle. dx, dy: how far it went from there, in px; reach: the ring's radius.
 // Axes -1..1 (y down, as the browser's controllers), nothing in the dead zone, the rest scaled to start at 0, full at the ring
