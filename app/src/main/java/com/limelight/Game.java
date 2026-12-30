@@ -121,9 +121,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private SpinnerDialog spinner;
     private GbLoading gbLoading;
     private GbHud gbHud;
-    private volatile GbAdapt gbAdapt; // null: adaptive quality is off
-    private int gbAdaptTarget;
-    private long gbHistId = -2; // the history session this stream writes; -2 = none (handed over or not started)
     private final android.os.Handler gbHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private KeyEvent gbSelectDown;     // Select held: short press goes to the PC, long press opens the bar menu
     private boolean gbSelectMenuOpened;
@@ -230,15 +227,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
-        android.content.SharedPreferences gbPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
-        String gbGame = getIntent().getStringExtra(EXTRA_APP_NAME), gbPc = getIntent().getStringExtra(EXTRA_PC_UUID);
-        GbProfiles.apply(gbPrefs, gbPc, gbGame, prefConfig); // this game's own resolution and FPS, if it has them
-        String gbQ = GbProfiles.quality(gbPrefs, gbPc, gbGame, gbPrefs.getString(GB_QUALITY, "auto"));
-        gbApplyQuality(prefConfig, gbQ, ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
-        gbAdaptTarget = prefConfig.bitrate;
-        int gbAdapted = getIntent().getIntExtra(GB_ADAPT_KBPS, 0); // a lower bitrate picked by GbAdapt before reopening
-        if (gbAdapted > 0 && gbAdapted < prefConfig.bitrate) prefConfig.bitrate = gbAdapted;
-        if (gbQ.equals("auto") && gbPrefs.getBoolean(GB_ADAPT, true)) gbAdapt = new GbAdapt(gbAdaptTarget, prefConfig.bitrate);
+        gbApplyQuality(prefConfig, android.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(GB_QUALITY, "auto"),
+                ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered());
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         // Enter landscape unless we're on a square screen
@@ -1077,7 +1067,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        GbHistory.end(gbHistId);
         if (gbLoading != null) {
             gbLoading.dismiss();
         }
@@ -1135,7 +1124,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             virtualController.hide();
         }
 
-        boolean gbKeep = connected && !isFinishing(); // minimized or screen locked mid-game: reopen when back
         if (conn != null) {
             int videoFormat = decoderRenderer.getActiveVideoFormat();
 
@@ -1194,34 +1182,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
         }
 
-        if (gbKeep) {
-            gbAwaySince = android.os.SystemClock.uptimeMillis();
-            GbHistory.event("segundo plano");
-            if (gbHud != null) gbHud.stop(); // no polling the PC while away; the reopened stream has its own
-            gbIdle.postDelayed(gbIdleEnd, GB_IDLE_MS);
-            return;
-        }
         finish();
     }
-
-    // Back from the background: the stream reopens on the same game (it kept running on the PC).
-    @Override
-    protected void onRestart() {
-        super.onRestart();
-        if (gbAwaySince == 0) return;
-        gbIdle.removeCallbacks(gbIdleEnd);
-        gbAwaySince = 0;
-        gbReopen(-1, 0, 0);
-    }
-
-    static final long GB_IDLE_MS = 10 * 60_000; // away longer than this: back to the games list (the game stays open on the PC)
-    private long gbAwaySince;
-    private final Handler gbIdle = new Handler(android.os.Looper.getMainLooper());
-    private final Runnable gbIdleEnd = () -> {
-        GbHistory.event("encerrada por inatividade");
-        gbAwaySince = 0;
-        finish();
-    };
 
     private void setInputGrabState(boolean grab) {
         // Grab/ungrab the mouse cursor
@@ -2384,10 +2346,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     spinner = null;
                 }
 
-                if (!displayedFailureDialog && getIntent().getIntExtra(GB_RETRY, 0) > 0 && gbRetry()) {
-                    displayedFailureDialog = true;
-                    return;
-                }
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;
                     LimeLog.severe(stage + " failed: " + errorCode);
@@ -2433,12 +2391,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 // Ungrab input
                 setInputGrabState(false);
 
-                if (!displayedFailureDialog && errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION && gbRetry()) {
-                    displayedFailureDialog = true;
-                    LimeLog.warning("Connection terminated: " + errorCode + ", reconnecting");
-                    stopConnection();
-                    return;
-                }
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;
                     LimeLog.severe("Connection terminated: " + errorCode);
@@ -2551,12 +2503,6 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
-                gbConnectedAt = android.os.SystemClock.uptimeMillis();
-                getIntent().removeExtra(GB_RETRY);
-                int vf = decoderRenderer.getActiveVideoFormat();
-                gbHistId = GbHistory.begin(Game.this, getIntent().getStringExtra(EXTRA_APP_NAME), prefConfig.width, prefConfig.height, prefConfig.fps, prefConfig.bitrate,
-                        (vf & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : (vf & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264",
-                        com.limelight.utils.NetHelper.isMobileData(Game.this) ? "Dados móveis" : "Wi-Fi");
 
                 // The activity state could have changed before our runnable was scheduled
                 if (isFinishing() || isDestroyed()) {
@@ -2819,7 +2765,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
     static final String[] GB_FPS = {"60", "90", "120"};
-    static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch", GB_ADAPT = "gb_adapt", GB_ADAPT_KBPS = "gb_adapt_kbps";
+    static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch";
     static final String[] GB_Q = {"auto", "high", "medium", "low"};
     static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
 
@@ -2878,42 +2824,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     // Applies new image settings right away: ends this stream and opens it again (the game keeps running on the PC).
     private void gbReconnect() {
         Toast.makeText(this, "Aplicando… a imagem volta em instantes", Toast.LENGTH_SHORT).show();
-        gbReconnect(0); // new settings: adaptive quality starts again from them
-    }
-
-    private void gbReconnect(int adaptKbps) {
-        gbReopen(adaptKbps, 0, 0);
-    }
-
-    static final String GB_RETRY = "gb_retry";
-    private long gbConnectedAt;
-
-    /** The stream dropped: reopens it, at most 3 times in a row, if it had been playing; false = show the error as before. */
-    private boolean gbRetry() {
-        int retry = getIntent().getIntExtra(GB_RETRY, 0);
-        boolean wasPlaying = retry > 0 || gbConnectedAt != 0 && android.os.SystemClock.uptimeMillis() - gbConnectedAt > 5000;
-        if (!wasPlaying || retry >= 3 || isFinishing()) return false;
-        Toast.makeText(this, "A conexão caiu. Reconectando… (" + (retry + 1) + " de 3)", Toast.LENGTH_LONG).show();
-        GbHistory.event("conexão caiu, tentativa " + (retry + 1));
-        gbReopen(-1, retry + 1, 2000L * (retry + 1));
-        return true;
-    }
-
-    // adaptKbps: >0 use it, 0 drop it, -1 keep what this stream had. retry: how many reconnects in a row so far.
-    private void gbReopen(int adaptKbps, int retry, long delayMs) {
         final Intent again = new Intent(getIntent());
-        GbHistory.resumeNext = true; // the reopened stream goes on with this history session
-        gbHistId = -2;
-        if (adaptKbps > 0) again.putExtra(GB_ADAPT_KBPS, adaptKbps);
-        else if (adaptKbps == 0) again.removeExtra(GB_ADAPT_KBPS);
-        if (retry > 0) again.putExtra(GB_RETRY, retry);
-        else again.removeExtra(GB_RETRY);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
-        Runnable reopen = () -> new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+        Runnable reopen = () -> runOnUiThread(() -> {
             startActivity(again);
             overridePendingTransition(0, 0);
             finish();
-        }, delayMs);
+        });
         if (connecting || connected) stopConnection(reopen);
         else reopen.run();
     }
@@ -2926,6 +2843,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         String q = gp.getString(GB_QUALITY, "auto");
         int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
         GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
+        s.action("Continuar jogando", null, null).icon(R.drawable.gb_i_play);
         s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
             int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
             if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
@@ -2959,7 +2877,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             GbSheet t = new GbSheet(this, "Barra de desempenho", "O que aparece");
             for (int i = 0; i < GbHud.KEYS.length; i++) {
                 final String key = GbHud.KEYS[i];
-                t.toggle(GbHud.LABELS[i], GbHud.shown(gp, key), on -> {
+                t.toggle(GbHud.LABELS[i], gp.getBoolean(key, true), on -> {
                     gp.edit().putBoolean(key, on).apply();
                     if (gbHud != null) gbHud.refreshVisibility();
                 });
@@ -2977,13 +2895,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         s.sub("Qualidade", GB_Q_LABEL[qi].replaceAll(" \\(.*", ""), () ->
                 GbSheet.choose(this, "Qualidade da transmissão", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
                         GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } })).icon(R.drawable.gb_i_signal);
-        if (q.equals("auto")) s.toggle("Ajuste automático", gp.getBoolean(GB_ADAPT, true), "Baixa se a rede piorar", "Desligado", on -> {
-            gp.edit().putBoolean(GB_ADAPT, on).apply();
-            gbAdapt = on ? new GbAdapt(gbAdaptTarget, prefConfig.bitrate) : null;
-        }).icon(R.drawable.gb_i_signal);
         s.action("Voltar aos jogos", "Este fica aberto", this::finish).icon(R.drawable.gb_i_back);
         s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
-        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_power);
         s.show();
     }
 
@@ -2996,67 +2909,28 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.
     private void gbQuitGame() {
+        android.content.Intent in = getIntent();
         GbSheet.confirm(this, "Fechar o jogo?", "O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.", "Fechar o jogo", () -> {
             Toast.makeText(this, "Fechando o jogo…", Toast.LENGTH_SHORT).show();
-            new Thread(this::gbQuitOnPc).start();
-            finish();
-        });
-    }
-
-    // Closes the game, then asks PRO2SIR on the PC to shut Windows down (it waits 20 s, so the game closes first).
-    private void gbQuitAndShutdown() {
-        android.content.Context app = getApplicationContext();
-        GbSheet.confirm(this, "Desligar o PC?", "O jogo é fechado e o Windows desliga em 20 segundos. O que não foi salvo dentro do jogo se perde.", "Sair e desligar", () -> {
-            Toast.makeText(this, "Fechando o jogo e desligando o PC…", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
-                gbQuitOnPc();
-                boolean ok = GbHud.set("shutdown", true);
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app,
-                        ok ? "O PC desliga em 20 segundos." : "O jogo fechou, mas o PC não aceitou desligar. Desligue por lá.", Toast.LENGTH_LONG).show());
+                try {
+                    X509Certificate cert = null;
+                    byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
+                    if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                            .generateCertificate(new java.io.ByteArrayInputStream(der));
+                    new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
+                            in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
+                            PlatformBinding.getCryptoProvider(this)).quitApp();
+                } catch (Exception e) {
+                    LimeLog.warning("PRO2SIR quit: " + e);
+                }
             }).start();
             finish();
         });
     }
 
-    private void gbQuitOnPc() {
-        android.content.Intent in = getIntent();
-        try {
-            X509Certificate cert = null;
-            byte[] der = in.getByteArrayExtra(EXTRA_SERVER_CERT);
-            if (der != null) cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new java.io.ByteArrayInputStream(der));
-            new NvHTTP(new ComputerDetails.AddressTuple(in.getStringExtra(EXTRA_HOST), in.getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT)),
-                    in.getIntExtra(EXTRA_HTTPS_PORT, 0), in.getStringExtra(EXTRA_UNIQUEID), cert,
-                    PlatformBinding.getCryptoProvider(this)).quitApp();
-        } catch (Exception e) {
-            LimeLog.warning("PRO2SIR quit: " + e);
-        }
-    }
-
-    @Override
-    public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs, float lossPct, int rxKbps) {
-        if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs, lossPct, rxKbps);
-        GbHistory.sample(fps, onePercentLow, pingMs, lossPct, rxKbps);
-        GbAdapt a = gbAdapt;
-        if (a != null && connected) {
-            int kbps = a.step(android.os.SystemClock.uptimeMillis(), lossPct, pingMs, fps, prefConfig.fps, rxKbps);
-            if (kbps > 0) runOnUiThread(() -> gbAdaptTo(kbps));
-        }
-    }
-
-    @Override
-    public void onGbFrameTimes(float[] ms) {
-        if (gbHud != null) gbHud.onFrameTimes(ms);
-    }
-
-    // GbAdapt asked for another bitrate: the stream reopens with it (the game keeps running on the PC).
-    private void gbAdaptTo(int kbps) {
-        if (isFinishing() || gbAdapt == null) return;
-        String mbps = String.format(java.util.Locale.ROOT, "%.0f Mbps", kbps / 1000f);
-        Toast.makeText(this, kbps < prefConfig.bitrate ? "Conexão instável: qualidade baixa para " + mbps : "Conexão melhorou: qualidade sobe para " + mbps,
-                Toast.LENGTH_LONG).show();
-        GbHistory.event("qualidade " + mbps);
-        gbReconnect(kbps >= gbAdaptTarget ? 0 : kbps);
+    public void onGbStats(float fps, float onePercentLow, int pingMs, int latencyMs) {
+        if (gbHud != null) gbHud.onStats(fps, onePercentLow, pingMs, latencyMs);
     }
 
     @Override

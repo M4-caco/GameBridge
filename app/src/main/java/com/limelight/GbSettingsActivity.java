@@ -33,13 +33,13 @@ import com.limelight.utils.UiHelper;
 public class GbSettingsActivity extends Activity {
     // Moonlight preference keys (see PreferenceConfiguration)
     private static final String RES = "list_resolution", FPS = "list_fps", BITRATE = "seekbar_bitrate_kbps",
-            PACING = "frame_pacing";
+            PACING = "frame_pacing", HOST_AUDIO = "checkbox_host_audio";
     static final String SHOW_HIDDEN = "gb_show_hidden";
 
-    private static final int IMAGE = 0, SPEED = 1, BAR = 2, PAD = 3, MONITOR = 4, LIGHTS = 5, HIDDEN = 6, AWAY = 7, ABOUT = 8;
-    private static final String[] NAMES = {"Imagem", "Desempenho", "Barra no jogo", "Controles",
+    private static final int IMAGE = 0, SPEED = 1, SOUND = 2, BAR = 3, PAD = 4, MONITOR = 5, LIGHTS = 6, HIDDEN = 7, AWAY = 8, ABOUT = 9;
+    private static final String[] NAMES = {"Imagem", "Desempenho", "Som", "Barra no jogo", "Controles",
             "Manter monitor ligado", "Luzes do PC", "Jogos ocultos", "Fora de casa", "Sobre"};
-    private static final int[] ICONS = {R.drawable.gb_i_image, R.drawable.gb_i_speed, R.drawable.gb_i_bar, R.drawable.gb_i_pad,
+    private static final int[] ICONS = {R.drawable.gb_i_image, R.drawable.gb_i_speed, R.drawable.gb_i_sound, R.drawable.gb_i_bar, R.drawable.gb_i_pad,
             R.drawable.gb_i_monitor, R.drawable.gb_i_light, R.drawable.gb_i_eye, R.drawable.gb_i_away, R.drawable.gb_i_about};
     private static final String AWAY_PAGE = "gb_away"; // extra: open straight on "Fora de casa"
     static final String REMOTE_ADDR = "gb_remote_addr"; // typed address of the home PC for playing away from home
@@ -101,7 +101,6 @@ public class GbSettingsActivity extends Activity {
             lp.setMargins(px(5), px(5), px(5), px(5));
             line.addView(tiles[i], lp);
         }
-        for (int i = NAMES.length; i % 5 != 0; i++) line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1)); // last row keeps the tile size
 
         page = new ScrollView(this);
         page.setVerticalScrollBarEnabled(false);
@@ -178,6 +177,7 @@ public class GbSettingsActivity extends Activity {
     // Two-state tiles change right here; the others open their page.
     private void pick(int i) {
         switch (i) {
+            case SOUND: prefs.edit().putBoolean(HOST_AUDIO, !prefs.getBoolean(HOST_AUDIO, false)).apply(); break;
             case HIDDEN: prefs.edit().putBoolean(SHOW_HIDDEN, !prefs.getBoolean(SHOW_HIDDEN, false)).apply(); break;
             case MONITOR: tellPc("keep"); return;
             case LIGHTS: tellPc("night"); return;
@@ -215,6 +215,7 @@ public class GbSettingsActivity extends Activity {
         String[] v = {
                 (prefs.getString(RES, "1920x1080").startsWith("1280") ? "720p" : "1080p") + " · " + fps + " FPS",
                 pacing.equals("balanced") ? "Equilibrado" : pacing.equals("smoothness") ? "Mais suave" : "Menor atraso",
+                prefs.getBoolean(HOST_AUDIO, false) ? "No celular e no PC" : "Só no celular",
                 prefs.getBoolean(GbHud.ON, true) ? "Ligada" : "Desligada",
                 prefs.getString(Game.GB_TOUCH, "direct").equals("trackpad") ? "Toque: touchpad" : "Toque: direto",
                 pc == null ? "PC não encontrado" : pc.optBoolean("keep") ? "Ligado" : "Desliga no jogo",
@@ -222,7 +223,7 @@ public class GbSettingsActivity extends Activity {
                 prefs.getBoolean(SHOW_HIDDEN, false) ? "Aparecendo" : "Escondidos",
                 away.isEmpty() ? "Automático" : away,
                 "Versão " + GbUpdater.currentBuild()};
-        boolean[] on = {false, false, false, false, pc != null && pc.optBoolean("keep"), pc != null && pc.optBoolean("night"), prefs.getBoolean(SHOW_HIDDEN, false), false, false};
+        boolean[] on = {false, false, false, false, false, pc != null && pc.optBoolean("keep"), pc != null && pc.optBoolean("night"), prefs.getBoolean(SHOW_HIDDEN, false), false, false};
         for (int i = 0; i < v.length; i++) {
             TextView t = (TextView) tiles[i].getTag();
             t.setText(v[i]);
@@ -286,10 +287,9 @@ public class GbSettingsActivity extends Activity {
                 section("O que aparece");
                 for (int i = 0; i < GbHud.KEYS.length; i++) {
                     final String key = GbHud.KEYS[i];
-                    toggle(GbHud.LABELS[i], null, GbHud.shown(prefs, key), on -> prefs.edit().putBoolean(key, on).apply());
+                    toggle(GbHud.LABELS[i], null, prefs.getBoolean(key, true), on -> prefs.edit().putBoolean(key, on).apply());
                 }
                 note("Durante o jogo isso também muda no menu do jogo (Voltar, Guide ou segure Select). A temperatura da CPU precisa do LibreHardwareMonitor no PC.");
-                button("Histórico de jogo", () -> GbHistory.show(this));
                 break;
             case PAD:
                 String touch = prefs.getString(Game.GB_TOUCH, "direct");
@@ -304,7 +304,6 @@ public class GbSettingsActivity extends Activity {
                 info("Menu durante o jogo", "Voltar, Guide ou segure Select");
                 info("Fundo e logo de cada jogo", "Y no jogo → Personalizar");
                 info("Ver outra tela do PC", "Menu do jogo → Trocar de tela");
-                button("Testar controles conectados", () -> startActivity(new Intent(this, GbPadsActivity.class)));
                 break;
             case AWAY:
                 note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");

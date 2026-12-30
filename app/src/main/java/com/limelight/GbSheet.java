@@ -357,9 +357,9 @@ public final class GbSheet {
         }
         LinearLayout r = new LinearLayout(act);
         r.setOrientation(LinearLayout.VERTICAL);
-        r.setGravity(Gravity.TOP); // icons and labels line up across a row whatever the text length
-        r.setMinimumHeight(px(112)); // fits icon, two label lines and one value line: every row the same height
-        r.setPadding(px(13), px(12), px(9), px(8));
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(px(76));
+        r.setPadding(px(13), px(9), px(9), px(9));
         r.setFocusable(true);
         r.setClickable(true);
         r.setOnClickListener(click);
@@ -374,13 +374,13 @@ public final class GbSheet {
         if (color == DANGER) icon.setColorFilter(DANGER);
         icon.setVisibility(View.GONE);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(26), px(26));
-        ilp.bottomMargin = px(6);
+        ilp.bottomMargin = px(7);
         r.addView(icon, ilp);
         TextView l = text(label, 14, true, color);
         l.setMaxLines(2);
         r.addView(l);
         TextView v = text(value == null ? "" : value, 12, false, DIM);
-        v.setMaxLines(1);
+        v.setMaxLines(2);
         v.setVisibility(value == null ? View.GONE : View.VISIBLE);
         r.addView(v);
         rows.add(r);

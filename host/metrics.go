@@ -44,8 +44,6 @@ type Metrics struct {
 	KeepMonitors bool   `json:"keep"`
 	Night        bool   `json:"night"`
 	Nonce        string `json:"nonce,omitempty"`
-	// The phone may offer "Sair e desligar o PC".
-	CanShutdown bool `json:"canShutdown"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -113,7 +111,6 @@ func metricsHandler(token string, playing func() *Playing, state func() (keep, n
 		m.WAN, m.IPv6, m.Playing = rem.Usable(), rem.IPv6, playing()
 		m.KeepMonitors, m.Night = state()
 		m.Nonce = nonce
-		m.CanShutdown = canShutdown
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})
@@ -127,12 +124,6 @@ func (a *App) phoneSet(what string, on bool) error {
 		return a.SetKeepMonitors(on)
 	case "night":
 		return a.SetNight(on, n.Profile, n.Restore)
-	case "shutdown":
-		if !on {
-			return nil
-		}
-		log.Printf("celular: desligar o PC")
-		return shutdownOnce(&a.poweredOff, powerOff)
 	}
 	return errors.New("ajuste desconhecido")
 }

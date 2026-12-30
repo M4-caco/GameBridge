@@ -1021,8 +1021,6 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         boolean ownBg = GbArt.hasCustom(this, name, false), ownLogo = GbArt.hasCustom(this, name, true);
         s.sub("Fundo", ownBg ? "Seu" : "Automático", () -> gbArtChoice(app, false)).icon(R.drawable.gb_i_image);
         s.sub("Logo", ownLogo ? "Sua" : "Automática", () -> gbArtChoice(app, true)).icon(R.drawable.gb_i_logo);
-        s.sub("Perfil deste jogo", GbProfiles.has(android.preference.PreferenceManager.getDefaultSharedPreferences(this), uuidString, name) ? "Próprio" : "Geral",
-                () -> GbProfiles.edit(this, uuidString, name, null)).icon(R.drawable.gb_i_cog);
         if (!running || app.isHidden) {
             s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
         }

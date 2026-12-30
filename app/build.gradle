@@ -159,7 +159,6 @@ android {
     lint {
         disable 'MissingTranslation'
         lintConfig file('lint.xml')
-        if (project.hasProperty('gbApiCheck')) checkOnly 'NewApi' // CI: only calls that would crash below Android's minSdk
     }
 
     bundle {
@@ -256,6 +255,4 @@ dependencies {
     implementation 'com.github.cgutman:ShieldControllerExtensions:1.0.1'
 
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
-
-    testImplementation 'junit:junit:4.13.2' // plain JVM tests of the pure logic (app/src/test)
 }
