@@ -159,6 +159,7 @@ android {
     lint {
         disable 'MissingTranslation'
         lintConfig file('lint.xml')
+        if (project.hasProperty('gbApiCheck')) checkOnly 'NewApi' // CI: only calls that would crash below Android's minSdk
     }
 
     bundle {

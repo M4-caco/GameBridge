@@ -30,7 +30,8 @@ final class GbProfiles {
     }
 
     static boolean has(SharedPreferences p, String pcUuid, String game) {
-        return !String.join("", get(p, pcUuid, game)).isEmpty();
+        String[] v = get(p, pcUuid, game);
+        return !(v[0] + v[1] + v[2]).isEmpty();
     }
 
     /** The resolution and FPS the stream uses: the profile's where it has one, else the general setting. */
@@ -57,7 +58,7 @@ final class GbProfiles {
     }
 
     private static void put(SharedPreferences p, String pcUuid, String game, String[] prof) {
-        String v = String.join(";", prof);
+        String v = prof[0] + ";" + prof[1] + ";" + prof[2];
         if (v.equals(";;")) p.edit().remove(key(pcUuid, game)).apply();
         else p.edit().putString(key(pcUuid, game), v).apply();
     }

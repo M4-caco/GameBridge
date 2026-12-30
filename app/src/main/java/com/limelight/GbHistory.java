@@ -103,7 +103,11 @@ final class GbHistory {
 
     static JSONArray read(Context c) {
         try {
-            byte[] b = java.nio.file.Files.readAllBytes(file(c).toPath());
+            File f = file(c);
+            byte[] b = new byte[(int) f.length()];
+            try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f))) {
+                in.readFully(b);
+            }
             return new JSONArray(new String(b, StandardCharsets.UTF_8));
         } catch (Exception e) {
             return new JSONArray();
@@ -112,7 +116,9 @@ final class GbHistory {
 
     private static void write(Context c, JSONArray a) throws java.io.IOException {
         File f = file(c), tmp = new File(f.getPath() + ".tmp");
-        java.nio.file.Files.write(tmp.toPath(), a.toString().getBytes(StandardCharsets.UTF_8));
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) { // java.nio.file needs Android 8
+            out.write(a.toString().getBytes(StandardCharsets.UTF_8));
+        }
         if (!tmp.renameTo(f)) throw new java.io.IOException("rename");
     }
 

@@ -58,6 +58,9 @@ jobs:
           GB_BUILD: ${{ github.run_number }}
         run: ./gradlew assembleNonRootDebug testNonRootDebugUnitTest
 
+      - name: APIs novas protegidas (Android 5 em diante)
+        run: ./gradlew lintNonRootDebug -PgbApiCheck
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
