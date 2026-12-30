@@ -37,7 +37,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     private final ControllerHandler handler;
     private final PreferenceConfiguration config;
     private final boolean watch;
-    private final Runnable openMenu;
+    private final Runnable openMenu, keyboard;
     private final SharedPreferences prefs;
     private final InputManager input;
     private final GbPadLogic logic = new GbPadLogic();
@@ -55,6 +55,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     private final short[] sticks = new short[4];
     private int lastFlags, lastPressed, pressed, flags;
     private boolean drewStick;
+    private long threeAt = -1; // 3 fingers came down at this time: a quick tap with them opens the keyboard, as on the game
     private short lastLx, lastLy, lastRx, lastRy;
     private byte lastLt, lastRt;
 
@@ -66,12 +67,13 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     private final RectF oval = new RectF();
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
-    GbTouchPad(Context c, ControllerHandler handler, PreferenceConfiguration config, boolean watch, Runnable openMenu) {
+    GbTouchPad(Context c, ControllerHandler handler, PreferenceConfiguration config, boolean watch, Runnable openMenu, Runnable keyboard) {
         super(c);
         this.handler = handler;
         this.config = config;
         this.watch = watch;
         this.openMenu = openMenu;
+        this.keyboard = keyboard;
         dp = c.getResources().getDisplayMetrics().density;
         prefs = PreferenceManager.getDefaultSharedPreferences(c);
         input = (InputManager) c.getSystemService(Context.INPUT_SERVICE);
@@ -331,7 +333,20 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_CANCEL) {
+            threeAt = -1;
             releaseAll();
+            return true;
+        }
+        if (threeAt >= 0) { // the 3-finger gesture owns every finger until they all lift
+            if (a == MotionEvent.ACTION_UP) {
+                if (e.getEventTime() - threeAt < 300) keyboard.run(); // Game's THREE_FINGER_TAP_THRESHOLD
+                threeAt = -1;
+            }
+            return true;
+        }
+        if (a == MotionEvent.ACTION_POINTER_DOWN && e.getPointerCount() == 3 && full()) {
+            threeAt = e.getEventTime();
+            releaseAll(); // what the first two fingers pressed is let go
             return true;
         }
         float minHalf = 24 * dp / unit;

@@ -527,7 +527,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // PRO2SIR on-screen controller; in "Desligado" it is only a small PRO2SIR button that opens the game menu
         FrameLayout padRoot = (FrameLayout) streamView.getParent();
-        gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu);
+        gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu,
+                this::toggleKeyboard);
         padRoot.addView(gbPad, padRoot.indexOfChild(streamView) + 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
