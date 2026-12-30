@@ -19,6 +19,7 @@ final class GbLoading {
     private final TextView status;
     private final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
     private final float dp;
+    java.util.function.BooleanSupplier padShown; // the controller on the screen is showing (Game sets it)
 
     GbLoading(Activity a, String game) {
         dialog = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
@@ -106,16 +107,21 @@ final class GbLoading {
 
     void hide() {
         if (!dialog.isShowing()) return;
-        root.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction(() -> { dismiss(); keyboardTipOnce(); });
+        root.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction(() -> { dismiss(); tipOnce(); });
     }
 
-    // The first game image ever on this phone: one hint that 3 fingers open the keyboard (also in Configurações › Controles e toque).
-    private void keyboardTipOnce() {
+    // The first game image ever on this phone: one hint. With the controller on the screen, where the menu and the sticks
+    // are (as the Link's); else that 3 fingers open the keyboard (also in Configurações › Controles e toque).
+    private void tipOnce() {
         android.content.Context c = dialog.getContext();
         android.content.SharedPreferences p = android.preference.PreferenceManager.getDefaultSharedPreferences(c);
-        if (p.getBoolean("gb_tip_keyboard", false) || !c.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) return;
-        p.edit().putBoolean("gb_tip_keyboard", true).apply();
-        android.widget.Toast.makeText(c, "Dica: toque com 3 dedos na tela para abrir o teclado.", android.widget.Toast.LENGTH_LONG).show();
+        if (!c.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) return;
+        boolean pad = padShown != null && padShown.getAsBoolean();
+        String key = pad ? "gb_tip_pad" : "gb_tip_keyboard";
+        if (p.getBoolean(key, false)) return;
+        p.edit().putBoolean(key, true).apply();
+        android.widget.Toast.makeText(c, pad ? "O botão do PRO2SIR, embaixo no meio, abre o menu. Os analógicos aparecem onde você encostar o dedo."
+                : "Dica: toque com 3 dedos na tela para abrir o teclado.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     void dismiss() {

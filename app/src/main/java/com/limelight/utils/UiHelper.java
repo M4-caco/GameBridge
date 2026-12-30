@@ -258,7 +258,7 @@ public class UiHelper {
     }
 
     public static void displayDeletePcConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
-        com.limelight.GbSheet.confirm(parent, "Remover " + computer.name + "?", "O celular esquece este PC. Para usar de novo, pareie pelo QR code.",
-                "Remover", onYes != null ? onYes : () -> {}, onNo);
+        com.limelight.GbSheet.confirm(parent, "Esquecer " + computer.name + "?", "O celular esquece este PC, e o PC tira o celular da lista dele. Para usar de novo, pareie pelo QR code.",
+                "Esquecer", onYes != null ? onYes : () -> {}, onNo);
     }
 }

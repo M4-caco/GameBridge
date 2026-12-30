@@ -51,6 +51,8 @@ type Metrics struct {
 	Dialog string `json:"dialog,omitempty"`
 	// Minutes a game left open with nobody playing stays before the PC closes it; -1 = never.
 	AwayMin int `json:"awayMin"`
+	// This PC's PRO2SIR version (the same the Link's welcome has), for "Versão do PC" in the phone's Sobre.
+	Version string `json:"v"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -121,6 +123,7 @@ func metricsHandler(token string, playing func() *Playing, state func() (keep, n
 		m.Nonce = nonce
 		m.CanShutdown = canShutdown
 		m.AwayMin = int(awayMinutes.Load())
+		m.Version = version
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(m)
 	})

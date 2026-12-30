@@ -332,7 +332,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 gbInsetBottom = in.getSystemWindowInsetBottom();
                 findViewById(R.id.gb_topbar).setPadding(gbDp(36) + l, gbDp(18) + t, gbDp(36) + r, 0);
                 findViewById(R.id.gb_info).setPadding(gbDp(36) + l, t, 0, 0);
-                findViewById(R.id.gb_hints).setPadding(0, 0, gbDp(36) + r, gbDp(14) + gbInsetBottom);
+                findViewById(R.id.gb_hints).setPadding(0, 0, gbDp(28) + r, gbDp(8) + gbInsetBottom);
                 findViewById(R.id.gb_carousel).setPadding(l, 0, r, 0);
                 gbLayoutCarousel(false);
                 return in;
@@ -833,22 +833,21 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return swipe.onTouchEvent(e);
             }
         });
-        // The hints double as touch buttons
-        ((View) findViewById(R.id.gb_play).getParent()).setOnClickListener(null);
-        findViewById(R.id.gb_play).setOnClickListener(new View.OnClickListener() {
+        // The hints double as touch buttons (the whole badge + text)
+        findViewById(R.id.gb_playBtn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 gbLaunch();
             }
         });
-        findViewById(R.id.gb_opts).setOnClickListener(new View.OnClickListener() {
+        findViewById(R.id.gb_optsBtn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 gbOptions();
             }
         });
         findViewById(R.id.gb_settings).setOnClickListener(v -> gbAction(GB_SETTINGS_ID, null, null));
-        findViewById(R.id.gb_settingsHint).setOnClickListener(v -> gbAction(GB_SETTINGS_ID, null, null));
+        findViewById(R.id.gb_settingsBtn).setOnClickListener(v -> gbAction(GB_SETTINGS_ID, null, null));
         findViewById(R.id.gb_closeHint).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

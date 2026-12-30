@@ -167,7 +167,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             public void onClick(View v) {
                 new IntentIntegrator(PcView.this)
                         .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                        .setPrompt("No PC: PRO2SIR › Início › Gerar QR code")
+                        .setPrompt("No PC: PRO2SIR › Início › Conectar um aparelho › Android")
                         .setBeepEnabled(false)
                         .setOrientationLocked(false)
                         .initiateScan();
@@ -533,6 +533,32 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         startActivity(i);
     }
 
+    // Esquecer este PC: the PC is asked to drop this phone (Moonlight's unpair), then the phone forgets it. A PC that
+    // doesn't do it (offline, or a streaming service without unpair) is still forgotten here; the toast says where to finish.
+    private void gbForget(ComputerDetails d) {
+        final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
+        new Thread(() -> {
+            boolean told = false;
+            if (d.state == ComputerDetails.State.ONLINE && d.activeAddress != null && d.pairState == PairState.PAIRED) {
+                try {
+                    NvHTTP http = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(d), d.httpsPort, binder.getUniqueId(),
+                            d.serverCert, PlatformBinding.getCryptoProvider(PcView.this));
+                    http.unpair();
+                    told = http.getPairState() == PairState.NOT_PAIRED;
+                } catch (Exception e) {
+                    LimeLog.warning("PRO2SIR unpair: " + e);
+                }
+            }
+            final boolean ok = told;
+            runOnUiThread(() -> {
+                if (isFinishing() || managerBinder == null) return;
+                removeComputer(d);
+                Toast.makeText(this, ok ? d.name + " foi esquecido." : d.name + " foi esquecido neste celular. Para o PC tirar o celular da lista dele, use Aparelhos e convidados no PRO2SIR do PC.",
+                        Toast.LENGTH_LONG).show();
+            });
+        }).start();
+    }
+
     private void removeComputer(ComputerDetails details) {
         managerBinder.removeComputer(details);
 
@@ -763,8 +789,8 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         }
         s.action("Testar a internet", null, () -> ServerHelper.doNetworkTest(this)).icon(R.drawable.gb_i_signal);
         s.action("Ver detalhes", null, () -> Dialog.displayDialog(this, getResources().getString(R.string.title_details), d.toString(), false)).icon(R.drawable.gb_i_about);
-        s.danger("Remover este PC", () -> UiHelper.displayDeletePcConfirmationDialog(this, d, () -> {
-            if (managerBinder != null) removeComputer(d);
+        s.danger("Esquecer este PC", () -> UiHelper.displayDeletePcConfirmationDialog(this, d, () -> {
+            if (managerBinder != null) gbForget(d);
         }, null)).icon(R.drawable.gb_i_close);
         s.show();
     }

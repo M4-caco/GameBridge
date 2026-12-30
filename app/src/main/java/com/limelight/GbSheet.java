@@ -105,9 +105,11 @@ public final class GbSheet {
         // wrap the rows, but shrink and scroll when they don't fit on screen
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        TextView hints = text("A  Escolher      B  Voltar", 11, true, DIM);
-        hints.setPadding(px(4), px(8), 0, 0);
-        panel.addView(hints);
+        if (GbTouchPad.anyPad()) { // the controller's hints, only with one connected
+            TextView hints = text("A  Escolher      B  Voltar", 11, true, DIM);
+            hints.setPadding(px(4), px(8), 0, 0);
+            panel.addView(hints);
+        }
 
         plp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         plp.topMargin = plp.bottomMargin = px(14);
@@ -371,7 +373,7 @@ public final class GbSheet {
         LinearLayout r = new LinearLayout(act);
         r.setOrientation(LinearLayout.VERTICAL);
         r.setGravity(Gravity.TOP); // icons and labels line up across a row whatever the text length
-        r.setMinimumHeight(px(112)); // fits icon, two label lines and one value line: every row the same height
+        r.setMinimumHeight(px(96)); // icon, a label line and a value line: every row the same height, 2 rows fit 360 dp
         r.setPadding(px(13), px(12), px(9), px(8));
         r.setFocusable(true);
         r.setClickable(true);

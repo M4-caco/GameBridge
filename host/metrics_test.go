@@ -26,8 +26,8 @@ func TestMetricsNeedsToken(t *testing.T) {
 	r.Header.Set("X-GB-Token", "segredo")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"gpuTemp"`) {
-		t.Fatalf("%d %s", w.Code, w.Body)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"gpuTemp"`) || !strings.Contains(w.Body.String(), `"v":"`+version+`"`) {
+		t.Fatalf("%d %s", w.Code, w.Body) // "v": the PC's version, shown in the phone's Sobre
 	}
 	w = httptest.NewRecorder()
 	metricsHandler("", nobody, state, set).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil)) // empty server token never authorizes

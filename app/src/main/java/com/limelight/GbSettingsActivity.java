@@ -37,9 +37,15 @@ public class GbSettingsActivity extends Activity {
             PACING = "frame_pacing", STRETCH = "checkbox_stretch_video", AUDIO = "list_audio_config", DEADZONE = "seekbar_deadzone",
             FLIP = "checkbox_flip_face_buttons", VIBRATE = "checkbox_vibrate_fallback", MULTI = "checkbox_multi_controller";
     static final String SHOW_HIDDEN = "gb_show_hidden";
+    // the real controller's dead zone, the same list as the Link's (7 is Moonlight's default here)
+    static final String[] DEADZONES = {"0", "5", "7", "10", "15", "20"}, DEADZONE_LABEL = {"Nenhuma", "5%", "7%", "10%", "15%", "20%"};
     // The on-screen controller's own preferences (read by GbTouchPad): mode auto|always|off, size s|m|l, alpha 30..80 (int, %)
-    static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha";
+    static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha",
+            PAD_GUIDE = GbTouchPad.GUIDE;
     static final String[] PAD_MODES = {"auto", "always", "off"}, PAD_MODE_LABEL = {"Automático", "Sempre", "Desligado"};
+    static final String[] PAD_SIZES = {"s", "m", "l"}, PAD_SIZE_LABEL = {"Pequeno", "Médio", "Grande"};
+    // the preference is how much the pieces show (opacity, %); the label says how see-through they are, as on the Link
+    static final String[] PAD_ALPHAS = {"80", "60", "45", "30"}, PAD_ALPHA_LABEL = {"Pouca", "Média", "Muita", "Máxima"};
 
     static final int IMAGE = 0, SOUND = 1, PAD = 2, PLAY = 3, PC = 4, ABOUT = 5;
     private static final String[] NAMES = {"Imagem e internet", "Som", "Controles e toque", "Durante o jogo", "Este PC", "Sobre"};
@@ -77,12 +83,24 @@ public class GbSettingsActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundResource(R.drawable.gb_home_bg);
         LinearLayout all = new LinearLayout(this);
-        all.setPadding(px(36), px(22), px(36), px(18));
+        all.setPadding(px(36), px(16), px(36), px(18));
         all.setOrientation(LinearLayout.VERTICAL);
         root.addView(all);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = text("‹  Voltar", 15, true, GbSheet.TEXT); // the same as B / the system's back, for touch
+        back.setGravity(Gravity.CENTER);
+        back.setMinHeight(px(48));
+        back.setPadding(px(14), 0, px(18), 0);
+        GradientDrawable backBg = new GradientDrawable();
+        backBg.setColor(0x33FFFFFF);
+        backBg.setCornerRadius(px(100));
+        back.setBackground(backBg);
+        back.setOnClickListener(v -> onBackPressed());
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(48));
+        backLp.rightMargin = px(16);
+        top.addView(back, backLp);
         SpannableString brand = new SpannableString("PRO2SIR");
         brand.setSpan(new ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
         TextView b = text("", 18, false, GbSheet.TEXT);
@@ -92,7 +110,7 @@ public class GbSettingsActivity extends Activity {
         where = text("", 18, true, GbSheet.DIM);
         top.addView(where);
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM));
+        if (GbTouchPad.anyPad()) top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM)); // only with a controller
         all.addView(top);
 
         FrameLayout body = new FrameLayout(this);
@@ -139,7 +157,7 @@ public class GbSettingsActivity extends Activity {
         return i;
     }
 
-    /** Straight on one group (from the game menu's "Mais…"); B shows the other groups, and B again goes back. */
+    /** Straight on one group (-1: the list of groups, from the game menu's "Mais…"); B shows the groups, and B again goes back. */
     static Intent group(android.content.Context from, String pcUuid, String pcHost, int group) {
         Intent i = new Intent(from, GbSettingsActivity.class).putExtra(GROUP, group);
         if (pcUuid != null && pcHost != null) i.putExtra(PC_UUID, pcUuid).putExtra(PC_HOST, pcHost);
@@ -161,7 +179,7 @@ public class GbSettingsActivity extends Activity {
                         asking = false;
                         boolean found = (m == null) != (pc == null);
                         pc = m;
-                        if (current == PC && found) show(PC); // the PC's switches appear (or go) as it answers
+                        if ((current == PC || current == ABOUT) && found) show(current); // the PC's lines appear (or go) as it answers
                         else values();
                     });
                 }).start();
@@ -274,11 +292,7 @@ public class GbSettingsActivity extends Activity {
         if (hasFocus) UiHelper.gbImmersive(this);
     }
 
-    private static String pct(int v) {
-        return v + "%";
-    }
-
-    private int padAlpha() {
+    static int padAlpha(SharedPreferences prefs) {
         try {
             return prefs.getInt(PAD_ALPHA, 60);
         } catch (ClassCastException e) {
@@ -311,8 +325,8 @@ public class GbSettingsActivity extends Activity {
                         new String[]{"720p", "1080p"}, new String[]{"1280x720", "1920x1080"}, java.util.Arrays.asList("1280x720", "1920x1080").indexOf(res),
                         v -> { applyVideo(prefs, v, null); show(IMAGE); });
                 String fps = prefs.getString(FPS, "120");
-                choice("Taxa de quadros", "Quantas imagens por segundo. 120 FPS aproveita a tela do seu celular; pede Wi-Fi 5 GHz e um PC que rode o jogo a 120.",
-                        new String[]{"60 FPS", "90 FPS", "120 FPS"}, new String[]{"60", "90", "120"}, java.util.Arrays.asList("60", "90", "120").indexOf(fps),
+                choice("FPS", "Quantas imagens por segundo. 120 FPS aproveita a tela do seu celular; pede Wi-Fi 5 GHz e um PC que rode o jogo a 120. 30 FPS gasta menos internet.",
+                        new String[]{"30", "60", "90", "120"}, Game.GB_FPS, java.util.Arrays.asList(Game.GB_FPS).indexOf(fps),
                         v -> { applyVideo(prefs, null, v); show(IMAGE); });
                 int rec = PreferenceConfiguration.getDefaultBitrate(res, fps), kbps = prefs.getInt(BITRATE, rec);
                 String[] rates = {String.valueOf(rec), "10000", "20000", "40000", "80000"};
@@ -326,7 +340,7 @@ public class GbSettingsActivity extends Activity {
                 choice("Formato", "16:9: a imagem inteira, com faixas pretas nos lados. Tela inteira: estica para ocupar a tela toda.",
                         new String[]{"16:9", "Tela inteira"}, new String[]{"0", "1"}, prefs.getBoolean(STRETCH, false) ? 1 : 0,
                         v -> prefs.edit().putBoolean(STRETCH, v.equals("1")).apply());
-                note("Vale a partir do próximo jogo que você abrir. Durante o jogo, o menu do jogo (Voltar, Guide ou segure Select) muda a Qualidade na hora. Um jogo com perfil próprio (Y no jogo → Perfil deste jogo) usa o perfil no lugar destas.");
+                note("Vale a partir do próximo jogo que você abrir. Durante o jogo, o menu do jogo (o botão PRO2SIR da tela, Voltar, Guide ou segure Select) muda a Qualidade na hora. Um jogo com perfil próprio (Y no jogo → Perfil deste jogo) usa o perfil no lugar destas.");
                 break;
             }
             case SOUND: {
@@ -344,19 +358,19 @@ public class GbSettingsActivity extends Activity {
                         v -> prefs.edit().putString(Game.GB_TOUCH, v).apply());
                 info("Teclado", "Toque com 3 dedos");
                 section("Controle na tela");
-                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. Também muda no menu do jogo.",
+                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. O botão PRO2SIR, embaixo no meio, abre o menu do jogo (também com o controle na tela desligado), e lá isto também muda.",
                         PAD_MODE_LABEL, PAD_MODES, java.util.Arrays.asList(PAD_MODES).indexOf(prefs.getString(PAD_MODE, "auto")),
                         v -> prefs.edit().putString(PAD_MODE, v).apply());
-                choice("Tamanho", null, new String[]{"Pequeno", "Médio", "Grande"}, new String[]{"s", "m", "l"},
-                        java.util.Arrays.asList("s", "m", "l").indexOf(prefs.getString(PAD_SIZE, "m")), v -> prefs.edit().putString(PAD_SIZE, v).apply());
-                String[] alphas = {"30", "45", "60", "80"};
-                choice("Transparência", "Quanto o controle aparece sobre o jogo.", new String[]{pct(30), pct(45), pct(60), pct(80)}, alphas,
-                        java.util.Arrays.asList(alphas).indexOf(String.valueOf(padAlpha())), v -> prefs.edit().putInt(PAD_ALPHA, Integer.parseInt(v)).apply());
+                choice("Tamanho", null, PAD_SIZE_LABEL, PAD_SIZES,
+                        java.util.Arrays.asList(PAD_SIZES).indexOf(prefs.getString(PAD_SIZE, "m")), v -> prefs.edit().putString(PAD_SIZE, v).apply());
+                choice("Transparência", "Quanto dá para ver o jogo através do controle.", PAD_ALPHA_LABEL, PAD_ALPHAS,
+                        java.util.Arrays.asList(PAD_ALPHAS).indexOf(String.valueOf(padAlpha(prefs))), v -> prefs.edit().putInt(PAD_ALPHA, Integer.parseInt(v)).apply());
+                toggle("Botão Xbox na tela", "Um botão acima do PRO2SIR que vai para o PC, para jogos que pedem o botão Xbox.",
+                        prefs.getBoolean(PAD_GUIDE, false), on -> prefs.edit().putBoolean(PAD_GUIDE, on).apply());
                 section("Controle");
                 int dz = prefs.getInt(DEADZONE, 7);
-                String[] zones = {"0", "5", "7", "10", "15"};
                 choice("Zona morta dos analógicos", "Quanto o analógico pode mexer sem o jogo ver. Aumente se o personagem anda sozinho.",
-                        new String[]{pct(0), pct(5), pct(7), pct(10), pct(15)}, zones, java.util.Arrays.asList(zones).indexOf(String.valueOf(dz)),
+                        DEADZONE_LABEL, DEADZONES, java.util.Arrays.asList(DEADZONES).indexOf(String.valueOf(dz)),
                         v -> prefs.edit().putInt(DEADZONE, Integer.parseInt(v)).apply());
                 toggle("Inverter A/B e X/Y", "Para controles com os botões no lugar do Nintendo.", prefs.getBoolean(FLIP, false),
                         on -> prefs.edit().putBoolean(FLIP, on).apply());
@@ -372,7 +386,8 @@ public class GbSettingsActivity extends Activity {
                 info("Configurações", "Start (☰) ou engrenagem");
                 info("Área de trabalho do PC", "X");
                 info("Fechar o jogo aberto", "Select (View)");
-                info("Menu durante o jogo", "Voltar, Guide ou segure Select");
+                info("Menu durante o jogo", "Botão PRO2SIR da tela, Voltar, Guide ou segure Select");
+                info("Botão Xbox no PC", "Segure o Guide");
                 info("Teclado durante o jogo", "Toque com 3 dedos");
                 break;
             }
@@ -393,9 +408,18 @@ public class GbSettingsActivity extends Activity {
                     toggle("Manter monitor ligado", "Desligado: durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui.",
                             pc.optBoolean("keep"), on -> tellPc("keep"));
                     toggle("Luzes do PC", "Ligado: as luzes do PC apagam durante o jogo.", pc.optBoolean("night"), on -> tellPc("night"));
+                    if (pc.optBoolean("canShutdown")) button("Desligar o PC", () -> GbSheet.confirm(this, "Desligar o PC?",
+                            "O Windows desliga em 20 segundos. O que não foi salvo nos jogos abertos se perde.", "Desligar", () -> {
+                                android.content.Context app = getApplicationContext();
+                                new Thread(() -> {
+                                    boolean ok = GbHud.set(pcUrl, pcToken, "shutdown", true);
+                                    runOnUiThread(() -> Toast.makeText(app, ok ? "O PC desliga em 20 segundos." : "O PC não aceitou desligar. Desligue por lá.",
+                                            Toast.LENGTH_LONG).show());
+                                }).start();
+                            }));
                 }
                 section("Fora de casa");
-                note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");
+                note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, em Aparelhos e convidados → Jogar fora de casa.");
                 field("Endereço da sua casa", "ex.: 189.45.10.22", prefs.getString(REMOTE_ADDR, ""),
                         v -> prefs.edit().putString(REMOTE_ADDR, v).apply());
                 note("Depois de salvar, volte para a tela inicial: o app tenta esse endereço quando não acha o PC na rede.");
@@ -413,6 +437,10 @@ public class GbSettingsActivity extends Activity {
                 Runnable unlock = () -> { if (!diagnostics) { diagnostics = true; show(ABOUT); } };
                 version.setOnLongClickListener(v -> { unlock.run(); return true; });
                 version.setOnClickListener(v -> { if (++taps[0] >= 5) unlock.run(); }); // without a long press: 5 taps
+                if (pc != null) { // "v" in /metrics: a PC from before it says nothing
+                    String v = pc.optString("v");
+                    info("Versão do PC", v.isEmpty() ? "Antiga: atualize o PRO2SIR no PC" : v);
+                }
                 button("Procurar atualização", () -> GbUpdater.checkNow(this));
                 toggle("Mostrar jogos ocultos", "Os jogos que você ocultou neste celular voltam para a lista.", prefs.getBoolean(SHOW_HIDDEN, false),
                         on -> prefs.edit().putBoolean(SHOW_HIDDEN, on).apply());

@@ -132,6 +132,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         gbSelectMenuOpened = true;
         gbShowGameMenu();
     };
+    private KeyEvent gbGuideDown;      // Guide held: a short press opens the game menu, held over 500 ms it goes to the PC (as the Link)
+    private boolean gbGuideSent;
+    private final Runnable gbGuideLong = () -> {
+        gbGuideSent = true;
+        if (controllerHandler != null && gbGuideDown != null) controllerHandler.handleButtonDown(gbGuideDown);
+    };
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     private boolean connected = false;
@@ -527,7 +533,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // PRO2SIR on-screen controller; in "Desligado" it is only a small PRO2SIR button that opens the game menu
         FrameLayout padRoot = (FrameLayout) streamView.getParent();
-        gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu);
+        gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu,
+                this::toggleKeyboard);
+        if (gbLoading != null) gbLoading.padShown = gbPad::shown;
         padRoot.addView(gbPad, padRoot.indexOfChild(streamView) + 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -1060,6 +1068,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        gbIdle.removeCallbacks(gbIdleEnd); // closed while away (e.g. a shortcut cleared the task): no late "inatividade"
         GbHistory.end(gbHistId);
         if (gbLoading != null) {
             gbLoading.dismiss();
@@ -1195,6 +1204,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         gbIdle.removeCallbacks(gbIdleEnd);
         gbAwaySince = 0;
         gbReopen(-1, 0, 0);
+    }
+
+    // Game is singleTask: a game picked while this one waits in the background (Configurações › Trocar de PC, or PiP)
+    // is handed to this one. Open that one instead (finish first, so a new Game starts).
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        gbAwaySince = 0;
+        gbIdle.removeCallbacks(gbIdleEnd);
+        displayedFailureDialog = true;
+        Runnable next = () -> gbIdle.post(() -> {
+            finish();
+            startActivity(intent);
+            overridePendingTransition(0, 0);
+        });
+        if (connecting || connected) stopConnection(next);
+        else next.run();
     }
 
     static final long GB_IDLE_MS = 10 * 60_000; // away longer than this: back to the games list (the game stays open on the PC)
@@ -1386,9 +1412,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public boolean handleKeyDown(KeyEvent event) {
         if (gbPad != null) gbPad.physicalKey(event.getDevice()); // auto: a controller button hides the screen one
-        // PRO2SIR: the Guide/home button opens the game menu instead of going to the PC
+        // PRO2SIR: the Guide/home button opens the game menu when tapped; held, it goes to the PC (see handleKeyUp)
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (event.getRepeatCount() == 0) gbShowGameMenu();
+            if (event.getRepeatCount() == 0) {
+                gbGuideDown = event;
+                gbGuideSent = false;
+                gbHandler.postDelayed(gbGuideLong, 500);
+            }
             return true;
         }
         // PRO2SIR: hold Select (the button with two squares) to open the game menu
@@ -1487,6 +1517,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public boolean handleKeyUp(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
+            gbHandler.removeCallbacks(gbGuideLong);
+            if (gbGuideDown == null) return true; // its press came before this screen
+            gbGuideDown = null;
+            if (!gbGuideSent) gbShowGameMenu();
+            else if (controllerHandler != null) controllerHandler.handleButtonUp(event);
             return true;
         }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && gbSelectDown != null) {
@@ -2853,7 +2888,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     static final String[] GB_RES = {"1280x720", "1920x1080"};
     static final String[] GB_RES_LABEL = {"720p (leve, menos Wi-Fi)", "1080p (nítida)"};
-    static final String[] GB_FPS = {"60", "90", "120"};
+    static final String[] GB_FPS = {"30", "60", "90", "120"}, GB_FPS_LABEL = {"30 FPS (leve)", "60 FPS", "90 FPS", "120 FPS (mais suave)"};
     static final String GB_QUALITY = "gb_quality", GB_TOUCH = "gb_touch", GB_ADAPT = "gb_adapt", GB_ADAPT_KBPS = "gb_adapt_kbps";
     static final String[] GB_Q = {"auto", "high", "medium", "low"};
     static final String[] GB_Q_LABEL = {"Automática (leve no 4G/5G)", "Alta", "Média", "Leve (conexão fraca)"};
@@ -2944,10 +2979,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (retry > 0) again.putExtra(GB_RETRY, retry);
         else again.removeExtra(GB_RETRY);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
+        // finish first: Game is singleTask, so starting it while this one still runs would only hand this one the intent
         Runnable reopen = () -> new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            finish();
             startActivity(again);
             overridePendingTransition(0, 0);
-            finish();
         }, delayMs);
         if (connecting || connected) stopConnection(reopen);
         else reopen.run();
@@ -2980,6 +3016,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 c.action(GbSettingsActivity.PAD_MODE_LABEL[i], m.equals(mode) ? "Em uso" : null,
                         () -> gp.edit().putString(GbSettingsActivity.PAD_MODE, m).apply()).icon(R.drawable.gb_i_pad);
             }
+            // the controller follows these at once (GbTouchPad listens to the preferences)
+            int si = Math.max(0, java.util.Arrays.asList(GbSettingsActivity.PAD_SIZES).indexOf(gp.getString(GbSettingsActivity.PAD_SIZE, "m")));
+            c.sub("Tamanho", GbSettingsActivity.PAD_SIZE_LABEL[si], () -> GbSheet.choose(this, "Tamanho", null, GbSettingsActivity.PAD_SIZE_LABEL, si,
+                    i -> gp.edit().putString(GbSettingsActivity.PAD_SIZE, GbSettingsActivity.PAD_SIZES[i]).apply())).icon(R.drawable.gb_i_pad);
+            int ai = java.util.Arrays.asList(GbSettingsActivity.PAD_ALPHAS).indexOf(String.valueOf(GbSettingsActivity.padAlpha(gp)));
+            c.sub("Transparência", ai < 0 ? "" : GbSettingsActivity.PAD_ALPHA_LABEL[ai], () -> GbSheet.choose(this, "Transparência",
+                    "Quanto dá para ver o jogo através do controle.", GbSettingsActivity.PAD_ALPHA_LABEL, ai,
+                    i -> gp.edit().putInt(GbSettingsActivity.PAD_ALPHA, Integer.parseInt(GbSettingsActivity.PAD_ALPHAS[i])).apply())).icon(R.drawable.gb_i_pad);
             c.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
                     GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
                             new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
@@ -2996,9 +3040,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             if (keep != null) t.toggle("Manter monitor ligado", keep, "Ligado", "Desliga no jogo", on -> gbSetPc("keep", on)).icon(R.drawable.gb_i_monitor);
             t.show();
         }).icon(R.drawable.gb_i_monitor);
-        // the stream pauses while Configurações is open and comes back with what changed there
-        s.action("Mais…", "Barra, histórico e o resto", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
-                getIntent().getStringExtra(EXTRA_HOST), GbSettingsActivity.PLAY))).icon(R.drawable.gb_i_cog);
+        // the stream pauses while Configurações is open and comes back with what changed there (onStop keeps the
+        // session and onRestart reopens it; Game has no noHistory, which would end it as soon as a screen covers it)
+        s.action("Mais…", "Todas as configurações", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
+                getIntent().getStringExtra(EXTRA_HOST), -1))).icon(R.drawable.gb_i_cog);
         Integer away = gbHud != null ? gbHud.pcInt("awayMin") : null; // the PC mutes its sound and closes a game nobody plays
         s.action("Voltar aos jogos", away == null || away == 0 ? "Este fica aberto" : away < 0 ? "Fica aberto, sem som no PC"
                 : "Fecha sozinho em " + (away >= 60 ? away / 60 + " h" : away + " min") + " se ninguém jogar", this::finish).icon(R.drawable.gb_i_back);
@@ -3010,23 +3055,28 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return GB_Q_LABEL[Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q))].replaceAll(" \\(.*", "");
     }
 
-    // Qualidade, resolução e FPS in use; a game with its own profile is asked "Só neste jogo / Em todos os jogos".
+    // Qualidade straight away (as the Link's menu), resolução and FPS one level down; a game with its own profile is
+    // asked "Só neste jogo / Em todos os jogos".
     private void gbQualityMenu() {
         android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
         String game = getIntent().getStringExtra(EXTRA_APP_NAME), pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
         String q = GbProfiles.quality(gp, pcUuid, game, gp.getString(GB_QUALITY, "auto"));
         String[] v = GbProfiles.video(GbProfiles.get(gp, pcUuid, game), gp.getString("list_resolution", "1920x1080"), gp.getString("list_fps", "120"));
         boolean own = GbProfiles.has(gp, pcUuid, game);
-        GbSheet m = new GbSheet(this, "Qualidade", own ? "Este jogo usa o próprio perfil. A imagem reconecta em instantes; o jogo continua aberto."
-                : "A imagem reconecta em instantes; o jogo continua aberto.");
-        int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
-        m.sub("Qualidade", gbQualityLabel(q), () -> GbSheet.choose(this, "Qualidade", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
-                GB_Q_LABEL, qi, i -> gbChange(2, GB_Q[i], q))).icon(R.drawable.gb_i_signal);
-        m.sub("Resolução", GbSettingsActivity.resLabel(v[0]), () -> GbSheet.choose(this, "Resolução", "720p usa menos Wi-Fi; 1080p é mais nítida.",
-                GB_RES_LABEL, java.util.Arrays.asList(GB_RES).indexOf(v[0]), i -> gbChange(0, GB_RES[i], v[0]))).icon(R.drawable.gb_i_image);
-        m.sub("Taxa de quadros", v[1] + " FPS", () -> GbSheet.choose(this, "Taxa de quadros", "Quantas imagens por segundo.",
-                new String[]{"60 FPS", "90 FPS", "120 FPS (mais suave)"}, java.util.Arrays.asList(GB_FPS).indexOf(v[1]),
-                i -> gbChange(1, GB_FPS[i], v[1]))).icon(R.drawable.gb_i_speed);
+        String again = "A imagem reconecta em instantes; o jogo continua aberto.";
+        GbSheet m = new GbSheet(this, "Qualidade", own ? "Este jogo usa o próprio perfil. " + again : again);
+        for (int i = 0; i < GB_Q.length; i++) {
+            final String to = GB_Q[i];
+            m.action(GB_Q_LABEL[i], to.equals(q) ? "Em uso" : null, () -> gbChange(2, to, q)).icon(R.drawable.gb_i_signal);
+        }
+        m.sub("Resolução e FPS…", GbSettingsActivity.resLabel(v[0]) + " · " + v[1] + " FPS", () -> {
+            GbSheet r = new GbSheet(this, "Resolução e FPS", again);
+            r.sub("Resolução", GbSettingsActivity.resLabel(v[0]), () -> GbSheet.choose(this, "Resolução", "720p usa menos Wi-Fi; 1080p é mais nítida.",
+                    GB_RES_LABEL, java.util.Arrays.asList(GB_RES).indexOf(v[0]), i -> gbChange(0, GB_RES[i], v[0]))).icon(R.drawable.gb_i_image);
+            r.sub("FPS", v[1] + " FPS", () -> GbSheet.choose(this, "FPS", "Quantas imagens por segundo.",
+                    GB_FPS_LABEL, java.util.Arrays.asList(GB_FPS).indexOf(v[1]), i -> gbChange(1, GB_FPS[i], v[1]))).icon(R.drawable.gb_i_speed);
+            r.show();
+        }).icon(R.drawable.gb_i_image);
         m.show();
     }
 
