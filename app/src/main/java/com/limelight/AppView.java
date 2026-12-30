@@ -738,7 +738,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
                     // This app was removed in the latest app list
                     if (!foundExistingApp) {
-                        shortcutHelper.disableAppShortcut(computer, existingApp.app, "App removed from PC");
+                        shortcutHelper.disableAppShortcut(computer, existingApp.app, "Jogo removido do PC");
                         appGridAdapter.removeApp(existingApp);
                         updated = true;
 

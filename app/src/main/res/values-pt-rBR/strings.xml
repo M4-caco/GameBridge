@@ -28,7 +28,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="check_ports_msg">Verifique o firewall e permita a(s) seguinte(s) para porta(s):</string>
     <string name="wol_no_mac">Não foi possível acordar o PC porque não tem um endereço MAC armazenado</string>
     <string name="wol_waking_msg">Pode levar alguns segundos para o seu PC acordar. Se isso não acontecer, verifique se ele está configurado corretamente para Wake-On-LAN.</string>
-    <string name="error_404">GFE retornou um erro HTTP 404. Verifique se o seu PC está executando uma GPU compatível. O uso do software de área de trabalho remota também pode causar esse erro. Tente reiniciar sua máquina ou reinstalar o GFE.</string>
+    <string name="error_404">O PC respondeu com o erro HTTP 404. Confira se o PRO2SIR está aberto no PC; se continuar, reinicie o PC.</string>
     <string name="message_decoding_error">PRO2SIR crashou devido a uma incompatibilidade com o decodificador de vídeo deste dispositivo. Tente ajustar as configurações de transmissão se as falhas continuarem.</string>
     <string name="message_decoding_reset">O decodificador de vídeo do seu dispositivo continua crashando nas configurações de transmissão selecionadas. Suas configurações de transmissão foram redefinidas para o padrão.</string>
     <string name="error_usb_prohibited">O acesso USB é proibido pelo administrador do seu dispositivo. Verifique suas configurações de Knox ou MDM.</string>
@@ -147,13 +147,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_resolution_list">Resolução</string>
     <string name="summary_resolution_list">Aumente para melhorar a clareza da imagem. Diminua para melhor desempenho em dispositivos de baixo custo e redes mais lentas.</string>
     <string name="title_native_res_dialog">Alerta de Resolução Nativa</string>
-    <string name="text_native_res_dialog">Os modos de resolução nativa não são oficialmente suportados pelo GeForce Experience, portanto, ele não definirá a resolução da tela do host. Você precisará configurá-lo manualmente durante o jogo.
-\n
-\nSe você optar por criar uma resolução personalizada no Painel de controle da NVIDIA para corresponder à resolução do seu dispositivo, certifique-se de ter lido e entendido o aviso da NVIDIA sobre possíveis danos ao monitor, instabilidade do PC e outros problemas potenciais.
-\n
-\nNão nos responsabilizamos por quaisquer problemas resultantes da criação de uma resolução personalizada em seu PC.
-\n
-\nPor fim, seu dispositivo ou PC host pode não suportar transmissões na resolução nativa. Se não funcionar no seu dispositivo, você está sem sorte, infelizmente.</string>
+    <string name="text_native_res_dialog">Nem todo PC ou aparelho consegue transmitir na resolução nativa da tela. Se a imagem não abrir ou ficar estranha, volte para uma resolução comum, como 1080p.</string>
     <string name="title_fps_list">Taxa de quadros por segundo</string>
     <string name="summary_fps_list">Aumente para uma transmissão de vídeo mais suave. Diminua para melhor desempenho em dispositivos de baixo custo.</string>
     <string name="title_seekbar_bitrate">Taxa de bits</string>
@@ -192,7 +186,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_checkbox_host_audio">Reproduzir áudio no PC</string>
     <string name="summary_checkbox_host_audio">Reproduz o áudio do computador e deste dispositivo</string>
     <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
-    <string name="summary_checkbox_enable_sops">Permitir que o GFE modifique as configurações do jogo para otimizar a transmissão</string>
+    <string name="summary_checkbox_enable_sops">Deixa o PC ajustar as configurações do jogo para a transmissão</string>
     <string name="title_language_list">Idioma</string>
     <string name="summary_language_list">Idioma para ser usado no PRO2SIR</string>
     <string name="summary_checkbox_enable_pip">Permite que a transmissão seja visualizada (mas não controlada) enquanto usa outros apps</string>
@@ -239,4 +233,23 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="error_code_prefix">Código de erro:</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="pcview_menu_eol">Fim do serviço NVIDIA GameStream</string>
+    <!-- Textos que caíam no inglês (sem tradução pt-BR) -->
+    <string name="perf_overlay_hostprocessinglatency">Tempo de processamento no PC mín./máx./média: %1$.1f/%2$.1f/%3$.1f ms</string>
+    <string name="title_native_fps_dialog">Aviso de FPS nativo</string>
+    <string name="category_gamepad_settings">Controle</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Força da vibração imitada</string>
+    <string name="summary_seekbar_vibrate_fallback_strength">Aumenta ou diminui a vibração no aparelho</string>
+    <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
+    <string name="title_checkbox_gamepad_touchpad_as_mouse">Touchpad do controle sempre move o mouse</string>
+    <string name="summary_checkbox_gamepad_touchpad_as_mouse">O touchpad do controle move o mouse do PC, mesmo quando o jogo recebe um controle com touchpad.</string>
+    <string name="title_checkbox_gamepad_motion_sensors">Usar o sensor de movimento do controle</string>
+    <string name="summary_checkbox_gamepad_motion_sensors">Deixa o PC pedir os dados do sensor de movimento do controle. Desligar pode gastar um pouco menos de bateria e internet se o jogo não usa movimento.</string>
+    <string name="title_checkbox_gamepad_motion_fallback">Imitar o sensor de movimento</string>
+    <string name="summary_checkbox_gamepad_motion_fallback">Usa o sensor de movimento do aparelho quando o controle conectado ou a versão do Android não oferece um.\nObservação: com isso, o PC pode ver o seu controle como um controle de PlayStation.</string>
+    <string name="title_show_guide_button">Mostrar o botão Guia</string>
+    <string name="summary_show_guide_button">Mostra o botão Guia no controle na tela</string>
+    <string name="toast_controller_type_changed">O tipo do controle pode mudar por causa do sensor de movimento imitado</string>
+    <string name="local_network_rationale">O PRO2SIR precisa de acesso à rede local para encontrar e falar com o seu PC</string>
+    <string name="videoformat_av1always">Prefira AV1 (experimental)</string>
+    <string name="videoformat_h264always">Prefira H.264</string>
 </resources>

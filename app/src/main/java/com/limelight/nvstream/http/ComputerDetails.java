@@ -151,18 +151,19 @@ public class ComputerDetails {
     @Override
     public String toString() {
         StringBuilder str = new StringBuilder();
-        str.append("Name: ").append(name).append("\n");
-        str.append("State: ").append(state).append("\n");
-        str.append("Active Address: ").append(activeAddress).append("\n");
+        // Shown to the user in "Ver detalhes"
+        str.append("Nome: ").append(name).append("\n");
+        str.append("Estado: ").append(state == State.ONLINE ? "ligado" : state == State.OFFLINE ? "desligado" : "desconhecido").append("\n");
+        str.append("Endereço em uso: ").append(activeAddress).append("\n");
         str.append("UUID: ").append(uuid).append("\n");
-        str.append("Local Address: ").append(localAddress).append("\n");
-        str.append("Remote Address: ").append(remoteAddress).append("\n");
-        str.append("IPv6 Address: ").append(ipv6Address).append("\n");
-        str.append("Manual Address: ").append(manualAddress).append("\n");
-        str.append("MAC Address: ").append(macAddress).append("\n");
-        str.append("Pair State: ").append(pairState).append("\n");
-        str.append("Running Game ID: ").append(runningGameId).append("\n");
-        str.append("HTTPS Port: ").append(httpsPort).append("\n");
+        str.append("Endereço local: ").append(localAddress).append("\n");
+        str.append("Endereço externo: ").append(remoteAddress).append("\n");
+        str.append("Endereço IPv6: ").append(ipv6Address).append("\n");
+        str.append("Endereço manual: ").append(manualAddress).append("\n");
+        str.append("Endereço MAC: ").append(macAddress).append("\n");
+        str.append("Pareado: ").append(pairState == PairingManager.PairState.PAIRED ? "sim" : "não").append("\n");
+        str.append("Jogo aberto (ID): ").append(runningGameId).append("\n");
+        str.append("Porta HTTPS: ").append(httpsPort).append("\n");
         return str.toString();
     }
 }
