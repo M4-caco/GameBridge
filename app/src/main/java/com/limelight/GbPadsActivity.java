@@ -28,6 +28,8 @@ public class GbPadsActivity extends Activity {
     private GbPadView pad;
     private TextView list, last;
     private long bDownAt;
+    private static final String WRONG_MODE = "Controle no modo errado? Muitos têm um modo para Android. No BSP-D3: desligue (segure HOME 3 s), "
+            + "segure RB e aperte HOME, e pareie \"Xbox Wireless Controller\" no Bluetooth do celular.";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,10 +86,15 @@ public class GbPadsActivity extends Activity {
     }
 
     private void listDevices() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(), other = new StringBuilder();
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice d = InputDevice.getDevice(id);
-            if (d == null || !ControllerHandler.isGameControllerDevice(d) || d.isVirtual()) continue;
+            if (d == null || d.isVirtual()) continue;
+            if (!ControllerHandler.isGameControllerDevice(d)) {
+                // A controller in the wrong mode shows up as a keyboard or mouse. shortcut: isExternal needs Android 10, older phones list only real controllers
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && d.isExternal()) other.append("\n").append(d.getName());
+                continue;
+            }
             if (sb.length() > 0) sb.append("\n\n");
             sb.append(d.getName());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
@@ -101,12 +108,22 @@ public class GbPadsActivity extends Activity {
             sb.append(d.getVibrator().hasVibrator() ? "\nVibra" : "\nSem vibração").append(d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null
                     || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null ? " · gatilhos analógicos" : " · gatilhos como botão");
         }
-        list.setText(sb.length() == 0 ? "Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão." : sb);
+        if (sb.length() == 0) sb.append("Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão.");
+        if (other.length() > 0) sb.append("\n\nChegou como teclado ou mouse, não como controle:").append(other);
+        if (sb.indexOf("Nenhum") == 0 || other.length() > 0) sb.append("\n\n").append(WRONG_MODE);
+        list.setText(sb);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getDevice() == null || !ControllerHandler.isGameControllerDevice(e.getDevice())) return super.dispatchKeyEvent(e); // phone's own back
+        if (e.getDevice() == null || !ControllerHandler.isGameControllerDevice(e.getDevice())) { // phone's own back, or a controller in keyboard mode
+            if (e.getDevice() != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e.getDevice().isExternal()
+                    && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                last.setText("Chegou como teclado: " + KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "") + " · " + e.getDevice().getName());
+                listDevices();
+            }
+            return super.dispatchKeyEvent(e);
+        }
         int k = e.getKeyCode();
         boolean b = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BACK; // some controllers send B as Back
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
