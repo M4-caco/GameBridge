@@ -176,6 +176,7 @@
         android:layout_gravity="bottom|end"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:minHeight="48dp"
         android:paddingRight="36dp"
         android:paddingBottom="14dp">
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/gb_hint_badge"
@@ -192,13 +193,12 @@
         <!-- Only while the selected game is open on the PC: the View button (two squares) closes it -->
         <LinearLayout android:id="@+id/gb_closeHint" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone"
-            android:minHeight="48dp" android:paddingStart="18dp" android:paddingLeft="18dp" android:contentDescription="Fechar o jogo no PC">
-            <TextView android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/gb_hint_badge"
-                android:gravity="center" android:text="⧉" android:textColor="#111111" android:textSize="11sp" android:textStyle="bold"
-                android:importantForAccessibility="no" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Fechar o jogo"
-                android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" android:importantForAccessibility="no" />
+            android:minHeight="48dp" android:paddingStart="18dp" android:paddingLeft="18dp">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/gb_hint_badge"
+                android:padding="4dp" android:src="@drawable/gb_i_view_button" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/gb_close" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:maxWidth="220dp" android:singleLine="true"
+                android:ellipsize="end" android:text="Fechar o jogo" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="18dp" android:layout_marginLeft="18dp"
             android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="B" android:textColor="#111111"

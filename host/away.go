@@ -40,6 +40,7 @@ type awayWatch struct {
 	game   string    // open with nobody playing; "" = not away
 	since  time.Time // when that started
 	muted  bool      // the PC's sound is muted by us
+	kept   bool      // "Manter aberto" on the PC: no mute, no closing until someone plays or it closes
 	closed time.Time // last time we asked the service to close it
 }
 
@@ -49,25 +50,44 @@ func (w *awayWatch) step(open string, on bool, now time.Time, limit time.Duratio
 	defer w.mu.Unlock()
 	w.open = open
 	if open == "" || on {
-		w.game, w.since = "", time.Time{}
+		w.game, w.since, w.kept = "", time.Time{}, false
 		unmute, w.muted = w.muted, false
 		return false, unmute, false
 	}
 	if w.game != open {
-		w.game, w.since = open, now
+		w.game, w.since, w.kept = open, now, false
+	}
+	if w.kept {
+		return false, false, false
 	}
 	if !w.muted && !notGame(open) { // the desktop has no game sound to hide, and the owner may be back at the PC
 		mute, w.muted = true, true
 	}
-	// the service's own entries (the desktop) have nothing to lose: they go after a short reconnect window
-	if notGame(open) {
-		limit = time.Minute
-	}
-	due := limit > 0 && now.Sub(w.since) >= limit
+	due := limit > 0 && now.Sub(w.since) >= desktopLimit(open, limit)
 	if due && now.Sub(w.closed) >= 30*time.Second { // a game slow to close isn't asked every few seconds
 		close, w.closed = true, now
 	}
 	return mute, false, close
+}
+
+// desktopLimit: the service's own entries (the desktop) have nothing to lose, so they go after 2 minutes at most.
+func desktopLimit(open string, limit time.Duration) time.Duration {
+	if notGame(open) && limit > 2*time.Minute {
+		return 2 * time.Minute
+	}
+	return limit
+}
+
+// keep stops the closing (and gives the sound back) for the game left open now.
+func (w *awayWatch) keep() (unmute bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.game == "" {
+		return false
+	}
+	w.kept = true
+	unmute, w.muted = w.muted, false
+	return unmute
 }
 
 // Away is the open game nobody is playing, for the PC's window; nil when there is none.
@@ -75,6 +95,7 @@ type Away struct {
 	Game     string `json:"game"`
 	ClosesIn int    `json:"closesIn"` // seconds; -1 = never
 	Muted    bool   `json:"muted"`
+	Desktop  bool   `json:"desktop"` // the service's desktop, not a game
 }
 
 func (w *awayWatch) state(now time.Time, limit time.Duration) *Away {
@@ -84,13 +105,10 @@ func (w *awayWatch) state(now time.Time, limit time.Duration) *Away {
 		return nil
 	}
 	in := -1
-	if notGame(w.game) {
-		limit = time.Minute
-	}
-	if limit > 0 {
+	if limit = desktopLimit(w.game, limit); limit > 0 && !w.kept {
 		in = max(int((limit - now.Sub(w.since)).Seconds()), 0)
 	}
-	return &Away{Game: w.game, ClosesIn: in, Muted: w.muted}
+	return &Away{Game: w.game, ClosesIn: in, Muted: w.muted, Desktop: notGame(w.game)}
 }
 
 // watchAway checks the service every 3 s while PRO2SIR runs. Quitting PRO2SIR calls away.release itself.
@@ -110,15 +128,9 @@ func (a *App) watchAway() {
 		if err != nil {
 			continue
 		}
-		on := gamestream.Busy()
-		if !on && open != "" {
-			devs, err := s.devices()
-			if err != nil {
-				continue
-			}
-			for _, d := range devs {
-				on = on || d.On
-			}
+		on, err := streaming(s, open)
+		if err != nil {
+			continue
 		}
 		if on {
 			noteStreamSink()
@@ -131,11 +143,35 @@ func (a *App) watchAway() {
 			a.away.release()
 		}
 		if close {
+			if again, err := streaming(s, open); err != nil || again { // a phone may have come back in the last 3 s
+				continue
+			}
 			log.Printf("sessão: fechando %s, ninguém voltou a jogar", open)
 			if err := a.EndPlaying(); err != nil {
 				log.Printf("sessão: não fechou %s: %v", open, err)
 			}
 		}
+	}
+}
+
+// streaming says whether any phone, or the page, is streaming the open game right now.
+func streaming(s *Sunshine, open string) (bool, error) {
+	if gamestream.Busy() || open == "" {
+		return gamestream.Busy(), nil
+	}
+	devs, err := s.devices()
+	for _, d := range devs {
+		if d.On {
+			return true, nil
+		}
+	}
+	return false, err
+}
+
+// KeepOpen is "Manter aberto" on the PC.
+func (a *App) KeepOpen() {
+	if a.away.keep() {
+		a.away.release()
 	}
 }
 

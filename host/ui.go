@@ -305,6 +305,7 @@ func (u *UI) Handler() http.Handler {
 		return done, err
 	})
 	api("POST /api/playing/end", act(func(struct{}) error { return u.app.EndPlaying() }))
+	api("POST /api/away/keep", act(func(struct{}) error { u.app.KeepOpen(); return nil }))
 	api("POST /api/away", act(func(in struct{ Min int }) error {
 		if in.Min < -1 || in.Min > 240 {
 			return errors.New("tempo inválido")

@@ -93,10 +93,15 @@ func muteSpeakers() error {
 		if muted != 0 {
 			return nil // muted by the owner: not ours to give back
 		}
-		if err := vol.call(14, 1, 0); err != nil {
+		// written first: if it can't be, the sound is never muted, rather than muted for good
+		if err := os.WriteFile(mutedFile(), []byte(id), 0o600); err != nil {
 			return err
 		}
-		return os.WriteFile(mutedFile(), []byte(id), 0o600)
+		if err := vol.call(14, 1, 0); err != nil {
+			os.Remove(mutedFile())
+			return err
+		}
+		return nil
 	})
 }
 
