@@ -401,6 +401,9 @@ func (w *Web) openStream(d WebDevice, p playRequest, s *webSession) (webStream, 
 		return nil, err
 	}
 	log.Printf("site: %s recebendo o jogo", d.Name)
+	if game != nil && !p.Watch {
+		go game.focus(g.done)
+	}
 	if d.Guest {
 		first := true
 		go game.guard(g.done, func(show bool) {

@@ -30,6 +30,9 @@ var (
 	enumCurrent         = uintptr(0xFFFFFFFF)
 	enumWindows         = user32.NewProc("EnumWindows")
 	postMessage         = user32.NewProc("PostMessageW")
+	setForeground       = user32.NewProc("SetForegroundWindow")
+	bringToTop          = user32.NewProc("BringWindowToTop")
+	attachInput         = user32.NewProc("AttachThreadInput")
 
 	// The list is a global on purpose: Windows calls back while Go may be moving this goroutine's stack, so a pointer
 	// to a local list would go stale and the windows would be lost.
@@ -299,4 +302,33 @@ type windowPlacement struct { // WINDOWPLACEMENT
 	size, flags, show uint32
 	_                 [4]int32
 	normal            rect
+}
+
+// foregroundPID is the process of the focused window (0: none).
+func foregroundPID() (pid uint32) {
+	if h, _, _ := getFgWindow.Call(); h != 0 {
+		windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
+	}
+	return pid
+}
+
+// focusWindow brings the window to the front with the keyboard focus. Windows only lets the program that has the focus
+// give it away, so this joins that program's input queue for the moment of the switch.
+func focusWindow(h uintptr) error {
+	var from uint32
+	if fg, _, _ := getFgWindow.Call(); fg != 0 {
+		from, _ = windows.GetWindowThreadProcessId(windows.HWND(fg), nil)
+	}
+	runtime.LockOSThread() // the queue is joined by this thread: the calls after it must run on it too
+	defer runtime.UnlockOSThread()
+	me := windows.GetCurrentThreadId()
+	if from != 0 && from != me {
+		attachInput.Call(uintptr(me), uintptr(from), 1)
+		defer attachInput.Call(uintptr(me), uintptr(from), 0)
+	}
+	bringToTop.Call(h)
+	if ok, _, err := setForeground.Call(h); ok == 0 {
+		return err
+	}
+	return nil
 }

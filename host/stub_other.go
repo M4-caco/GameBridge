@@ -22,6 +22,8 @@ func readPad() (Pad, int, bool)                                          { retur
 func readPads() (Pad, int)                                               { return Pad{}, 0 }
 func foregroundExe() string                                              { return "" }
 func foregroundDialog() string                                           { return "" }
+func foregroundPID() uint32                                              { return 0 }
+func focusWindow(uintptr) error                                          { return errWinOnly }
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
 func windowsOpen() []window                                              { return nil }

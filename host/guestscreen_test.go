@@ -80,6 +80,9 @@ func TestGuestSeesOnlyTheGame(t *testing.T) {
 		if l.Show != c.show || (l.Fit != nil) != c.fit || len(l.Out) != c.out {
 			t.Errorf("%s: %+v", name, l)
 		}
+		if l.Covers != (l.Top != nil) || l.Top != nil && !l.Top.Rect.covers(screen) {
+			t.Errorf("%s: the window to focus must be the game's one that fills the screen: %+v", name, l.Top)
+		}
 	}
 	if r := inside(rect{2000, 100, 6000, 900}, mine); r.area() == 0 || r.overlap(mine) != r.area() {
 		t.Errorf("a window sent home must fit there: %v", r)

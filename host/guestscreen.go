@@ -84,6 +84,7 @@ func (g *openGame) owns(w window, screen rect) bool {
 // guestLook is what there is to do about the windows as they are now.
 type guestLook struct {
 	Covers, Show bool     // the game fills the guest's screen; and nothing of the owner's is over it
+	Top          *window  // the game's window that fills the screen
 	Fit          *window  // the game's window, when it doesn't fill the screen
 	Out          []window // the owner's windows that are on the guest's screen
 }
@@ -99,7 +100,7 @@ func (g *openGame) look(screen rect, all []window) (l guestLook) {
 			if w.Rect.covers(screen) {
 				l.Show = l.Show || !l.Covers && !over
 				if !l.Covers {
-					top = w
+					top, l.Top = w, &all[i]
 				}
 				l.Covers = true
 			} else if w.Rect.area() >= 640*360 && (l.Fit == nil || w.Rect.area() > l.Fit.Rect.area()) {
@@ -225,6 +226,40 @@ func (g *openGame) guard(stop <-chan struct{}, show func(bool), end func(why str
 		} else if d := time.Since(steady); d > 8*time.Second || l.Covers && d > 2*time.Second {
 			steady = time.Time{}
 			makePrimary(home.Name)
+		}
+	}
+}
+
+// focus gives the game the focus when its window shows up on the game screen: many games ignore the controller while
+// another window is focused, and the game opens behind whatever was in front. A few tries per window, so whoever
+// uses the PC afterwards keeps the focus they choose.
+func (g *openGame) focus(stop <-chan struct{}) {
+	tries := map[uintptr]int{}
+	t := time.NewTicker(500 * time.Millisecond)
+	defer t.Stop()
+	for end := time.Now().Add(10 * time.Minute); time.Now().Before(end); {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		for _, d := range displays() {
+			if !d.Virtual {
+				continue
+			}
+			w := g.look(d.Rect, windowsOpen()).Top
+			if w == nil || tries[w.ID] >= 4 {
+				break
+			}
+			g.mu.Lock()
+			mine := g.pids[foregroundPID()]
+			g.mu.Unlock()
+			if mine {
+				tries[w.ID] = 4
+				break
+			}
+			tries[w.ID]++
+			log.Printf("jogo: dando o foco a %s (%d): %v", exeName(w.Exe), tries[w.ID], focusWindow(w.ID))
 		}
 	}
 }
