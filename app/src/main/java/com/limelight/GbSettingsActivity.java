@@ -40,6 +40,9 @@ public class GbSettingsActivity extends Activity {
     // The on-screen controller's own preferences (read by GbTouchPad): mode auto|always|off, size s|m|l, alpha 30..80 (int, %)
     static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha";
     static final String[] PAD_MODES = {"auto", "always", "off"}, PAD_MODE_LABEL = {"Automático", "Sempre", "Desligado"};
+    static final String[] PAD_SIZES = {"s", "m", "l"}, PAD_SIZE_LABEL = {"Pequeno", "Médio", "Grande"};
+    // the preference is how much the pieces show (opacity, %); the label says how see-through they are, as on the Link
+    static final String[] PAD_ALPHAS = {"80", "60", "45", "30"}, PAD_ALPHA_LABEL = {"Pouca", "Média", "Muita", "Máxima"};
 
     static final int IMAGE = 0, SOUND = 1, PAD = 2, PLAY = 3, PC = 4, ABOUT = 5;
     private static final String[] NAMES = {"Imagem e internet", "Som", "Controles e toque", "Durante o jogo", "Este PC", "Sobre"};
@@ -278,7 +281,7 @@ public class GbSettingsActivity extends Activity {
         return v + "%";
     }
 
-    private int padAlpha() {
+    static int padAlpha(SharedPreferences prefs) {
         try {
             return prefs.getInt(PAD_ALPHA, 60);
         } catch (ClassCastException e) {
@@ -347,11 +350,10 @@ public class GbSettingsActivity extends Activity {
                 choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. Também muda no menu do jogo.",
                         PAD_MODE_LABEL, PAD_MODES, java.util.Arrays.asList(PAD_MODES).indexOf(prefs.getString(PAD_MODE, "auto")),
                         v -> prefs.edit().putString(PAD_MODE, v).apply());
-                choice("Tamanho", null, new String[]{"Pequeno", "Médio", "Grande"}, new String[]{"s", "m", "l"},
-                        java.util.Arrays.asList("s", "m", "l").indexOf(prefs.getString(PAD_SIZE, "m")), v -> prefs.edit().putString(PAD_SIZE, v).apply());
-                String[] alphas = {"30", "45", "60", "80"};
-                choice("Transparência", "Quanto o controle aparece sobre o jogo.", new String[]{pct(30), pct(45), pct(60), pct(80)}, alphas,
-                        java.util.Arrays.asList(alphas).indexOf(String.valueOf(padAlpha())), v -> prefs.edit().putInt(PAD_ALPHA, Integer.parseInt(v)).apply());
+                choice("Tamanho", null, PAD_SIZE_LABEL, PAD_SIZES,
+                        java.util.Arrays.asList(PAD_SIZES).indexOf(prefs.getString(PAD_SIZE, "m")), v -> prefs.edit().putString(PAD_SIZE, v).apply());
+                choice("Transparência", "Quanto dá para ver o jogo através do controle.", PAD_ALPHA_LABEL, PAD_ALPHAS,
+                        java.util.Arrays.asList(PAD_ALPHAS).indexOf(String.valueOf(padAlpha(prefs))), v -> prefs.edit().putInt(PAD_ALPHA, Integer.parseInt(v)).apply());
                 section("Controle");
                 int dz = prefs.getInt(DEADZONE, 7);
                 String[] zones = {"0", "5", "7", "10", "15"};
