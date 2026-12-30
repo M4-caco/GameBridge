@@ -3,6 +3,7 @@
 // The link's part after "#" never leaves the phone; it says where the PC is, which certificate it must show, and
 // carries a secret that works once. From then on the phone has a key of its own.
 import { meet, stun } from "./relay.js";
+import { Adapt } from "./adapt.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
@@ -110,6 +111,7 @@ class Connection {
     const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
     if (m.t === "ended") return onEnded(m.msg);
     if (m.t === "hold") return onHold(m.on);
+    if (m.t === "dialog") return pcAsks(m.text);
     if (m.t === "art") return artNews().catch(() => {});
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
@@ -190,9 +192,11 @@ $("#copy").onclick = () => navigator.clipboard.writeText(location.href).then(() 
 let toastT;
 const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
 
-async function start() {
+// back: the game to go back to after the connection dropped, and which try this is
+async function start(back) {
+  if (!back?.g) back = null; // also called by buttons and on errors
   const link = location.hash.length > 1 ? readLink(location.hash) : null;
-  waiting("Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
+  waiting(back ? `A conexão caiu. Reconectando… (${back.n} de 3)` : "Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
   try {
     if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", kind === "iPhone" ? "Abra este link no Safari, com o iPhone atualizado." : "Abra este link no Chrome, no Edge ou no Safari, atualizado.");
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
@@ -211,6 +215,7 @@ async function start() {
     };
     await enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
   } catch (e) {
+    if (back && back.n < 3 && !(e instanceof Refused) && !(e instanceof OwnPC)) return reconnect(back.g, back.n + 1);
     if (e instanceof OwnPC) {
       help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
       return $("#retry").textContent = "Usar neste computador mesmo";
@@ -244,6 +249,7 @@ async function start() {
   $("#pc").textContent = conn.welcome.pc; $("#pc").className = "on";
   if (pcOld() && !toldOld) { toldOld = true; toast("O PRO2SIR do PC está desatualizado. Atualize no PC para tudo funcionar."); }
   await library().catch(e => { if (!conn?.closed) help("O PC não mostrou os jogos", e.message, [], start); });
+  if (back && conn && !conn.closed && !$("#library").hidden) play(games.find(g => g.id === back.g.id) || back.g, false, back.n);
 }
 
 // The page is always the newest; the PC updates on its own, but may be behind (or never, built at home).
@@ -286,9 +292,10 @@ async function library() {
   show("library");
   const c = conn;
   ({ games } = await c.ask({ t: "games" }));
+  const off = hiddenHere(); games = games.filter(g => !off.includes(g.name));
   $("#none").hidden = games.length > 0; $("#info").hidden = $("#games").hidden = !games.length;
   const open = games.find(g => g.close); // left open: it goes on running on the PC
-  $("#endOpen").hidden = !open; $("#endOpen").textContent = "Encerrar " + open?.name; $("#endOpen").onclick = () => endGame(open.name);
+  $("#endOpen").hidden = !open; $("#endOpen").textContent = "Fechar " + open?.name; $("#endOpen").onclick = () => endGame(open.name);
   $("#games").replaceChildren(...games.map(g => {
     const b = el("div"), cover = el("span", g.name);
     b.className = "game"; b.setAttribute("role", "option"); cover.className = "cover"; cover.setAttribute("aria-hidden", "true");
@@ -344,7 +351,7 @@ function choose() {
   chosen = i;
   [...$("#games").children].forEach((x, k) => { x.setAttribute("aria-current", k === i); x.setAttribute("aria-selected", k === i); });
   $("#gameState").textContent = g.by ? g.by + " está jogando agora" : g.open ? "Aberto no PC. Continue de onde parou" : "Pronto para jogar no PC";
-  $("#play").textContent = g.by ? "Assistir" : g.open ? "Continuar" : "Jogar"; $("#play").onclick = () => play(g);
+  $("#play").textContent = g.by ? "Assistir" : g.open ? "Continuar" : "Jogar"; $("#play").onclick = () => play(g); $("#opts").onclick = () => gameOptions(g);
   if (!g.logo) $("#gameName").replaceChildren(g.name);
   dress(g).catch(() => {});
 }
@@ -401,10 +408,12 @@ async function artNews() { // the PC just found more pictures
 const tick = () => $("#clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 tick(); setInterval(tick, 5000);
 
-const ask = (title, text, ok) => new Promise(done => {
+// "ok", "alt" (the second choice, if there is one) or "" for Voltar
+const ask = (title, text, ok, alt) => new Promise(done => {
   const d = $("#ask"); $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askOk").textContent = ok;
-  d.returnValue = ""; d.onclose = () => done(d.returnValue === "ok"); d.showModal();
-  $("#askOk").onclick = e => { e.preventDefault(); d.close("ok"); done(true); }; // still inside the tap: the iPhone needs one for full screen
+  $("#askAlt").hidden = !alt; $("#askAlt").textContent = alt || "";
+  d.returnValue = ""; d.onclose = () => { if (!d.open) done(d.returnValue); }; d.showModal();
+  $("#askOk").onclick = e => { e.preventDefault(); d.close("ok"); done("ok"); }; // still inside the tap: the iPhone needs one for full screen
 });
 
 // ---- the game
@@ -491,49 +500,52 @@ function overlay() {
   $("#end").hidden = !game?.close; $("#overTitle").textContent = game?.name || ""; $("#overText").textContent = !game?.live ? "Abrindo no PC…" : !seen && !document.fullscreenEnabled ? "Para voltar à tela cheia, o iPhone pede um toque na tela." : "";
   if (game && !live && pads().length && !$("#over").contains(document.activeElement)) $("#full").focus();
   $("#full b").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
-  $("#ovFormat span").textContent = FORMAT(); $("#ovQuality span").textContent = QUALITY[quality()]; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado"; $("#ovBar span").textContent = bar() ? "Ligada" : "Desligada";
-  $("#ovPad").hidden = !touch; $("#ovPad span").textContent = screenPad() ? "Aparece sem controle" : "Desligado";
-  $("#ovKeep").hidden = $("#ovNight").hidden = !pcSays;
-  if (pcSays) for (const [id, on, yes, no] of [["#ovKeep", pcSays.keep, "Ligado", "Desliga no jogo"], ["#ovNight", pcSays.night, "Apagam no jogo", "Ficam acesas"]]) { $(id).classList.toggle("on", on); $(id + " span").textContent = on ? yes : no; }
+  $("#ovQuality span").textContent = QUAL[using(game?.g, "q")] + " · " + using(game?.g, "fps") + " FPS"; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado";
+  $("#ovPad").hidden = !touch; $("#ovPad span").textContent = PADMODE[padMode()];
+  const m = game?.awayMin; // from the PC: the minutes a game nobody plays stays open (-1 = always); unknown on an old PC
+  $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fica aberto, fecha sozinho em ${m} min` : m < 0 ? "Fica aberto no PC" : "Fica aberto no PC, sem som";
   $("#hud").hidden = !(game?.live && bar());
 }
+// Once a second, what this device measures: for the bar, the history and the automatic quality.
 let framesAt = null;
-setInterval(async () => { // the bar: what this device measures
-  if (!game?.live || $("#hud").hidden || document.hidden) return framesAt = null;
-  const now = performance.now(), all = [...(await conn.pc.getStats()).values()], v = all.find(s => s.type === "inbound-rtp" && s.kind === "video"), way = all.find(s => s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime != null);
-  if (!v) return;
-  if (framesAt) {
-    const s = (now - framesAt.now) / 1000;
-    $("#hud").textContent = `FPS ${Math.round((v.framesDecoded - framesAt.frames) / s)}   PING ${way ? Math.round(way.currentRoundTripTime * 1000) + " ms" : "—"}   ${((v.bytesReceived - framesAt.bytes) * 8 / 1e6 / s).toFixed(0)} Mb/s`;
-  }
-  framesAt = { now, frames: v.framesDecoded, bytes: v.bytesReceived };
-}, 1000);
-
-// An internet slower than the picture loses so much of it that nothing is left to show: ask for a lighter one.
-let most = Infinity, was = null, bad = 0; // kbps this internet takes
 setInterval(async () => {
   const c = conn, mine = game;
-  if (!mine || mine.held || mine.watch || !c || c.closed || document.hidden) { was = null; bad = 0; return; }
-  const v = [...(await c.pc.getStats()).values()].find(s => s.type === "inbound-rtp" && s.kind === "video"), before = was;
-  if (!v || game !== mine) return;
-  was = { got: v.packetsReceived, lost: v.packetsLost, bytes: v.bytesReceived, at: performance.now() };
-  if (!before) return;
-  const got = was.got - before.got, lost = was.lost - before.lost, now = size().kbps;
-  bad = lost > 20 && lost > (got + lost) * .08 ? bad + 1 : 0;
-  if (bad < 4 || now <= 1000) return;
-  most = Math.round(Math.max(1000, Math.min(now / 2, (was.bytes - before.bytes) * 8 / (was.at - before.at) * .6))); was = null; bad = 0;
-  note("internet fraca, imagem de " + now + " para " + most + " kbps");
-  toast("Internet fraca: a imagem ficou mais leve para não travar."); again("Ajustando à sua internet…");
+  if (!mine?.live || !c || c.closed || document.hidden) return framesAt = null;
+  const now = performance.now(), all = [...(await c.pc.getStats()).values()], v = all.find(s => s.type === "inbound-rtp" && s.kind === "video"), way = all.find(s => s.type === "candidate-pair" && s.nominated && s.currentRoundTripTime != null);
+  if (!v || game !== mine || !mine.live) return;
+  const was = framesAt; framesAt = { now, frames: v.framesDecoded, bytes: v.bytesReceived, got: v.packetsReceived, lost: v.packetsLost };
+  if (!was) return;
+  const s = (now - was.now) / 1000, got = v.packetsReceived - was.got, lost = Math.max(0, v.packetsLost - was.lost);
+  const fps = (v.framesDecoded - was.frames) / s, ping = way ? Math.round(way.currentRoundTripTime * 1000) : -1, kbps = (v.bytesReceived - was.bytes) * 8 / 1000 / s;
+  const loss = got + lost > 0 ? lost * 100 / (got + lost) : -1;
+  if (!$("#hud").hidden) $("#hud").textContent = `FPS ${Math.round(fps)}   PING ${ping >= 0 ? ping + " ms" : "—"}   ${(kbps / 1000).toFixed(0)} Mb/s`;
+  if (!mine.watch) played.sample(fps, ping, loss, kbps);
+  const to = mine.adapt?.step(now, loss, ping);
+  if (to > 0) adaptTo(to);
 }, 1000);
 
-function size() {
+// The automatic quality asked for another data rate: the picture opens again with it (the game goes on on the PC).
+let most = Infinity; // kbps the automatic quality allows now
+function adaptTo(kbps) {
+  const was = size().kbps, mbps = Math.round(kbps / 1000) + " Mbps";
+  most = kbps >= size().want ? Infinity : kbps;
+  note(`qualidade automática, de ${was} para ${kbps} kbps`); played.event("qualidade " + mbps);
+  toast(kbps < was ? "Conexão instável: qualidade baixa para " + mbps : "Conexão melhorou: qualidade sobe para " + mbps);
+  again("Ajustando à sua internet…");
+}
+
+// What to ask the PC for: this game's profile over the general settings. want = without the automatic quality's limit.
+function size(g = game?.g) {
   const across = Math.max(screen.width, screen.height) * devicePixelRatio, h = Math.min(Math.min(screen.width, screen.height) * devicePixelRatio, wide() ? Infinity : across * 9 / 16);
   const w = wide() ? across : h * 16 / 9; // many games only know 16:9, and get stretched on a wider screen: black at the sides instead
-  const q = quality(), near = conn.welcome.near;
-  let k = q === "720" ? 720 / h : q === "1080" || !near ? 1080 / h : 1;
+  const res = using(g, "res"), q = using(g, "q"), near = conn.welcome.near;
+  const small = q === "auto" && !near && net?.type === "cellular"; // as the Android app on mobile data: 720p, 60 FPS, 10 Mbps at most
+  let k = res === "720" || small ? 720 / h : res === "1080" || !near ? 1080 / h : 1;
   k = Math.min(k, 1, 3840 / w);
-  const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
-  return { w: W, h: H, fps: 60, kbps: Math.min(most, Math.round(W * H * 60 * (near ? 0.13 : 0.06) / 1000)) };
+  const W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2, fps = small ? Math.min(60, +using(g, "fps")) : +using(g, "fps");
+  let want = Math.round(W * H * fps * (near ? 0.13 : 0.06) / 1000 * (QF[q] || 1)); // Média and Leve: less data, as the Android app
+  if (small) want = Math.min(want, 10000);
+  return { w: W, h: H, fps, kbps: Math.min(most, want), want };
 }
 
 // Safari doesn't tell Wi-Fi from mobile data: there, being away from the PC's network is enough to warn.
@@ -542,15 +554,16 @@ let dataOk = false; // the person said yes, until the network changes
 net?.addEventListener?.("change", () => dataOk = false);
 const mayCost = () => mobile && !dataOk && !conn.welcome.near && (net?.type ? net.type === "cellular" : true);
 
-async function play(g, force) {
+async function play(g, force, retry = 0) { // retry: the connection dropped, and this is the nth try to go back to the game
   const c = conn;
   if (!c || c.closed) return start();
   if (mayCost()) {
-    const use = (size().kbps * 3600 / 8e6).toFixed(1).replace(".", ",");
+    const use = (size(g).kbps * 3600 / 8e6).toFixed(1).replace(".", ",");
     if (!await ask(net?.type ? "Você está nos dados móveis" : "Você está no Wi-Fi?", `Jogar gasta até ${use} GB por hora. ` + (net?.type ? "No Wi-Fi não gasta o seu plano." : "Nos dados móveis, isso sai do seu plano."), "Jogar assim mesmo")) return;
     dataOk = true;
   }
-  game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by, g }; menu = false; stage.hidden = false; localStorage.setItem("last", g.name);
+  game = { id: g.id, name: g.by ? g.by + " em " + g.name : g.name, live: false, watch: !!g.by, g, retry }; menu = false;
+  if (!game.watch) played.begin(g.name, size(g), retry > 0); stage.hidden = false; localStorage.setItem("last", g.name);
   if (game.watch && !mobile) sound.play().catch(() => {}); else goFull(); // on a computer, watching stays in its window
   showCard("Abrindo no PC…"); overlay();
   navigator.wakeLock?.request("screen").then(l => lock = l).catch(() => {});
@@ -558,9 +571,10 @@ async function play(g, force) {
 }
 async function askGame(c, g, force) {
   try {
-    c.send({ t: "play", Play: { game: g.id, force: !!force, watch: !!g.by, ...size() } });
-    const { close } = await c.next("playing");
-    if (game) { game.close = close; overlay(); }
+    const { want, ...s } = size(g), mine = game;
+    c.send({ t: "play", Play: { game: g.id, force: !!force, watch: !!g.by, ...s } });
+    const { close, awayMin } = await c.next("playing");
+    if (game === mine) { Object.assign(game, { close, awayMin, adapt: !g.by && adaptOn(g) ? new Adapt(want, s.kbps) : null }); overlay(); }
   } catch (e) {
     leave(true);
     if (e.message.startsWith("busy:")) { if (await ask("Fechar o jogo que está aberto?", `${e.message.slice(5)} está aberto no PC. O que não foi salvo nele se perde.`, "Fechar e abrir " + g.name)) play(g, true); return; }
@@ -578,19 +592,20 @@ async function whenPicture(c) { // the game's picture takes the card's place whe
     const n = await decoded(c);
     if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
       stopCard(); video.srcObject = c.media; video.play().catch(() => {});
-      game.live = true; overlay();
+      game.live = true; game.liveAt ??= performance.now(); overlay();
       if (!told) { told = true; toast(padOnScreen() ? "O botão do PRO2SIR, embaixo no meio, abre o menu." : "Menu: botão Xbox, segure Select" + (touch ? " ou toque na tela." : " ou clique na tela.")); }
     }
   }
 }
 
-async function leave(quiet) {
+async function leave(quiet, back) { // back: going back to it after the connection dropped
   if (!game) return;
   note(game.live ? "saiu" : "saiu sem imagem");
-  game = null; stopCard();
+  game = null; stopCard(); $("#pcAsk").hidden = true;
+  if (!back) played.end();
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
-  if (document.fullscreenElement && fullForGame) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
-  fullForGame = menu = false;
+  if (document.fullscreenElement && fullForGame && !back) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
+  menu = false; fullForGame &&= !!back;
   stage.hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
   sendPads(true);
   if (!conn || conn.closed) return;
@@ -599,13 +614,23 @@ async function leave(quiet) {
   showCard("");
   if (!quiet) library().catch(() => {});
 }
-async function endGame(name) { // closes it on the PC; leaving only stops the picture
+async function endGame(name) { // closes it on the PC; leaving only stops the picture. The owner may also turn the PC off.
   const c = conn;
-  if (!await ask("Encerrar " + name + "?", "O jogo fecha no PC. O que não foi salvo se perde.", "Encerrar")) return;
-  if (c.closed) return;
-  leave(true); waiting("Fechando no PC…");
-  await c.ask({ t: "close" }).catch(e => toast(e.message || "Não deu para fechar agora."));
+  if (!c.welcome.guest && !pcSays) pcSays = await askPc().catch(() => null) || null;
+  const how = await ask("Fechar " + name + "?", "O jogo fecha no PC. O que não foi salvo se perde.", "Fechar", !c.welcome.guest && pcSays?.canShutdown && "Fechar e desligar o PC");
+  if (!how || c.closed) return;
+  leave(true); waiting(how === "alt" ? "Fechando e desligando o PC…" : "Fechando no PC…");
+  const closed = await c.ask({ t: "close" }).then(() => true, e => toast(e.message || "Não deu para fechar agora."));
+  if (closed && how === "alt") return turnOff(c);
   if (!c.closed) library().catch(start);
+}
+// asks the PC to turn itself off; the connection ends with it
+async function turnOff(c) {
+  waiting("Desligando o PC…");
+  try { await askPc({ what: "shutdown", on: true }); } catch (e) { toast(e.message || "O PC não aceitou."); return game || library().catch(start); }
+  if (game) leave(true);
+  if (conn === c) conn = null;
+  c.close(); help("O PC está desligando", "Para jogar de novo, alguém precisa ligar o PC.", [], start);
 }
 async function onHold(on) { // for a moment there is something else than the game on the PC's screen
   const mine = game, c = conn; if (!mine) return;
@@ -615,11 +640,24 @@ async function onHold(on) { // for a moment there is something else than the gam
   c.before = await decoded(c);
 }
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
-function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
+// As the Android app: a game that was playing comes back by itself, up to 3 tries in a row (a minute of play starts over).
+function onLost() {
+  const was = game, live = was?.liveAt ? performance.now() - was.liveAt : 0, back = was && (was.retry || live > 5000), n = live > 60000 ? 0 : was?.retry || 0;
+  if (was) leave(true, back && n < 3);
+  if (back && n < 3) return reconnect(was.g, n + 1);
+  toast("A conexão com o PC caiu."); start();
+}
+async function reconnect(g, n) {
+  waiting(`A conexão caiu. Reconectando… (${n} de 3)`); played.event("conexão caiu, tentativa " + n);
+  await wait(2000 * n); start({ g, n });
+}
+function pcAsks(text) { // a window on the PC's game screen asks something: say it on top, the game goes on
+  $("#pcAsk b").textContent = "O PC está perguntando: " + text; $("#pcAsk").hidden = !text || !game;
+}
 
 video.onclick = () => { sound.play().catch(() => {}); if (!padOnScreen()) openMenu(); }; // sound may need a click first
 $("#over").onclick = e => { if (e.target.id === "over" && (inFull() || app || game?.watch || game?.inline)) { menu = false; overlay(); } };
-$("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name);
+$("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name); $("#ovMore").onclick = () => openSettings("play");
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
 for (const e of ["webkitbeginfullscreen", "webkitendfullscreen"]) video.addEventListener(e, () => { overlay(); if (game) video.play().catch(() => {}); });
 document.addEventListener("fullscreenchange", overlay);
@@ -684,7 +722,7 @@ const axis = x => Math.round(Math.max(-1, Math.min(1, x || 0)) * 32767);
 function sendPads(none, list = players()) {
   const n = none ? 0 : list.length, v = padOut, len = 2 + 15 * n;
   for (let i = 0; i < n; i++) {
-    const p = list[i], b = p.buttons, at = 2 + 15 * i; let bits = 0;
+    const p = physical(list[i], i), b = p.buttons, at = 2 + 15 * i; let bits = 0;
     for (let k = 0; k < b.length && k < 17; k++) if (b[k].pressed && (k < 16 || i > 0 || guideToPC)) bits |= 1 << k; // the first one's Guide only when held
     v.setUint8(at, i); v.setUint32(at + 1, bits >>> 0);
     v.setUint8(at + 5, Math.round((b[6]?.value || 0) * 255)); v.setUint8(at + 6, Math.round((b[7]?.value || 0) * 255));
@@ -722,23 +760,30 @@ function padTick() {
   }
   if (p) navigate(p);
 }
-const held = () => Object.fromEntries(["a", "b", "y", "up", "down", "left", "right", "l", "r"].map(k => [k, Infinity]));
+const held = () => Object.fromEntries(["a", "b", "x", "y", "start", "select", "up", "down", "left", "right", "l", "r"].map(k => [k, Infinity]));
 const topDialog = () => [...document.querySelectorAll("dialog[open]")].pop();
 function navigate(p) {
   const x = p.axes[0] || 0, y = p.axes[1] || 0, b = n => p.buttons[n]?.pressed;
-  const on = { a: b(0), b: b(1), y: b(3), up: b(12) || y < -.6, down: b(13) || y > .6, left: b(14) || x < -.6, right: b(15) || x > .6, l: b(4), r: b(5) };
+  const on = { a: b(0), b: b(1), x: b(2), y: b(3), select: b(8), start: b(9), up: b(12) || y < -.6, down: b(13) || y > .6, left: b(14) || x < -.6, right: b(15) || x > .6, l: b(4), r: b(5) };
   const now = performance.now();
   for (const k in on) {
     if (!on[k]) { nav[k] = 0; continue; }
-    const once = ["a", "b", "y"].includes(k);
+    const once = ["a", "b", "x", "y", "start", "select"].includes(k);
     if (nav[k] && (once || now < nav[k])) continue;
     nav[k] = now + (nav[k] ? 130 : 350);
     if (k === "a") document.activeElement?.click?.();
     else if (k === "b") { if (topDialog()) topDialog().close(); else if (game && (inFull() || app || game.inline)) { menu = false; overlay(); } }
-    else if (k === "y") { if (!game && !topDialog() && !$("#library").hidden) $("#gear").click(); }
+    else if (["x", "y", "start", "select"].includes(k)) { if (!game && !topDialog() && !$("#library").hidden) listButton(k); }
     else if ("lr".includes(k)) { if (!game && !topDialog()) step(k === "l" ? -1 : 1); }
     else move(k);
   }
+}
+// the same buttons as in the Android app (ux.md §3.2): Y the game's options, Start the settings, X watch, Select close the open game
+function listButton(k) {
+  if (k === "y") return gameOptions(games[chosen]);
+  if (k === "start") return openSettings();
+  if (k === "x") { const g = games.find(g => g.by); return g ? play(g) : toast("Ninguém está jogando agora."); }
+  const open = games.find(g => g.close); if (open) endGame(open.name);
 }
 function move(dir) {
   if (document.activeElement === $("#games") && (dir === "left" || dir === "right")) return step(dir === "left" ? -1 : 1);
@@ -754,7 +799,7 @@ function move(dir) {
   }
   best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
 }
-const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     L1 R1  Trocar     Y  Configurações" : mobile ? "Sem controle ligado: ele aparece na tela durante o jogo" : "Ligue um controle neste computador e aperte um botão";
+const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     LB RB  Trocar     Y  Opções do jogo     ☰  Configurações" : mobile ? "Sem controle ligado: ele aparece na tela durante o jogo" : "Ligue um controle neste computador e aperte um botão";
 addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
 
 // ---- the rest
@@ -764,31 +809,79 @@ $("#paste").onsubmit = e => {
   if (!readLink(text)) return toast("Isto não é um link do PRO2SIR.");
   history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); location.reload();
 };
-// ---- settings, as in the phone's app: one tile per subject, with what it is set to now
-const QUALITY = { full: "Máxima", 1080: "1080p", 720: "720p" }, FORMAT = () => wide() ? "Tela inteira" : "16:9, sem esticar";
-const quality = () => QUALITY[localStorage.getItem("quality")] ? localStorage.getItem("quality") : "full";
+// ---- settings, as in the phone's app: the same 6 groups, a line for each setting, with what it is set to now
+const RES = { full: "Máxima", 1080: "1080p", 720: "720p" }, FORMAT = () => wide() ? "Tela inteira" : "16:9, sem esticar";
+const QUAL = { auto: "Automática", high: "Alta", medium: "Média", low: "Leve" }, QF = { high: 1, medium: .6, low: .35 }; // as Game.java gbApplyQuality
+const QSAYS = { auto: "leve nos dados móveis", high: "a mais nítida", medium: "menos internet", low: "para conexão fraca" };
+const FPS = { 30: "30 FPS", 60: "60 FPS", 120: "120 FPS" };
+const valid = (key, all, none) => { const v = localStorage.getItem(key); return v in all ? v : none; };
+const general = { res: () => valid("quality", RES, "full"), fps: () => valid("fps", FPS, "60"), q: () => valid("gbQuality", QUAL, "auto") }; // "quality" was the resolution's name
+// A game's own resolution, FPS and quality over the general ones, as the Android app's GbProfiles: "res;fps;quality", "" = general
+const profKey = g => "gbProf:" + (conn ? hex(conn.fp) : "") + "|" + g.name;
+const profile = g => { const [res = "", fps = "", q = ""] = (g && localStorage.getItem(profKey(g)) || "").split(";"); return { res, fps, q }; };
+const hasProfile = g => { const p = profile(g); return !!(p.res + p.fps + p.q); };
+const setProfile = (g, p) => { const v = [p.res, p.fps, p.q].join(";"); if (v === ";;") localStorage.removeItem(profKey(g)); else localStorage.setItem(profKey(g), v); };
+const using = (g, k) => profile(g)[k] || general[k]();
+const adaptOn = g => using(g, "q") === "auto" && localStorage.getItem("gbAdapt") !== "0";
 const wide = () => localStorage.getItem("format") === "wide";
 const muted = () => localStorage.getItem("mute") === "1", bar = () => localStorage.getItem("bar") !== "0";
 const flip = (key, on) => { localStorage.setItem(key, on ? "1" : "0"); sound.muted = muted(); overlay(); };
 sound.muted = muted();
+// the controller on the screen reads these (gbPadMode, gbPadSize, gbPadAlpha = opacity of its pieces, in %)
+const PADMODE = { auto: "Automático", always: "Sempre", off: "Desligado" }, PADSIZE = { s: "Pequeno", m: "Médio", l: "Grande" };
+const PADALPHA = [["80", "Pouca"], ["60", "Média"], ["45", "Muita"], ["30", "Máxima"]];
+const padMode = () => valid("gbPadMode", PADMODE, localStorage.getItem("vpad") === "0" ? "off" : "auto");
+const setPadMode = m => { localStorage.setItem("gbPadMode", m); localStorage.setItem("vpad", m === "off" ? "0" : "1"); overlay(); }; // "vpad": the older name
+// the real controller's own settings: dead zone and A with B swapped (the one on the screen has its own)
+let deadZone = +localStorage.getItem("gbDead") / 100 || 0, swapAB = localStorage.getItem("gbSwapAB") === "1";
+const fixed = [];
+function physical(p, i) { // what is sent for a real controller: the same object over and over, this runs 250 times a second
+  if (typeof Gamepad === "undefined" || !(p instanceof Gamepad) || !deadZone && !swapAB) return p;
+  const o = fixed[i] ??= { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  for (let k = 0; k < 17; k++) { const b = p.buttons[swapAB && k < 2 ? 1 - k : k]; o.buttons[k].pressed = !!b?.pressed; o.buttons[k].value = b?.value || 0; }
+  for (let a = 0; a < 4; a += 2) {
+    const x = p.axes[a] || 0, y = p.axes[a + 1] || 0, m = Math.hypot(x, y), k = m <= deadZone ? 0 : (m - deadZone) / (1 - deadZone) / m;
+    o.axes[a] = x * k; o.axes[a + 1] = y * k;
+  }
+  return o;
+}
 const pick = (title, text, options, now) => new Promise(done => {
   const d = $("#pick"); $("#pickTitle").textContent = title; $("#pickText").textContent = text;
   $("#pickList").replaceChildren(...options.map(([k, name]) => {
     const [, main, small] = /^(.+?)(?: \((.+)\))?$/.exec(name), b = el("button"); b.append(el("b", main)); if (small) b.append(el("span", small)); if (k === now) b.setAttribute("aria-current", "true"); b.onclick = () => { d.close(); done(k); }; return b;
   }));
-  d.onclose = () => done(null); d.showModal();
+  d.onclose = () => { if (!d.open) done(null); }; d.showModal(); // open again: the close of the one before isn't this one's
 });
-async function pickQuality() {
-  const q = await pick("Imagem", game ? "A imagem volta em instantes; o jogo continua aberto." : "Menos pontos: menos travadas em conexão fraca.", [["full", "Máxima (a da sua tela)"], ["1080", "1080p"], ["720", "720p (para internet lenta)"]], quality());
-  if (!q || q === quality()) return;
-  localStorage.setItem("quality", q); most = Infinity; again();
+// a general image setting; the picture comes back with it
+async function setImage(key, title, text, options, now) {
+  const v = await pick(title, game ? "A imagem volta em instantes; o jogo continua aberto." : text, options, now);
+  if (v == null || v === now) return;
+  localStorage.setItem(key, v); most = Infinity; await again();
+}
+const pickRes = () => setImage("quality", "Resolução", "Menos pontos: menos travadas em conexão fraca.", [["full", "Máxima (a da sua tela)"], ["1080", "1080p"], ["720", "720p (para internet lenta)"]], general.res());
+const pickFps = () => setImage("fps", "FPS", "Quadros por segundo. Mais é mais fluido e gasta mais internet.", Object.entries(FPS), general.fps());
+const pickQ = () => setImage("gbQuality", "Qualidade", "Quanto de internet a imagem usa.", Object.entries(QUAL).map(([k, v]) => [k, `${v} (${QSAYS[k]})`]), general.q());
+async function menuQuality() { // in the game: the quality in use, this game's own if it has one
+  const g = game?.g, now = using(g, "q");
+  const q = await pick("Qualidade", "A imagem volta em instantes; o jogo continua aberto.", [...Object.entries(QUAL).map(([k, v]) => [k, `${v} (${QSAYS[k]})`]), ["more", "Resolução e FPS…"]], now);
+  if (q === "more") return openSettings("image");
+  if (!q || q === now) return;
+  const where = hasProfile(g) ? await pick("Mudar onde?", g.name + " tem perfil próprio.", [["one", "Só neste jogo"], ["all", "Em todos"]]) : "all";
+  if (!where) return;
+  if (where === "one") setProfile(g, { ...profile(g), q });
+  else { localStorage.setItem("gbQuality", q); if (profile(g).q) setProfile(g, { ...profile(g), q: "" }); }
+  most = Infinity; again();
 }
 async function again(say = "Ajustando a imagem…") { // the picture, asked for once more as it is chosen now
   overlay();
   if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard(say); askGame(c, game.g); }
 }
 const pickFormat = () => { localStorage.setItem("format", wide() ? "" : "wide"); return again(); };
-$("#ovFormat").onclick = pickFormat; $("#ovQuality").onclick = pickQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovBar").onclick = () => flip("bar", !bar()); $("#ovPad").onclick = () => flip("vpad", !screenPad());
+async function pickPadMode() {
+  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", Object.entries(PADMODE), padMode());
+  if (m) setPadMode(m);
+}
+$("#ovQuality").onclick = menuQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovPad").onclick = pickPadMode;
 
 const iosPage = navigator.standalone === false; // the iPhone's browser: only the icon on the Home Screen gives the page the whole screen
 $("#fullMenu").hidden = app || !(document.fullscreenEnabled || iosPage);
@@ -809,38 +902,158 @@ async function changePc(what, draw) {
   const now = await askPc({ what, on: pcSays[what] }).catch(e => { toast(e.message || "O PC não aceitou."); });
   pcSays = now || was; draw();
 }
-$("#ovKeep").onclick = () => changePc("keep", overlay); $("#ovNight").onclick = () => changePc("night", overlay);
-function tile(icon, name, value, on, run) {
-  const b = el("button"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", "#i-" + icon); svg.setAttribute("aria-hidden", "true"); svg.append(use);
-  b.append(svg, el("b", name), el("span", value)); b.className = on ? "on" : ""; b.onclick = run; return b;
-}
-function drawTiles() {
-  const at = [...$("#tiles").children].indexOf(document.activeElement);
-  $("#tiles").replaceChildren(...[
-    tile("image", "Imagem", QUALITY[quality()], false, () => pickQuality().then(drawTiles)),
-    tile("full", "Formato", FORMAT(), false, () => pickFormat().then(drawTiles)),
-    tile("sound", "Som", muted() ? "Mudo" : "Ligado", false, () => { flip("mute", !muted()); drawTiles(); }),
-    tile("bar", "Barra no jogo", bar() ? "Ligada" : "Desligada", false, () => { flip("bar", !bar()); drawTiles(); }),
-    !$("#fullMenu").hidden && tile("full", "Tela cheia", iosPage && !document.fullscreenEnabled ? "Abrir pelo ícone" : document.fullscreenElement ? "Ligada" : "Desligada", !!document.fullscreenElement, () => $("#fullMenu").click()),
-    tile("pad", "Controle", pads().length ? "Conectado" : "Não encontrado", false, () => $("#padTest").showModal()),
-    touch && tile("pad", "Controle na tela", screenPad() ? "Aparece sem controle" : "Desligado", false, () => { flip("vpad", !screenPad()); drawTiles(); }),
-    pcSays && tile("monitor", "Manter monitor ligado", pcSays.keep ? "Ligado" : "Desliga no jogo", pcSays.keep, () => changePc("keep", drawTiles)),
-    pcSays && tile("light", "Luzes do PC", pcSays.night ? "Apagam no jogo" : "Ficam acesas", pcSays.night, () => changePc("night", drawTiles)),
-    tile("pc", "Este PC", conn?.welcome.pc || "", false, async () => {
-      if (!await ask("Esquecer este PC?", "Este " + thing + " deixa de abrir " + conn.welcome.pc + ". Para voltar, peça um link novo.", "Esquecer")) return;
-      const id = hex(conn.fp); conn.close(); conn = null; await forget({ id }); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
-    }),
-    conn && tile("pc", "Sobre", pcOld() ? "PC desatualizado" : "PC na versão " + conn.welcome.v, false, () =>
-      ask("Sobre", `PRO2SIR no PC: ${conn.welcome.v ? "versão " + conn.welcome.v : "uma versão antiga"}.${pcOld() ? " Atualize o PRO2SIR no PC para tudo funcionar." : ""} Página de ${document.lastModified}.`, "Entendi")),
-  ].filter(Boolean));
-  if (at >= 0) $("#tiles").children[at]?.focus();
-}
-$("#gear").onclick = () => {
-  drawTiles(); $("#settings").showModal(); $("#tiles button").focus();
-  if (!conn.welcome.guest) askPc().then(p => { pcSays = p || null; drawTiles(); }, () => {});
+
+// Play history kept on this device only, as the Android app's GbHistory: newest first, at most 50 sessions; the one being
+// played is saved every 30 s, so a page closed in the middle keeps it.
+const played = {
+  cur: null,
+  all() { try { return JSON.parse(localStorage.getItem("gbHistory")) || []; } catch { return []; } },
+  begin(name, s, resume) {
+    if (resume && this.cur?.game === name) return this.event("reconexão");
+    this.end();
+    const now = Date.now();
+    this.cur = { id: now, game: name, start: now, res: s.w + "x" + s.h, fps: s.fps, kbps: s.kbps, net: conn.welcome.near ? "na rede do PC" : "fora de casa", events: [], sum: [0, 0, 0, 0, 0, 0], worstLoss: -1 };
+    this.save();
+  },
+  sample(fps, ping, loss, kbps) { // -1: no data
+    const c = this.cur; if (!c) return;
+    [fps, ping, kbps].forEach((v, i) => { if (v >= 0) { c.sum[2 * i] += v; c.sum[2 * i + 1]++; } });
+    if (loss >= 0) c.worstLoss = Math.max(c.worstLoss, loss);
+    if (Date.now() - c.saved >= 30000) this.save();
+  },
+  event(what) { const c = this.cur; if (c) c.events.push({ t: Math.round((Date.now() - c.start) / 1000), what }); },
+  end() { if (this.cur) this.save(); this.cur = null; },
+  save() {
+    const c = this.cur, avg = i => c.sum[2 * i + 1] ? c.sum[2 * i] / c.sum[2 * i + 1] : -1;
+    c.saved = Date.now(); Object.assign(c, { secs: Math.round((c.saved - c.start) / 1000), avgFps: avg(0), avgPing: avg(1), avgKbps: avg(2) });
+    try { localStorage.setItem("gbHistory", JSON.stringify([c, ...this.all().filter(e => e.id !== c.id)].slice(0, 50))); } catch {}
+  },
+  remove(id) { localStorage.setItem("gbHistory", JSON.stringify(id ? this.all().filter(e => e.id !== id) : [])); },
 };
-document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawTiles(); });
+const duration = secs => secs >= 3600 ? `${Math.floor(secs / 3600)} h ${Math.floor(secs % 3600 / 60)} min` : Math.max(1, Math.floor(secs / 60)) + " min";
+async function showHistory() {
+  const all = played.all();
+  if (!all.length) return ask("Histórico de jogo", `Nenhuma sessão ainda. Cada jogo que você abrir aparece aqui, só neste ${thing}.`, "Entendi");
+  const day = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), total = all.reduce((n, e) => n + (e.secs || 0), 0);
+  const k = await pick("Histórico de jogo", `${all.length} sessões · ${duration(total)} jogando`, [...all.slice(0, 11).map(e => [String(e.id), `${e.game.replace(/[()]/g, "")} (${day.format(e.start)} · ${duration(e.secs || 0)})`]), ["clear", "Apagar tudo"]]);
+  if (k === "clear") { if (await ask("Apagar o histórico?", `Todas as sessões guardadas neste ${thing} somem.`, "Apagar tudo")) played.remove(); return; }
+  const e = all.find(e => String(e.id) === k); if (!e) return;
+  const num = (v, unit = "") => v < 0 ? "sem dados" : Math.round(v) + unit;
+  const text = `${duration(e.secs || 0)} · ${e.res} · ${e.fps} FPS · ${e.net}\nFPS médio: ${num(e.avgFps)}    Ping médio: ${num(e.avgPing, " ms")}    Pior perda: ${e.worstLoss < 0 ? "sem dados" : e.worstLoss.toFixed(1).replace(".", ",") + "%"}\n`
+    + `Dados recebidos: ${num(e.avgKbps / 1000, " Mbps")} (média)    Taxa pedida: ${Math.round(e.kbps / 1000)} Mbps` + e.events.map(x => `\n${duration(x.t)}: ${x.what}`).join("");
+  if (await ask(e.game, text, "Apagar esta sessão")) played.remove(e.id);
+}
+
+// games hidden on this device only, for each PC
+const hiddenKey = () => "gbHidden:" + (conn ? hex(conn.fp) : "");
+const hiddenHere = () => { try { return JSON.parse(localStorage.getItem(hiddenKey())) || []; } catch { return []; } };
+const setHidden = list => localStorage.setItem(hiddenKey(), JSON.stringify(list));
+async function showHidden() {
+  const name = await pick("Jogos ocultos", `Só neste ${thing}. Toque em um para mostrar de novo.`, hiddenHere().map(n => [n, n.replace(/[()]/g, "")]));
+  if (name == null) return;
+  setHidden(hiddenHere().filter(n => n !== name));
+  if (!$("#library").hidden) library().catch(() => {});
+}
+
+// Y on a game (or Opções): what can be done with it here
+async function gameOptions(g) {
+  if (!g || topDialog()) return;
+  const k = await pick(g.name, "", [["play", g.by ? "Assistir" : g.open ? "Continuar" : "Jogar"], ["profile", `Perfil deste jogo (${hasProfile(g) ? "usa o próprio" : "usa as Configurações"})`],
+    ["hide", `Ocultar neste ${thing} (volta em Configurações › Sobre)`], g.close && ["end", "Fechar o jogo no PC"]].filter(Boolean));
+  if (k === "play") play(g);
+  else if (k === "profile") editProfile(g);
+  else if (k === "hide") { setHidden([...hiddenHere(), g.name]); library().catch(() => {}); }
+  else if (k === "end") endGame(g.name);
+}
+async function editProfile(g) {
+  for (;;) {
+    const p = profile(g), name = (all, v) => all[v] || "Geral", fields = { res: ["Resolução", RES], fps: ["FPS", FPS], q: ["Qualidade", QUAL] };
+    const k = await pick("Perfil de " + g.name, "Vale só para este jogo. “Geral” usa as Configurações.", [...Object.entries(fields).map(([f, [t, all]]) => [f, `${t} (${name(all, p[f])})`]),
+      ["done", "Pronto"], hasProfile(g) && ["clear", "Apagar o perfil"]].filter(Boolean));
+    if (k === "clear") return setProfile(g, { res: "", fps: "", q: "" });
+    if (!fields[k]) return;
+    const [t, all] = fields[k], v = await pick(t, "Para " + g.name, [["", "Igual às configurações"], ...Object.entries(all)], p[k]);
+    if (v != null) setProfile(g, { ...p, [k]: v });
+  }
+}
+
+async function forgetPC() {
+  const c = conn;
+  if (!await ask("Esquecer este PC?", `Este ${thing} deixa de abrir ${c.welcome.pc}, e o PC tira ele da lista de aparelhos. Para voltar, peça um link novo.`, "Esquecer")) return;
+  if (game) leave(true);
+  conn = null; // the PC removes this device and hangs up: that is no dropped connection
+  c.send({ t: "forget" }); await wait(500); c.close(); await forget({ id: hex(c.fp) }); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
+}
+async function shutdownPC() {
+  if (!await ask("Desligar o PC?", (game ? "O jogo aberto fecha sem salvar. " : "") + "Para jogar de novo, alguém precisa ligar o PC.", "Desligar")) return;
+  $("#settings").close(); turnOff(conn);
+}
+const svgIcon = name => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#i-" + name); svg.setAttribute("aria-hidden", "true"); svg.append(use); return svg;
+};
+// one line: on = a switch; otherwise its value and an arrow
+function row(icon, name, run, { sub, value, on, danger } = {}) {
+  const b = el("button"), what = el("span");
+  what.className = "what"; what.append(el("b", name)); if (sub) what.append(el("span", sub));
+  b.append(svgIcon(icon), what);
+  if (on != null) { b.setAttribute("role", "switch"); b.setAttribute("aria-checked", !!on); b.append(Object.assign(el("span"), { className: "sw" })); }
+  else { if (value) b.append(Object.assign(el("span", value), { className: "value" })); b.append(svgIcon("next")); }
+  if (danger) b.className = "danger";
+  b.onclick = async () => { await run(); if ($("#settings").open) drawSettings(); };
+  return b;
+}
+const GROUPS = {
+  image: ["image", "Imagem e internet", () => `${RES[general.res()]} · ${general.fps()} FPS · ${QUAL[general.q()]}`, () => [
+    row("image", "Qualidade", pickQ, { value: QUAL[general.q()], sub: game && hasProfile(game.g) ? "Este jogo usa o próprio perfil" : "Quanto de internet a imagem usa" }),
+    row("image", "Resolução", pickRes, { value: RES[general.res()] }),
+    row("image", "FPS", pickFps, { value: FPS[general.fps()] }),
+    row("image", "Ajuste automático", () => { localStorage.setItem("gbAdapt", localStorage.getItem("gbAdapt") === "0" ? "1" : "0"); if (game) game.adapt = null; }, { on: localStorage.getItem("gbAdapt") !== "0", sub: "Na Automática, baixa e volta a subir com a internet" }),
+    row("full", "Formato", pickFormat, { value: FORMAT() })]],
+  sound: ["sound", "Som", () => muted() ? "Mudo" : "Ligado", () => [row("sound", "Mudo", () => flip("mute", !muted()), { on: muted(), sub: "Só neste " + thing + "; o jogo segue com som" })]],
+  pad: ["pad", "Controles e toque", () => touch ? "Controle na tela " + PADMODE[padMode()].toLowerCase() : pads().length ? "Controle conectado" : "Sem controle", () => [
+    touch && row("pad", "Controle na tela", pickPadMode, { value: PADMODE[padMode()] }),
+    touch && row("pad", "Tamanho", async () => { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), valid("gbPadSize", PADSIZE, "m")); if (v) localStorage.setItem("gbPadSize", v); }, { value: PADSIZE[valid("gbPadSize", PADSIZE, "m")] }),
+    touch && row("pad", "Transparência", async () => { const v = await pick("Transparência do controle na tela", "", PADALPHA, localStorage.getItem("gbPadAlpha") || "60"); if (v) localStorage.setItem("gbPadAlpha", v); }, { value: (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1])[1] }),
+    row("pad", "Testar controle", () => $("#padTest").showModal(), { value: pads().length ? "Conectado" : "Não encontrado" }),
+    row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
+    row("pad", "Inverter A e B", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B trocados de lugar" }),
+    row("list", "Botões", () => ask("Botões", "Nos jogos: A joga · Y opções do jogo · ☰ Configurações · X assiste quem está jogando · View fecha o jogo aberto · LB e RB trocam de jogo.\nJogando: botão Xbox abre o menu (segure para o do PC) · segure View para o menu · LB + RB + View + ☰ volta aos jogos.\nNos menus: A escolhe · B volta.", "Entendi"))]],
+  play: ["bar", "Durante o jogo", () => bar() ? "Barra ligada" : "Barra desligada", () => [
+    row("bar", "Barra no jogo", () => flip("bar", !bar()), { on: bar(), sub: "FPS, ping e internet em cima da imagem" }),
+    row("list", "Histórico de jogo", showHistory, { value: played.all().length + " sessões" })]],
+  pc: ["monitor", "Este PC", () => conn ? conn.welcome.pc + " · conectado" : "", () => [
+    pcSays && row("monitor", "Manter monitor ligado", () => changePc("keep", drawSettings), { on: pcSays.keep, sub: "O monitor do PC fica ligado durante o jogo" }),
+    pcSays && row("light", "Luzes do PC", () => changePc("night", drawSettings), { on: pcSays.night, sub: "Apagam durante o jogo" }),
+    !$("#fullMenu").hidden && (iosPage && !document.fullscreenEnabled ? row("full", "Tela cheia pelo ícone", toHome, { sub: "Abrir pelo ícone da tela inicial" })
+      : row("full", "Tela cheia", () => $("#fullMenu").click(), { on: !!document.fullscreenElement })),
+    pcSays?.canShutdown && row("power", "Desligar o PC", shutdownPC, { sub: "Pede ao PC para desligar" }),
+    conn && row("close", "Esquecer este PC", forgetPC, { danger: true })]],
+  about: ["pc", "Sobre", () => conn?.welcome.v ? "PC na versão " + conn.welcome.v : "", () => [
+    row("pc", "Esta página", () => ask("Esta página", `PRO2SIR no navegador, de ${new Date(document.lastModified).toLocaleDateString("pt-BR")}. Ela se atualiza sozinha.`, "Entendi"), { value: new Date(document.lastModified).toLocaleDateString("pt-BR") }),
+    conn && row("monitor", "PRO2SIR no PC", () => ask("PRO2SIR no PC", `${conn.welcome.v ? "Versão " + conn.welcome.v : "Uma versão antiga"}.${pcOld() ? " Atualize o PRO2SIR no PC para tudo funcionar." : ""}`, "Entendi"), { value: pcOld() ? "Desatualizado" : conn.welcome.v }),
+    hiddenHere().length > 0 && row("list", "Jogos ocultos", showHidden, { value: String(hiddenHere().length) })]],
+};
+let group = "image";
+function drawSettings() {
+  const where = [$("#groups"), $("#rows")].find(x => x.contains(document.activeElement)), at = where ? [...where.children].indexOf(document.activeElement) : -1;
+  $("#groups").replaceChildren(...Object.entries(GROUPS).map(([k, [icon, name, says]]) => {
+    const b = row(icon, name, () => { group = k; }, { sub: says() });
+    if (k === group) b.setAttribute("aria-current", "true");
+    return b;
+  }));
+  const [, name, says, rows] = GROUPS[group];
+  $("#groupName").textContent = name; $("#groupSays").textContent = group === "pc" ? says() : "";
+  $("#rows").replaceChildren(...rows().filter(Boolean));
+  if (where) (where.children[at] || where.lastElementChild)?.focus({ preventScroll: true });
+}
+function openSettings(g = "image") {
+  group = g; drawSettings(); if (!$("#settings").open) $("#settings").showModal();
+  $("#groups [aria-current]").focus();
+  if (conn && !conn.welcome.guest) askPc().then(p => { pcSays = p || null; if ($("#settings").open) drawSettings(); }, () => {});
+}
+$("#gear").onclick = () => openSettings();
+document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawSettings(); });
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide"];
 function showPad(p) {

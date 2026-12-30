@@ -35,6 +35,9 @@
 <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol>
 <symbol id="i-select" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h11v8H4zM9 8V5h11v8h-5"/></symbol>
 <symbol id="i-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500v8M7.300 6.500a7 7 0 1 0 9.400 0"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.500 6l6 6-6 6"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></symbol>
 <symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5.500M12 7.800h.01"/></symbol>
 </svg>
 <div id="art" aria-hidden="true"></div>
@@ -70,7 +73,7 @@
     <div id="info">
       <h1 id="gameName"></h1>
       <p id="gameState"></p>
-      <div class="btns"><button class="btn" id="play">Jogar</button><button class="btn ghost" id="endOpen" hidden></button></div>
+      <div class="btns"><button class="btn" id="play">Jogar</button><button class="btn ghost" id="opts">Opções</button><button class="btn ghost" id="endOpen" hidden></button></div>
     </div>
     <div id="games" tabindex="0" role="listbox" aria-label="Jogos"></div>
     <p id="none" hidden>Nenhum jogo para mostrar ainda. No PC, abra o PRO2SIR → Biblioteca.</p>
@@ -82,6 +85,7 @@
   <video id="video" playsinline autoplay muted disableremoteplayback></video>
   <audio id="sound"></audio>
   <div id="hud" aria-hidden="true" hidden></div>
+  <div id="pcAsk" role="alert" hidden><b></b><span>A confirma · B cancela</span></div>
   <div id="vpad" hidden aria-hidden="true">
     <b data-n="6" class="tab lt">LT</b><b data-n="4" class="tab lb">LB</b><b data-n="7" class="tab rt">RT</b><b data-n="5" class="tab rb">RB</b>
     <b data-n="10" class="l3"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M9 4.2A10 10 0 1 0 17 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10 1.5h6l-3 3.6z" fill="currentColor"/><text x="12" y="18" text-anchor="middle" font-size="11" font-weight="500" fill="currentColor">L</text><text x="17.6" y="12.4" text-anchor="middle" font-size="6.5" font-weight="600" fill="currentColor">3</text></svg></b><b data-n="11" class="r3"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M9 4.2A10 10 0 1 0 17 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10 1.5h6l-3 3.6z" fill="currentColor"/><text x="12" y="18" text-anchor="middle" font-size="11" font-weight="500" fill="currentColor">R</text><text x="17.6" y="12.4" text-anchor="middle" font-size="6.5" font-weight="600" fill="currentColor">3</text></svg></b>
@@ -95,23 +99,21 @@
     <p id="overText"></p>
     <div class="tl">
       <button id="full"><svg><use href="#i-play"/></svg><b></b></button>
-      <button id="ovQuality"><svg><use href="#i-image"/></svg><b>Imagem</b><span></span></button>
-      <button id="ovFormat"><svg><use href="#i-full"/></svg><b>Formato</b><span></span></button>
+      <button id="ovQuality"><svg><use href="#i-image"/></svg><b>Qualidade</b><span></span></button>
       <button id="ovSound"><svg><use href="#i-sound"/></svg><b>Som</b><span></span></button>
-      <button id="ovBar"><svg><use href="#i-bar"/></svg><b>Barra no jogo</b><span></span></button>
       <button id="ovPad"><svg><use href="#i-pad"/></svg><b>Controle na tela</b><span></span></button>
-      <button id="ovKeep" hidden><svg><use href="#i-monitor"/></svg><b>Manter monitor ligado</b><span></span></button>
-      <button id="ovNight" hidden><svg><use href="#i-light"/></svg><b>Luzes do PC</b><span></span></button>
-      <button id="leave"><svg><use href="#i-back"/></svg><b>Voltar aos jogos</b><span>Fica aberto no PC, sem som</span></button>
+      <button id="ovMore"><svg><use href="#i-cog"/></svg><b>Mais…</b><span>Configurações</span></button>
+      <button id="leave"><svg><use href="#i-back"/></svg><b>Voltar aos jogos</b><span></span></button>
       <button id="end" class="danger" hidden><svg><use href="#i-close"/></svg><b>Fechar o jogo</b></button>
     </div>
   </div></div>
 </section>
 
-<dialog id="settings"><div class="top"><h1>Configurações</h1><button class="btn ghost" data-close>Voltar</button></div><div id="tiles" class="tl"></div></dialog>
+<dialog id="settings"><div class="side"><div class="top"><button class="round" data-close aria-label="Voltar" title="Voltar"><svg aria-hidden="true"><use href="#i-back"/></svg></button><h1>Configurações</h1></div><nav id="groups" class="rows" aria-label="Grupos"></nav></div>
+  <div class="open"><div class="top"><h2 id="groupName"></h2><span id="groupSays"></span></div><section id="rows" class="rows"></section></div></dialog>
 <dialog id="pick"><h1 id="pickTitle"></h1><p id="pickText"></p><div id="pickList" class="tl"></div></dialog>
 <dialog id="padTest"><h1>Teste do controle</h1><p id="padSay"></p><div id="padKeys" aria-live="off"></div><button class="btn ghost" data-close>Voltar</button></dialog>
-<dialog id="ask"><form method="dialog"><h1 id="askTitle"></h1><p id="askText"></p><div class="btns"><button class="btn" value="ok" id="askOk"></button><button class="btn ghost" value="">Voltar</button></div></form></dialog>
+<dialog id="ask"><form method="dialog"><h1 id="askTitle"></h1><p id="askText"></p><div class="btns"><button class="btn" value="ok" id="askOk"></button><button class="btn ghost" value="alt" id="askAlt" hidden></button><button class="btn ghost" value="">Voltar</button></div></form></dialog>
 <div id="toast" role="alert" hidden></div>
 <div id="turn" role="status"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><p>Gire o celular para jogar</p></div>
 <script type="module" src="app.js"></script>
