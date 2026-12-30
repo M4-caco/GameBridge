@@ -195,14 +195,18 @@ let toastT;
 const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
 
 // back: the game to go back to after the connection dropped, and which try this is
+let iconHash = ""; // the link waiting in the address for the Home Screen icon: this page must not use it up itself
 async function start(back) {
   if (!back?.g) back = null; // also called by buttons and on errors
-  const link = location.hash.length > 1 ? readLink(location.hash) : null;
+  const link = location.hash.length > 1 && location.hash !== iconHash ? readLink(location.hash) : null;
+  let newIcon = false; // a Home Screen icon that knows no PC yet (on the iPhone it keeps its data apart from the browser)
   waiting(back ? `A conexão caiu. Reconectando… (${back.n} de 3)` : "Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
   try {
     if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", kind === "iPhone" ? "Abra este link no Safari, com o iPhone atualizado." : "Abra este link no Chrome, no Edge ou no Safari, atualizado.");
     let known = link ? await inDB("readonly", s => s.get(hex(link.fp))) : await lastPC();
     const linkID = link && hex((await hmac(link.secret, utf8("id"))).slice(0, 8));
+    newIcon = app && !known;
+    if (!link && !known && app) return iconHelp();
     if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
     const enter = away => {
       if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, away);
@@ -216,6 +220,8 @@ async function start(back) {
       return enter(away).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
     };
     await enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
+    if (iosPage) iconAddr(); // an icon added from Safari's Share menu keeps this address, so it gets a link of its own
+    else if (link && location.hash.length > 1) history.replaceState(null, "", location.pathname + location.search); // used invite: an icon added later must not keep it
   } catch (e) {
     if (back && back.n < 3 && !(e instanceof Refused) && !(e instanceof OwnPC)) return reconnect(back.g, back.n + 1);
     if (back) played.end(); // given up: the session ends when the connection dropped, not at the next game
@@ -240,6 +246,7 @@ async function start(back) {
       mobile ? "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi." : "Troque de rede: por exemplo, use a internet do celular neste computador.",
       "Desligue a VPN, se tiver uma.",
       "Na mesma rede do PC sempre funciona."], start);
+    if (newIcon && link) return iconHelp(); // the icon kept an invite that was already used
     if (e.why === "silent") return help("O PC não respondeu", "", [
       "O PC precisa estar ligado e com internet, com o PRO2SIR aberto. Peça para o dono conferir.",
       link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`,
@@ -994,14 +1001,31 @@ $("#fullMenu").onclick = () => iosPage && !document.fullscreenEnabled ? toHome()
 async function toHome(title = "Tela cheia desde o menu") {
   if (!conn || conn.closed) return toast("Primeiro conecte ao PC.");
   try {
-    const { url } = await conn.ask({ t: "icon" }), until = Date.now() + 10 * 60000, was = location.href, mine = url.slice(url.indexOf("#")); // the PC's iconLinkFor
-    history.replaceState(null, "", mine);
-    setTimeout(() => { if (location.hash === mine) history.replaceState(null, "", was); }, until - Date.now()); // expired: this tab keeps working when reloaded
+    const { url } = await conn.ask({ t: "icon" }), until = Date.now() + 10 * 60000, mine = url.slice(url.indexOf("#")); // the PC's iconLinkFor
+    history.replaceState(null, "", mine); iconHash = mine; clearTimeout(iconT); iconT = setTimeout(iconAddr, 9 * 60000);
     const say = () => { const s = Math.max(0, Math.round((until - Date.now()) / 1000)); return "O iPhone só dá a tela toda para quem abre pelo ícone:\n1. Toque em Compartilhar (o quadrado com a seta).\n2. Toque em “Adicionar à Tela de Início”.\n"
       + (s ? `3. Abra pelo ícone nos próximos ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}. Depois disso ele conecta sozinho sempre.` : "3. O prazo acabou: em Configurações › Este PC, toque em “Tela cheia pelo ícone” para começar de novo."); };
     const t = setInterval(() => { if ($("#ask").open && $("#askTitle").textContent === title) $("#askText").textContent = say(); else clearInterval(t); }, 1000);
     await ask(title, say(), "Entendi");
   } catch (e) { toast(e.message || "Não deu certo agora."); }
+}
+
+// On the iPhone's browser the address always holds a fresh link for the Home Screen icon (the PC replaces the last one)
+let iconT;
+async function iconAddr() {
+  clearTimeout(iconT);
+  if (!conn || conn.closed) return;
+  try { const { url } = await conn.ask({ t: "icon" }); iconHash = url.slice(url.indexOf("#")); history.replaceState(null, "", iconHash); } catch {}
+  iconT = setTimeout(iconAddr, 9 * 60000); // links for the icon last 10 minutes
+}
+function iconHelp() {
+  return kind === "iPhone" || kind === "iPad"
+    ? help("Este ícone ainda não conhece o PC", "No " + kind + ", o ícone da Tela de Início guarda os dados separado do Safari, então ele precisa de um link só dele.", [
+      "Apague este ícone da Tela de Início.",
+      "Abra o link do PRO2SIR no Safari e conecte.",
+      "Em Configurações › Este PC, toque em “Tela cheia pelo ícone” e siga os passos.",
+      "Abra pelo ícone novo dentro do prazo: depois disso ele conecta sozinho sempre."], start)
+    : help("Este ícone ainda não conhece o PC", "Abra o link do convite no navegador e conecte uma vez. Depois o ícone conecta sozinho.", [], start);
 }
 
 const askPc = (o = {}) => Promise.race([conn.ask({ t: "pc", ...o }), wait(o.what ? 15000 : 2500)]);
