@@ -46,6 +46,9 @@ type Metrics struct {
 	Nonce        string `json:"nonce,omitempty"`
 	// The phone may offer "Sair e desligar o PC".
 	CanShutdown bool `json:"canShutdown"`
+	// A Windows dialog is in front (title): a game that asks something before starting would otherwise leave
+	// the phone on its loading screen; the phone shows the screen and says so.
+	Dialog string `json:"dialog,omitempty"`
 }
 
 // shellExes are focused-window owners that mean "no game in front".
@@ -106,7 +109,8 @@ func metricsHandler(token string, playing func() *Playing, state func() (keep, n
 			return
 		}
 		m := currentMetrics()
-		m.Desktop = isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
+		m.Dialog = foregroundDialog()
+		m.Desktop = m.Dialog == "" && isShell(foregroundExe()) // fresh on every request: the loading screen polls it fast
 		m.Tailscale = tailscaleIP(net.InterfaceAddrs)
 		m.Displays = displayCount()
 		rem := currentRemote()

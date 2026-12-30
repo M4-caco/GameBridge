@@ -21,6 +21,7 @@ var (
 	kernel32       = windows.NewLazySystemDLL("kernel32.dll")
 	sendInput      = user32.NewProc("SendInput")
 	getFgWindow    = user32.NewProc("GetForegroundWindow")
+	getWindowText  = user32.NewProc("GetWindowTextW")
 )
 
 type xinputState struct {
@@ -60,6 +61,26 @@ func inject(o Output) {
 }
 
 // foregroundExe returns the executable name of the focused window, e.g. "game.exe".
+// foregroundDialog is the title of the focused window when it is a standard Windows message box or dialog
+// (a game's "run this?" question, a launcher's warning); "" otherwise.
+func foregroundDialog() string {
+	h, _, _ := getFgWindow.Call()
+	if h == 0 {
+		return ""
+	}
+	class := make([]uint16, 64)
+	windows.GetClassName(windows.HWND(h), &class[0], 64)
+	if windows.UTF16ToString(class) != "#32770" {
+		return ""
+	}
+	title := make([]uint16, 256)
+	n, _, _ := getWindowText.Call(h, uintptr(unsafe.Pointer(&title[0])), 256)
+	if t := windows.UTF16ToString(title[:n]); t != "" {
+		return t
+	}
+	return "janela sem título"
+}
+
 func foregroundExe() string {
 	h, _, _ := getFgWindow.Call()
 	if h == 0 {

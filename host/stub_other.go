@@ -21,6 +21,7 @@ func unprotect(string) (string, error) { return "", errWinOnly }
 func readPad() (Pad, int, bool)                                          { return Pad{}, -1, false }
 func readPads() (Pad, int)                                               { return Pad{}, 0 }
 func foregroundExe() string                                              { return "" }
+func foregroundDialog() string                                           { return "" }
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
 func windowsOpen() []window                                              { return nil }
