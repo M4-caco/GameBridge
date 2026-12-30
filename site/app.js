@@ -546,7 +546,7 @@ function adaptTo(kbps) {
   most = kbps >= size().want ? Infinity : kbps;
   note(`qualidade automática, de ${was} para ${kbps} kbps`); played.event("qualidade " + mbps);
   toast(kbps < was ? "Conexão instável: qualidade baixa para " + mbps : "Conexão melhorou: qualidade sobe para " + mbps);
-  again("Ajustando à sua internet…");
+  again("", true); // the last picture stays until the new one arrives: no loading card for a quality change
 }
 
 // What to ask the PC for: this game's profile over the general settings. want = without the automatic quality's limit.
@@ -977,9 +977,9 @@ async function menuQuality() { // in the game: the quality in use, this game's o
   else { localStorage.setItem("gbQuality", q); if (profile(g).q) setProfile(g, { ...profile(g), q: "" }); }
   most = Infinity; again();
 }
-async function again(say = "Ajustando a imagem…") { // the picture, asked for once more as it is chosen now
-  overlay();
-  if (game) { const c = conn; game.live = false; c.before = await decoded(c); showCard(say); askGame(c, game.g); }
+async function again(say = "Ajustando a imagem…", quiet) { // the picture, asked for once more as it is chosen now
+  if (!quiet) overlay();
+  if (game) { const c = conn; game.live = false; c.before = await decoded(c); if (!quiet) showCard(say); askGame(c, game.g); }
 }
 const pickFormat = () => { localStorage.setItem("format", wide() ? "" : "wide"); return again(); };
 const padSize = () => valid("gbPadSize", PADSIZE, "m"), padAlpha = () => (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1]);

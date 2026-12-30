@@ -234,6 +234,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // PRO2SIR: full-screen loading animation instead of Moonlight's spinner dialog
         gbLoading = new GbLoading(this, getIntent().getStringExtra(EXTRA_APP_NAME));
+        String gbFrozen = getIntent().getStringExtra(GB_FREEZE);
+        if (gbFrozen != null) {
+            getIntent().removeExtra(GB_FREEZE);
+            android.graphics.Bitmap last = android.graphics.BitmapFactory.decodeFile(new java.io.File(getCacheDir(), "gb_freeze.jpg").getPath());
+            if (last != null) gbLoading.freeze(last, gbFrozen);
+        }
 
         AndroidAudioRenderer.gbMuted = getIntent().getBooleanExtra(GB_MUTE, false); // muted in the menu: stays so when the stream reopens
 
@@ -2985,8 +2991,34 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             startActivity(again);
             overridePendingTransition(0, 0);
         }, delayMs);
-        if (connecting || connected) stopConnection(reopen);
-        else reopen.run();
+        Runnable go = () -> {
+            if (connecting || connected) stopConnection(reopen);
+            else reopen.run();
+        };
+        String note = retry > 0 ? "Reconectando…" : adaptKbps > 0 || getIntent().hasExtra(GB_ADAPT_KBPS) ? "Ajustando à sua internet…" : "Aplicando…";
+        if (!gbFreeze(again, note, go)) go.run();
+    }
+
+    static final String GB_FREEZE = "gb_freeze"; // intent extra: the note to show over the last image while the stream reopens
+
+    // Copies the stream's last image for the reopened stream to show instead of the loading screen; false = nothing to copy.
+    private boolean gbFreeze(Intent again, String note, Runnable then) {
+        if (Build.VERSION.SDK_INT < 24 || streamView == null || streamView.getWidth() == 0 || !streamView.getHolder().getSurface().isValid()) return false;
+        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, streamView.getWidth() / 2), Math.max(1, streamView.getHeight() / 2), android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.view.PixelCopy.request(streamView, b, r -> {
+                if (r == android.view.PixelCopy.SUCCESS) {
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getCacheDir(), "gb_freeze.jpg"))) {
+                        b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
+                        again.putExtra(GB_FREEZE, note);
+                    } catch (java.io.IOException ignored) { } // no copy: the usual loading screen
+                }
+                then.run();
+            }, new Handler(android.os.Looper.getMainLooper()));
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     static final String GB_MUTE = "gb_mute"; // intent extra: the phone is muted (kept when the stream reopens)

@@ -15,8 +15,10 @@ import android.widget.TextView;
  */
 final class GbLoading {
     private final Dialog dialog;
-    private final View root, phone, gripL, gripR;
-    private final TextView status;
+    private final View phone, gripL, gripR;
+    private View root;
+    private TextView status;
+    private boolean frozen; // showing the last image of the stream that is reopening, not the animation
     private final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
     private final float dp;
     java.util.function.BooleanSupplier padShown; // the controller on the screen is showing (Game sets it)
@@ -101,7 +103,33 @@ final class GbLoading {
         }, "gb-wait-game").start();
     }
 
+    /** The stream reopens (new quality, or after a drop): the last image stays on the screen with a small note, no loading screen. */
+    void freeze(android.graphics.Bitmap last, String note) {
+        anim.cancel();
+        frozen = true;
+        android.content.Context c = dialog.getContext();
+        android.widget.FrameLayout box = new android.widget.FrameLayout(c);
+        box.setBackgroundColor(0xFF000000);
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iv.setImageBitmap(last);
+        box.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        TextView chip = new TextView(c);
+        chip.setText(note);
+        chip.setTextColor(0xFFF4F4F5);
+        chip.setTextSize(13);
+        chip.setBackgroundResource(R.drawable.gb_glass_btn);
+        chip.setPadding((int) (14 * dp), (int) (8 * dp), (int) (14 * dp), (int) (8 * dp));
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = (int) (16 * dp);
+        box.addView(chip, lp);
+        dialog.setContentView(box);
+        root = box;
+        status = chip;
+    }
+
     void setStatus(String s) {
+        if (frozen) return; // the note says what is happening; connection stages would only flicker over the picture
         status.setText(s);
     }
 
