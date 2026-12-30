@@ -25,7 +25,7 @@ func openRGBProfile(exe, profile string) error {
 		exe = findOpenRGB()
 	}
 	if exe == "" {
-		return errors.New("OpenRGB não encontrado; escolha o OpenRGB.exe em Configurações › Modo noite")
+		return errors.New("OpenRGB não encontrado; escolha o OpenRGB.exe em Configurações › Monitor e luzes")
 	}
 	cmd := hiddenCmd(exe, "--profile", profile)
 	cmd.Dir = filepath.Dir(exe)
