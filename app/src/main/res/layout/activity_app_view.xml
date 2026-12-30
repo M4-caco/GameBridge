@@ -101,6 +101,17 @@
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
+        <ImageView
+            android:id="@+id/gb_settings"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginRight="14dp"
+            android:padding="8dp"
+            android:background="@drawable/gb_glass_btn"
+            android:src="@drawable/gb_i_cog"
+            android:tint="@color/gb_texto"
+            android:contentDescription="Configurações" />
         <TextView
             android:id="@+id/gb_sys"
             android:layout_width="wrap_content"
@@ -200,11 +211,12 @@
                 android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:maxWidth="220dp" android:singleLine="true"
                 android:ellipsize="end" android:text="Fechar o jogo" android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
+        <!-- Start (☰) opens the settings, as on the Link; B does nothing here (it doesn't leave the app) -->
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="18dp" android:layout_marginLeft="18dp"
-            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="B" android:textColor="@color/gb_sobre_marca"
+            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="☰" android:textColor="@color/gb_sobre_marca"
             android:textSize="11sp" android:textStyle="bold" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Voltar"
+        <TextView android:id="@+id/gb_settingsHint" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Configurações"
             android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>
