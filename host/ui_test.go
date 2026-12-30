@@ -232,7 +232,9 @@ func TestRunningInstance(t *testing.T) {
 // "Quem acessa este PC" still lists the browsers when the streaming service doesn't answer, and says why.
 func TestDevicesWithoutService(t *testing.T) {
 	u, app := newTestUI(t)
-	app.update(func(c *Config) { c.WebDevices = []WebDevice{{ID: "d1", Name: "iPhone", UUID: "u1"}, {ID: "d2", Name: "Ana", Guest: true}} })
+	app.update(func(c *Config) {
+		c.WebDevices = []WebDevice{{ID: "d1", Name: "iPhone", UUID: "u1"}, {ID: "d2", Name: "Ana", Guest: true}}
+	})
 	w := call(u, "GET", "/api/devices", u.token, u.addr, "")
 	var r struct {
 		Devices []Device

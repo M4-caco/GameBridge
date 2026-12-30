@@ -32,6 +32,7 @@
   h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0 0 4px; letter-spacing: -.01em; }
   h2 { font-size: 20px; line-height: 26px; font-weight: 600; margin: 0; }
   h3 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 32px 0 8px; }
+  h3.first { margin-top: 0; }
   .d, .sub { color: var(--texto-2); }
   .d { font-size: 13px; line-height: 18px; }
   .t { font-weight: 600; }
@@ -124,8 +125,6 @@
     transition: color var(--toque) var(--curva), background var(--toque) var(--curva); }
   .tabs button:hover { color: var(--texto); }
   .tabs [aria-pressed=true] { background: var(--folha-2); color: var(--texto); box-shadow: var(--e1); }
-  .icons { grid-template-columns: repeat(5, 1fr); }
-  .icons .choice { padding: 16px; }
   .pics { display: flex; gap: 12px; flex: none; align-items: flex-start; }
   .pic { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--texto-2); }
   .pic > button:first-child { position: relative; height: 72px; width: 128px; padding: 0; border: 2px solid var(--contorno); border-radius: var(--raio-campo); overflow: hidden; cursor: pointer; background: var(--folha-2); color: var(--texto-2); font-size: 12px;
@@ -134,20 +133,16 @@
   .pic > button:first-child:hover, .pic > button.over { border-color: var(--marca); }
   .pic img { width: 100%; height: 100%; object-fit: cover; display: block; } .pic.p-logo img { object-fit: contain; padding: 6px; }
   .pic .link { font-size: 12px; font-weight: 500; }
-  .gname { flex: 1; min-width: 170px; }
-  .icons .choice { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-  .icons .todo::after { position: absolute; top: 16px; right: 16px; margin: 0; }
-  .icons .d { overflow-wrap: anywhere; }
   .keys { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
   .keys b { padding: 4px 10px; border-radius: var(--raio-selo); background: var(--marca); color: var(--sobre-marca); font-size: 13px; }
 
   /* home */
-  .hub { display: grid; grid-template-columns: 1.35fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }
-  .hub .choice { padding: 20px 24px; }
-  .hero { grid-row: span 2; padding: 24px 28px; display: flex; flex-direction: column; align-items: flex-start; }
-  .hero .d { margin: 6px 0 20px; max-width: 44ch; font-size: 14px; line-height: 20px; }
-  .hero .btn { margin-top: auto; }
-  .art { width: 168px; height: 112px; margin: 0 0 20px; }
+  .hero { display: flex; align-items: center; gap: 28px; padding: 28px; }
+  .hero > div { flex: 1; min-width: 0; }
+  .hero .d { margin-top: 6px; font-size: 14px; line-height: 20px; }
+  .art { width: 96px; height: 64px; }
+  .btn.big { display: flex; align-items: center; gap: 10px; min-height: var(--botao); padding: 0 22px; border-radius: var(--raio-botao); font-size: 16px; }
+  .btn.big svg { width: 20px; height: 20px; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); }
   .tile { padding: 16px 20px; }
   .tile + .tile { border-left: 1px solid var(--contorno); }
@@ -163,7 +158,7 @@
   .game { position: relative; min-width: 0; }
   .cover { aspect-ratio: 3 / 4; border-radius: var(--raio-botao); background: var(--folha-2); overflow: hidden; position: relative; cursor: pointer;
     box-shadow: var(--e1); outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--troca) var(--curva), transform var(--troca) var(--curva), box-shadow var(--troca) var(--curva); }
-  .game:hover .cover, .game:focus-within .cover { outline-color: var(--marca); transform: scale(1.04); box-shadow: var(--e2); }
+  .game:hover .cover, .game:focus-within .cover, .cover.over { outline-color: var(--marca); transform: scale(1.04); box-shadow: var(--e2); }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .cover .ini { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border-radius: var(--raio-campo); background: var(--contorno-forte);
     display: grid; place-items: center; font-weight: 800; color: var(--texto); font-size: 17px; }
@@ -200,6 +195,8 @@
   /* control, emulators */
   .row.active { box-shadow: inset 3px 0 0 var(--marca); }
   .emu .in { font: 13px Consolas, monospace; }
+  #emus .card { margin-top: 0; } #emus .card + .card { margin-top: 12px; }
+  .emu-add { margin: 14px 0 24px; }
 
   /* first run, dialog, messages */
   .overlay { position: fixed; inset: 0; background: var(--chao); overflow-y: auto; display: grid; place-items: center; padding: 24px; z-index: 10; }
@@ -220,14 +217,26 @@
   dialog[open] { animation: pop var(--painel) var(--curva); }
   @keyframes pop { from { opacity: 0; transform: scale(.96); } }
   dialog::backdrop { background: rgba(0,0,0,.6); }
-  dialog .in { margin-top: 16px; }
-  dialog .btns { flex-direction: row-reverse; margin-top: 20px; }
+  #askIn { margin-top: 16px; }
+  dialog form > .btns { flex-direction: row-reverse; margin-top: 20px; }
+  dialog.wide { width: 760px; }
+  #editBody { margin-top: 16px; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .x { width: 36px; height: 36px; border: 0; border-radius: var(--raio-campo); background: none; color: var(--texto-2); cursor: pointer; }
+  .x:hover { background: var(--contorno-forte); color: var(--texto); }
+  .choices.three { grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; }
+  #connect .connect { padding: 4px 0 0; }
+  #connect .alert { margin-bottom: 12px; }
+  .dfoot { justify-content: flex-end; margin-top: 20px; }
+  details.why { padding: 6px 0 0; border: 0; font-size: 12px; line-height: 16px; color: var(--texto-2); text-align: left; }
+  details.why summary { font-weight: 600; color: inherit; }
   .menu { box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), var(--e2); }
   .toast { position: fixed; right: 24px; bottom: 24px; box-shadow: inset 3px 0 0 var(--marca), inset 0 0 0 1px rgba(255,255,255,.10), var(--e2);
     padding: 12px 18px; border-radius: var(--raio-botao); max-width: 420px; opacity: 0; transform: translateY(8px);
     transition: opacity var(--troca) var(--curva), transform var(--troca) var(--curva); pointer-events: none; z-index: 20; white-space: pre-line; }
   .toast.on { opacity: 1; transform: none; }
   .toast.fail { box-shadow: inset 3px 0 0 var(--perigo), inset 0 0 0 1px rgba(255,255,255,.10), var(--e2); }
+  .toast.on.more { pointer-events: auto; } /* "Detalhes" opens with the mouse */
 
   @media (max-width: 1020px) { .bar .in { flex-basis: 100%; } }
   @media (max-width: 860px) {
@@ -237,10 +246,8 @@
     nav button { padding: 10px; justify-content: center; }
     .todo::after { margin-left: -14px; margin-top: -14px; }
     main { padding: 24px 24px 40px; }
-    .hub, .connect, .choices, .can { grid-template-columns: 1fr; }
-    .icons { grid-template-columns: 1fr 1fr; }
-    #artList .row { flex-wrap: wrap; }
-    .hub { grid-template-rows: none; }
+    .connect, .choices, .choices.three, .can { grid-template-columns: 1fr; }
+    .hero { flex-wrap: wrap; }
   }
   /* reduzir movimento: sem deslocamento, só opacidade */
   @media (prefers-reduced-motion: reduce) {
@@ -255,16 +262,15 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="logo" viewBox="18 30 72 48"><path fill="#FF6A00" fill-rule="evenodd" d="M32,37 h8 v34 h-8 a10,10 0 0 1 -10,-10 v-14 a10,10 0 0 1 10,-10 z M68,37 h8 a10,10 0 0 1 10,10 v14 a10,10 0 0 1 -10,10 h-8 z M26.40,46.00 a4.6,4.6 0 1,0 9.2,0 a4.6,4.6 0 1,0 -9.2,0 M29.35,56.05 h3.3 v3.3000000000000003 h3.3000000000000003 v3.3 h-3.3000000000000003 v3.3000000000000003 h-3.3 v-3.3000000000000003 h-3.3000000000000003 v-3.3 h3.3000000000000003 z M74.90,42.26 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M70.94,46.00 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M78.86,46.00 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M74.90,49.74 a2.1,2.1 0 1,0 4.2,0 a2.1,2.1 0 1,0 -4.2,0 M72.40,61.00 a4.6,4.6 0 1,0 9.2,0 a4.6,4.6 0 1,0 -9.2,0"/><rect x="40" y="38" width="28" height="32" rx="3" fill="#2C2E34"/><rect x="42.5" y="40.5" width="23" height="27" rx="2" fill="#1E2025"/></symbol>
   <symbol id="wordmark" viewBox="0 0 1134 144"><path fill="currentColor" d="M158 61Q158 70 156 76Q154 84 150 89Q146 94 141 98Q136 102 131 104Q126 107 120 108Q115 109 110 109H51V83H110Q115 82 119 81Q123 79 126 76Q129 74 130 70Q132 66 132 61V49Q132 44 130 40Q128 36 126 33Q123 30 119 28Q115 27 110 27H51Q46 27 43 29Q41 32 41 37V144H15V37Q15 27 18 20Q22 13 27 9Q33 4 39 3Q46 1 51 1H110Q119 1 126 3Q133 5 138 9Q143 13 147 17Q151 22 153 28Q156 33 157 39Q158 44 158 49ZM336 49Q336 58 333 65Q331 72 327 77Q324 82 319 86Q314 90 308 92Q303 95 298 96Q292 97 287 97L342 144H302L247 97H229V71H287Q292 71 296 69Q300 67 303 65Q306 62 308 58Q310 54 310 49V32Q310 30 309 29Q308 28 308 27Q307 27 306 27Q305 27 304 27H218V144H192V14Q192 11 193 9Q194 6 196 4Q198 3 200 2Q203 1 205 1H304Q313 1 319 4Q325 7 328 12Q332 16 334 22Q336 27 336 32ZM524 86Q524 99 520 110Q515 121 507 129Q499 137 488 142Q477 146 464 146H429Q416 146 405 142Q394 137 386 129Q378 121 374 110Q369 99 369 86V59Q369 46 374 35Q378 24 386 16Q394 8 405 3Q416 -1 429 -1H464Q477 -1 488 3Q499 8 507 16Q515 24 520 35Q524 46 524 59ZM498 59Q498 51 496 45Q493 38 489 34Q484 30 478 27Q472 25 464 25H429Q422 25 415 27Q409 30 404 34Q400 38 398 45Q395 51 395 59V86Q395 94 398 100Q400 106 404 111Q409 115 415 118Q422 120 429 120H464Q472 120 478 118Q484 115 489 111Q493 106 496 100Q498 94 498 86ZM866 102Q866 110 864 116Q862 122 859 126Q855 131 851 134Q847 138 842 140Q838 142 833 143Q828 144 824 144H724V118H824Q831 118 836 114Q840 109 840 102Q840 98 839 95Q838 92 835 90Q833 88 830 87Q828 85 824 85H764Q758 85 750 83Q743 81 737 76Q731 71 727 63Q722 55 722 43Q722 31 727 23Q731 15 737 10Q743 5 750 3Q758 1 764 1H853V27H764Q757 27 753 31Q748 36 748 43Q748 50 753 55Q757 59 764 59H824H824Q828 59 833 60Q838 61 842 64Q847 66 851 69Q855 72 859 77Q862 82 864 88Q866 94 866 102ZM926 144H900V1H926ZM1111 49Q1111 58 1109 65Q1107 72 1103 77Q1099 82 1094 86Q1090 90 1084 92Q1079 95 1073 96Q1068 97 1063 97L1117 144H1077L1023 97H1004V71H1063Q1068 71 1072 69Q1076 67 1079 65Q1082 62 1084 58Q1085 54 1085 49V32Q1085 30 1085 29Q1084 28 1083 27Q1082 27 1081 27Q1080 27 1080 27H994V144H968V14Q968 11 969 9Q970 6 972 4Q973 3 976 2Q978 1 981 1H1080Q1088 1 1094 4Q1100 7 1104 12Q1108 16 1110 22Q1111 27 1111 32Z"/><path fill="#FF6A00" d="M689 144H557V96Q557 92 558 88Q559 84 561 80Q563 76 565 72Q568 68 572 65Q576 63 582 61Q587 59 594 59H652Q658 59 660 57Q663 54 663 49V37Q663 32 660 29Q658 27 652 27H569V1H652Q659 1 664 2Q670 4 674 7Q678 10 681 13Q684 17 685 21Q687 25 688 29Q689 34 689 37V49Q689 59 685 66Q682 73 676 77Q671 82 664 83Q658 85 652 85H594Q590 85 589 86Q587 87 586 89Q585 90 584 92Q584 94 583 96V118H689Z"/></symbol>
-  <symbol id="i-pad" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7h9a5 5 0 0 1 4.9 4l.9 4.5a2.3 2.3 0 0 1-4 2l-1.8-2h-9l-1.8 2a2.3 2.3 0 0 1-4-2L2.6 11a5 5 0 0 1 4.9-4zM8 9.8v3M6.5 11.3h3M15 12.3h.01M17.5 10.3h.01"/></g></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2"/></g></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 20h6M8.5 10h7M13 7.5l2.5 2.5-2.5 2.5"/></g></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5M6 9.5V19h12V9.5M10 19v-5h4v5"/></g></symbol>
   <symbol id="i-lib" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></g></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 16v4M8 20h8"/></g></symbol>
-  <symbol id="i-art" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 17l5-5 4 4 3-3 4 4M15.5 9.2h.01"/></g></symbol>
-  <symbol id="i-parts" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M7.5 9.5 12 14l4.5-4.5M5 16v3h14v-3"/></g></symbol>
-  <symbol id="i-emu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 6h6v5H9zM9.5 14v3M8 15.5h3M15 15.5h.01"/></g></symbol>
-  <symbol id="i-cog" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></g></symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM10 18h1M17 8h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-3"/></g></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12v8H3zM7 17h4M9 13v4M15 15l3 3 3-3M18 9v9"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.12 10.81 L21.12 13.19 L18.95 13.87 L18.24 15.59 L19.29 17.61 L17.61 19.29 L15.59 18.24 L13.87 18.95 L13.19 21.12 L10.81 21.12 L10.13 18.95 L8.41 18.24 L6.39 19.29 L4.71 17.61 L5.76 15.59 L5.05 13.87 L2.88 13.19 L2.88 10.81 L5.05 10.13 L5.76 8.41 L4.71 6.39 L6.39 4.71 L8.41 5.76 L10.13 5.05 L10.81 2.88 L13.19 2.88 L13.87 5.05 L15.59 5.76 L17.61 4.71 L19.29 6.39 L18.24 8.41 L18.95 10.13 Z M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z"/></g></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></g></symbol>
 </svg>
 
 <div class="overlay" id="loginView" hidden>
@@ -316,13 +322,12 @@
 <div class="app">
   <aside>
     <div class="brand"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><svg class="word" role="img" aria-label="PRO2SIR"><use href="#wordmark"/></svg></div>
-    <nav>
+    <nav aria-label="Páginas">
       <button data-page="home" title="Início"><svg><use href="#i-home"/></svg><span>Início</span></button>
-      <button data-page="library" title="Biblioteca"><svg><use href="#i-lib"/></svg><span>Biblioteca</span></button>
-      <button data-page="phone" title="Celular"><svg><use href="#i-phone"/></svg><span>Celular</span></button>
-      <button data-page="control" title="Controle"><svg><use href="#i-pad"/></svg><span>Controle</span></button>
-      <button data-page="guest" title="Outro PC"><svg><use href="#i-share"/></svg><span>Outro PC</span></button>
-      <button data-page="settings" title="Configurações"><svg><use href="#i-cog"/></svg><span>Configurações</span></button>
+      <button data-page="library" title="Jogos"><svg><use href="#i-lib"/></svg><span>Jogos</span></button>
+      <button data-page="devices" title="Aparelhos e convidados"><svg><use href="#i-devices"/></svg><span>Aparelhos e convidados</span></button>
+      <button data-page="guest" title="Jogar em outro PC"><svg><use href="#i-remote"/></svg><span>Jogar em outro PC</span></button>
+      <button data-page="settings" title="Configurações"><svg><use href="#i-gear"/></svg><span>Configurações</span></button>
     </nav>
     <div class="side-foot" id="verFoot">PRO2SIR</div>
   </aside>
@@ -344,242 +349,216 @@
 
     <section class="page" id="home">
       <h1>Início</h1>
-      <p class="sub">Escolha como você quer jogar.</p>
+      <p class="sub" id="homeSub">Abra o PRO2SIR no celular e escolha o jogo.</p>
       <div class="card alert" id="fwWarn" hidden>
-        <div><div class="t">O Windows está bloqueando o vídeo</div><div class="d">O celular conectou, mas a imagem e o som não chegaram. O Firewall do Windows está barrando a transmissão.</div></div>
+        <div><div class="t">O Windows está bloqueando o vídeo</div><div class="d">O aparelho conectou, mas a imagem e o som não chegaram. O Firewall do Windows está barrando a transmissão.</div></div>
         <button class="btn" id="fwFix">Corrigir agora</button>
       </div>
       <div class="card alert" id="audioWarn" hidden>
-        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para sair só no celular, o Windows precisa de um alto-falante virtual (VB-Cable, gratuito). Instale e reinicie o PC: o PRO2SIR configura o resto sozinho.</div></div>
+        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para sair só no aparelho, o Windows precisa de um alto-falante virtual (VB-Cable, gratuito). Instale e reinicie o PC: o PRO2SIR configura o resto sozinho.</div></div>
         <button class="btn" id="audioFix">Instalar</button>
       </div>
       <div class="card alert" id="needsWarn" hidden>
         <div><div class="t">Falta uma parte para tudo funcionar</div><div class="d" id="needsWarnText"></div></div>
         <button class="btn" data-goto="s-parts">Resolver</button>
       </div>
-      <div class="hub">
-        <div class="card hero">
-          <svg class="art" aria-hidden="true"><use href="#logo"/></svg>
-          <h2>Jogar no celular</h2>
-          <p class="d">Pareie o celular pelo QR code. É uma vez só: depois, abra o app PRO2SIR e escolha o jogo.</p>
-          <div class="btns"><button class="btn" id="homePair">Gerar QR code</button><button class="btn ghost" data-goto="p-iphone">Tenho um iPhone</button></div>
-        </div>
-        <button class="choice" data-goto="g-share"><svg><use href="#i-share"/></svg><span class="t">Deixar alguém jogar aqui</span><span class="d">A pessoa joga no celular ou no computador dela, com os jogos deste PC. Mande um convite.</span></button>
-        <button class="choice" data-goto="g-join"><svg><use href="#i-pad"/></svg><span class="t">Jogar em outro PC</span><span class="d">Os jogos estão no PC de outra pessoa. Cole o convite que ela mandou.</span></button>
-      </div>
-      <h3>Situação agora</h3>
+      <h3 class="first">Situação agora</h3>
       <div class="card tiles">
         <div class="tile"><div class="d">PC</div><div class="state"><span class="dot" id="sunDot"></span><span id="sunVal">Verificando…</span></div><div class="d" id="sunHint"></div></div>
-        <div class="tile"><div class="d">Celular</div><div class="state"><span class="dot" id="phoneDot"></span><span id="phoneVal">Use o app PRO2SIR</span></div><div class="d" id="phoneHint">Já pareou? É só escolher o jogo nele</div></div>
-        <div class="tile"><div class="d">Controle virtual</div><div class="state"><span class="dot" id="padDot"></span><span id="padVal">Aguardando</span></div><div class="d" id="padHint">Aparece quando você joga pelo celular</div></div>
+        <div class="tile"><div class="d">Aparelhos</div><div class="state"><span class="dot" id="phoneDot"></span><span id="phoneVal">Verificando…</span></div><div class="d" id="phoneHint"></div></div>
+        <div class="tile"><div class="d">Controle virtual</div><div class="state"><span class="dot" id="padDot"></span><span id="padVal">Aguardando</span></div><div class="d" id="padHint">Aparece quando você joga por um aparelho</div></div>
+      </div>
+      <div class="card hero">
+        <svg class="art" aria-hidden="true"><use href="#logo"/></svg>
+        <div><h2>Jogar em outro aparelho</h2><p class="d">Celular Android, iPhone, navegador ou outra pessoa. O assistente mostra o QR code certo para cada um.</p></div>
+        <button class="btn big" data-connect><svg><use href="#i-qr"/></svg>Conectar um aparelho</button>
       </div>
     </section>
 
     <section class="page" id="library">
-      <h1>Biblioteca</h1>
-      <p class="sub">Os jogos deste PC. Eles aparecem sozinhos no app do celular. Clique em um jogo para mudar o nome, as imagens ou ocultar.</p>
+      <h1>Jogos</h1>
+      <p class="sub">Os jogos deste PC. Eles aparecem sozinhos nos seus aparelhos. Clique em um jogo para mudar o nome e as imagens, ou para ocultar.</p>
+      <div class="tabs">
+        <button data-tab="l-all">Todos</button>
+        <button data-tab="l-emu">Emuladores</button>
+      </div>
       <div class="bar">
         <input class="in" id="search" placeholder="Buscar jogo" aria-label="Buscar jogo">
-        <button class="btn ghost" id="syncBtn" title="Procura jogos novos e envia para o celular">Atualizar</button>
-        <button class="btn ghost" data-emu title="Escolha a pasta do emulador: os jogos dela entram na biblioteca">Adicionar emulador</button>
+        <button class="btn ghost" id="syncBtn" title="Procura jogos novos e envia para os aparelhos">Atualizar</button>
         <button class="btn" id="addBtn">Adicionar jogo (.exe)</button>
       </div>
       <div class="card alert" id="gameWarn" hidden><div class="d sel"></div></div>
+      <div class="panel" id="l-all"></div>
+      <div class="panel" id="l-emu">
+        <div class="rows" id="emus"></div>
+        <div class="btns emu-add"><button class="btn" data-emu title="Escolha a pasta do emulador: os jogos dela entram na lista">Adicionar emulador</button></div>
+      </div>
       <div class="count"><span id="gameCount"></span><label class="chk"><input type="checkbox" id="showHidden"><span id="hiddenText">Mostrar ocultos</span></label></div>
       <div class="grid" id="games"></div>
     </section>
 
-    <section class="page" id="phone">
-      <h1>Celular</h1>
-      <p class="sub">Conecte o celular, jogue fora de casa e escolha o que aparece durante o jogo.</p>
+    <section class="page" id="devices">
+      <h1>Aparelhos e convidados</h1>
+      <p class="sub">Quem pode jogar com os jogos deste PC, e de onde.</p>
       <div class="card alert" data-hostoff hidden>
-        <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele no celular ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
+        <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele nos aparelhos ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
         <button class="btn" data-goto="s-general">Abrir Configurações</button>
       </div>
-      <div class="tabs">
-        <button data-tab="p-android">Android</button>
-        <button data-tab="p-iphone">iPhone</button>
-      </div>
-      <div class="panel card connect" id="p-android">
-        <div>
-          <h2>Conectar um celular</h2>
-          <ol class="steps">
-            <li>Clique em Gerar QR code.</li>
-            <li>No celular, abra o app PRO2SIR.</li>
-            <li>Toque no botão laranja de QR code e aponte para esta tela.</li>
-          </ol>
-          <button class="btn" id="pairBtn">Gerar QR code</button>
-          <p class="d" style="margin-top:12px">Só uma vez por celular.</p>
-        </div>
-        <div>
-          <div class="qrbox" id="qrBox" aria-live="polite">O QR code aparece aqui</div>
-          <div class="pin d" id="pinLine"></div>
-        </div>
-      </div>
-      <div class="panel" id="p-iphone">
-        <div class="card connect">
-          <div>
-            <h2>Conectar o seu iPhone</h2>
-            <ol class="steps">
-              <li>Clique em Gerar QR code.</li>
-              <li>Aponte a câmera do iPhone para ele e toque no link amarelo.</li>
-              <li>Toque num jogo: ele abre em tela cheia. Jogue com um controle Bluetooth.</li>
-            </ol>
-            <div class="btns"><button class="btn" id="webBtn">Gerar QR code</button><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button></div>
-            <p class="d" style="margin-top:12px">Não precisa instalar nada. Só na primeira vez: depois, é abrir o mesmo site. Na primeira vez o Windows pede a sua permissão.</p>
-          </div>
-          <div>
-            <div class="qrbox" id="webQR" aria-live="polite">O QR code aparece aqui</div>
-            <div class="pin d" id="webLeft"></div>
-          </div>
-        </div>
-        <h3>Seus aparelhos com o link</h3>
-        <div class="card"><div class="rows" id="webList"></div>
-          <div class="row"><div class="d">O aparelho é de outra pessoa? Mande um convite: ela só joga, sem mexer no resto do PC.</div><button class="btn ghost" data-goto="g-share">Convidar alguém</button></div>
-        </div>
+      <h3 class="first">Quem acessa este PC</h3>
+      <div class="card">
+        <div class="rows" id="guestLinks"></div>
+        <div class="rows" id="devList"><div class="empty">Carregando…</div></div>
+        <div class="row"><div class="d">Para colocar mais um celular, iPhone, navegador ou outra pessoa, use o assistente.</div><button class="btn" data-connect>Conectar um aparelho</button></div>
       </div>
       <h3 id="away">Jogar fora de casa</h3>
       <div class="card">
         <div class="row"><div><div class="t state"><span class="dot" id="remoteDot"></span><span id="remoteTitle">Verificando a sua internet…</span></div><div class="d sel" id="remoteText"></div></div></div>
         <label class="row"><div><div class="t">Jogar no navegador fora de casa</div><div class="d"><b>Ligado:</b> quem abre o link em outra rede encontra este PC por servidores públicos de mensagens. Por eles só passam os endereços, cifrados: o jogo vai direto de um lado para o outro. Algumas redes não deixam.<br><b>Desligado:</b> o link funciona na mesma rede do PC, ou de fora se o roteador deixar.</div></div><span class="switch"><input type="checkbox" id="awayToggle" aria-label="Jogar no navegador fora de casa"><span></span></span></label>
       </div>
-      <h3>Barra de desempenho no jogo</h3>
+      <h3>O que o convidado pode fazer</h3>
       <div class="card">
-        <div class="row"><div><div class="t">FPS, 1% low, GPU e memória</div><div class="d">Funcionam sozinhos depois de parear. Para escolher o que aparece, no celular: Configurações → Barra no jogo, ou o menu do jogo (Voltar, Guide ou segure Select).</div></div></div>
-        <div class="row"><div><div class="t">Temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa essa temperatura. O PRO2SIR instala um leitor gratuito, que fica escondido e liga junto com o PC.</div></div><button class="btn ghost" id="cpuInstall">Instalar</button></div>
-      </div>
-    </section>
-
-    <section class="page" id="control">
-      <h1>Controle</h1>
-      <p class="sub">O GameSir chega ao PC como um controle Xbox. Ligue a opção abaixo só para jogos que não aceitam controle.</p>
-      <div class="card">
-        <label class="row"><div><div class="t">Usar o controle como teclado e mouse</div><div class="d" id="mapStatus">Desligado</div></div>
-          <span class="switch"><input type="checkbox" id="mapToggle" aria-label="Usar o controle como teclado e mouse"><span></span></span></label>
-        <div class="row"><div><div class="t">Programa na frente agora: <span id="fgExe">verificando…</span></div><div class="d">É por ele que o PRO2SIR escolhe o perfil. Esta janela aparece como msedge.exe.</div></div></div>
-      </div>
-      <h3>Perfis</h3>
-      <div class="card">
-        <div class="row"><div class="d">Cada perfil vale para um programa e diz o que cada botão faz. Para criar ou mudar, edite o arquivo config.json.</div><button class="btn ghost" data-open="config">Abrir pasta</button></div>
-        <div class="rows" id="profiles"></div>
+        <div class="can"><span>Ver e abrir os jogos</span><span class="no">Usar teclado ou mouse</span><span>Jogar só com controle</span><span class="no">Mexer no resto do PC</span></div>
+        <div class="row"><div class="d">Quando alguém começa a jogar, aparece o aviso “está jogando” no alto desta janela e no app do seu celular. Toque em <b>Assistir</b> para ver, sem atrapalhar.</div></div>
+        <div class="row"><div class="d">Quer usar este PC enquanto a pessoa joga? Ligue <b>Manter monitor ligado</b>.</div><button class="btn ghost" data-goto="keepRow">Abrir</button></div>
       </div>
     </section>
 
     <section class="page" id="guest">
-      <h1>Outro PC</h1>
-      <p class="sub">Compartilhe os seus jogos ou jogue os de outra pessoa. O jogo roda no PC que tem os jogos.</p>
-      <div class="choices">
-        <button class="choice" data-tab="g-share"><svg><use href="#i-share"/></svg><span class="t">Deixar alguém jogar aqui</span><span class="d">Os jogos estão neste PC.</span></button>
-        <button class="choice" data-tab="g-join"><svg><use href="#i-pad"/></svg><span class="t">Jogar em outro PC</span><span class="d">Os jogos estão no PC de outra pessoa.</span></button>
-      </div>
-
-      <div class="panel" id="g-share">
-        <div class="card alert" data-hostoff hidden>
-          <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele no celular ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
-          <button class="btn" data-goto="s-general">Abrir Configurações</button>
-        </div>
-        <div class="card">
-          <div class="row"><div>
-            <div class="t">Convide alguém</div>
-            <div class="d">A pessoa toca no convite e já entra, no celular ou no computador. Não precisa instalar nada, só ter um controle.</div>
-            <div class="form">
-              <label><span>Nome de quem vai jogar</span><input class="in" id="inviteName" placeholder="ex.: Ana"></label>
-              <button class="btn" id="inviteBtn">Criar convite</button>
-            </div>
-            <div class="code" id="inviteBox" hidden>
-              <div class="t" id="inviteState" role="status"></div>
-              <div class="btns" style="margin-top:12px"><button class="btn ghost" id="inviteCopy">Copiar de novo</button></div>
-            </div>
-            <details class="d" style="margin-top:12px"><summary>A pessoa já tem o PRO2SIR instalado no PC dela?</summary>
-              <div style="margin:8px 0">Ela também pode jogar por ele: mande este código, que vale 10 minutos, para ela colar em Outro PC → Jogar em outro PC.</div>
-              <button class="btn ghost" id="inviteCode">Copiar código</button></details>
-          </div></div>
-          <div class="row"><div class="d state"><span class="dot" id="remoteDot2"></span><span>Vocês estão em casas diferentes? <span id="remoteTitle2"></span></span></div><button class="btn ghost" data-goto="away">Ver detalhes</button></div>
-        </div>
-        <h3>Quem pode jogar aqui</h3>
-        <div class="card"><div class="rows" id="guestLinks"></div><div class="rows" id="guestList"><div class="empty">Carregando…</div></div></div>
-        <h3>O que o convidado pode fazer</h3>
-        <div class="card">
-          <div class="can"><span>Ver e abrir os jogos</span><span class="no">Usar teclado ou mouse</span><span>Jogar só com controle</span><span class="no">Mexer no resto do PC</span></div>
-          </div>
-        <h3>Ver a pessoa jogando</h3>
-        <div class="card">
-          <div class="row"><div class="d">Quando alguém começa a jogar, aparece o aviso “está jogando” aqui e no app do seu celular. Toque em <b>Assistir</b>.</div></div>
-          <label class="row"><div><div class="t">Usar este PC enquanto a pessoa joga</div><div class="d">Quem joga pelo navegador já não mexe na sua tela, e só vê o jogo. Ligue para quem joga pelo PRO2SIR de outro PC: senão os seus monitores apagam durante o jogo.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle2" aria-label="Usar este PC enquanto a pessoa joga"><span></span></span></label>
-        </div>
-      </div>
-
-      <div class="panel" id="g-join">
-        <div class="card"><details id="joinBox" open><summary id="joinTitle">Cole o convite</summary>
-          <div class="d" style="margin:6px 0 10px">Peça para quem tem os jogos: no PRO2SIR dela, em Outro PC → Deixar alguém jogar aqui → Criar convite. Cole aqui e o PRO2SIR conecta sozinho.</div>
-          <textarea class="in" id="inviteIn" rows="3" placeholder="https://…" aria-label="Convite recebido"></textarea>
-          <div class="btns" style="margin-top:10px"><button class="btn" id="guestConnectBtn">Conectar</button><span class="d" id="guestState" role="status"></span></div>
-        </details></div>
-        <h3 id="guestGamesTitle">Jogos do outro PC</h3>
-        <div class="card">
-          <div class="row"><div class="d">Os jogos abrem em tela cheia e são jogados com controle. Para sair, segure Select + Start + LB + RB no controle.</div><button class="btn ghost" id="guestReload">Atualizar</button></div>
-          <div class="rows" id="guestGames"></div>
-        </div>
+      <h1>Jogar em outro PC</h1>
+      <p class="sub">Os jogos estão no PC de outra pessoa: cole o convite que ela mandou. O jogo roda no PC dela.</p>
+      <div class="card"><details id="joinBox" open><summary id="joinTitle">Cole o convite</summary>
+        <div class="d" style="margin:6px 0 10px">Peça para quem tem os jogos: no PRO2SIR dela, em Início → Conectar um aparelho → Outra pessoa. Cole aqui e o PRO2SIR conecta sozinho.</div>
+        <textarea class="in" id="inviteIn" rows="3" placeholder="https://…" aria-label="Convite recebido"></textarea>
+        <div class="btns" style="margin-top:10px"><button class="btn" id="guestConnectBtn">Conectar</button><span class="d" id="guestState" role="status"></span></div>
+      </details></div>
+      <h3 id="guestGamesTitle">Jogos do outro PC</h3>
+      <div class="card">
+        <div class="row"><div class="d">Os jogos abrem em tela cheia e são jogados com controle. Para sair, segure Select + Start + LB + RB no controle.</div><button class="btn ghost" id="guestReload">Atualizar</button></div>
+        <div class="rows" id="guestGames"></div>
       </div>
     </section>
 
     <section class="page" id="settings">
       <h1>Configurações</h1>
-      <p class="sub">Escolha o que você quer mudar.</p>
-      <div class="choices icons">
-        <button class="choice" data-tab="s-general"><svg><use href="#i-cog"/></svg><span class="t">Geral</span><span class="d" id="icGeneral"></span></button>
-        <button class="choice" data-tab="s-screen"><svg><use href="#i-screen"/></svg><span class="t">Monitor e luzes</span><span class="d" id="icScreen"></span></button>
-        <button class="choice" data-tab="s-games"><svg><use href="#i-art"/></svg><span class="t">Jogos</span><span class="d">Nome, capa, logo e fundo</span></button>
-        <button class="choice" data-tab="s-emu"><svg><use href="#i-emu"/></svg><span class="t">Emuladores</span><span class="d" id="icEmu"></span></button>
-        <button class="choice" data-tab="s-parts" id="partsTab"><svg><use href="#i-parts"/></svg><span class="t">Programas</span><span class="d" id="icParts">Verificando…</span></button>
+      <p class="sub">Cada ajuste deste PC mora aqui, num lugar só.</p>
+
+      <h3 class="first" id="s-play">Durante o jogo</h3>
+      <div class="card">
+        <label class="row" id="keepRow"><div><div class="t">Manter monitor ligado</div><div class="d"><b>Desligado:</b> durante o jogo só a tela do aparelho fica ligada, e todo jogo abre nela. <b>Ligado:</b> o monitor continua funcionando e dá para usar o PC enquanto alguém joga, mas alguns jogos podem abrir nele. Quem joga pelo navegador já não mexe na sua tela.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Manter monitor ligado"><span></span></span></label>
+        <label class="row"><div><div class="t">Fechar o jogo esquecido</div><div class="d">Se o aparelho sair e o jogo ficar aberto, o PC fica mudo na hora e o jogo fecha depois desse tempo. A segunda tela some junto.</div></div>
+          <select class="in" id="awaySel" aria-label="Fechar o jogo esquecido" style="width:auto"><option value="2">2 min</option><option value="5">5 min</option><option value="0">10 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="-1">Nunca</option></select></label>
+        <label class="row"><div><div class="t">Apagar as luzes durante o jogo</div><div class="d">Quando o jogo começa, o OpenRGB apaga as luzes do PC. Quando você sai, elas voltam.</div></div><span class="switch"><input type="checkbox" id="nightToggle" aria-label="Apagar as luzes durante o jogo"><span></span></span></label>
+        <div class="row"><div>
+          <div class="t">Luzes do PC</div><div class="d" id="rgbState">Escreva o nome dos perfis que você criou no OpenRGB.</div>
+          <div class="form">
+            <label><span>Perfil para apagar</span><input class="in" id="nightProfile" placeholder="Black"></label>
+            <label><span>Perfil para voltar depois (opcional)</span><input class="in" id="nightRestore" placeholder="ex.: Normal"></label>
+            <button class="btn ghost" id="pickRGB">Escolher OpenRGB.exe</button>
+          </div>
+        </div></div>
+        <div class="row"><div><div class="t">Testar as luzes</div><div class="d">Não mexe no monitor.</div></div><div class="btns"><button class="btn ghost" id="nightOn">Apagar</button><button class="btn ghost" id="nightOff">Acender</button></div></div>
+        <div class="row"><div><div class="t">Barra de desempenho no jogo</div><div class="d">FPS, 1% low, GPU e memória funcionam sozinhos. Para escolher o que aparece, no celular: Configurações → Durante o jogo, ou o menu do jogo. A temperatura da CPU precisa de um leitor: veja em Programas.</div></div></div>
       </div>
 
-      <div class="panel card" id="s-general">
-        <label class="row"><div><div class="t">Abrir com o Windows</div><div class="d">Inicia junto com o PC, minimizado na bandeja, pronto para o celular conectar.</div></div><span class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></span></label>
-        <label class="row"><div><div class="t">Este PC só joga em outro PC</div><div class="d">Ligue se os jogos ficam no PC de outra pessoa: este aqui não precisa do serviço de transmissão.</div></div><span class="switch"><input type="checkbox" id="roleToggle" aria-label="Este PC só joga em outro PC"><span></span></span></label>
-        <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">Verificando…</div></div><button class="btn ghost" id="updBtn">Procurar atualização</button></div>
-        <div class="row"><div><div class="t">Arquivos de configuração</div><div class="d">O config.json guarda os jogos e os perfis de controle.</div></div><button class="btn ghost" data-open="config">Abrir pasta</button></div>
+      <h3 id="s-pad">Controle</h3>
+      <div class="card">
+        <label class="row"><div><div class="t">Usar o controle como teclado e mouse</div><div class="d" id="mapStatus">Desligado</div></div>
+          <span class="switch"><input type="checkbox" id="mapToggle" aria-label="Usar o controle como teclado e mouse"><span></span></span></label>
+        <div class="row"><div><div class="t">Programa na frente agora: <span id="fgExe">verificando…</span></div><div class="d">É por ele que o PRO2SIR escolhe o perfil. Ligue a opção acima só para jogos que não aceitam controle: o controle de quem joga chega ao PC como um controle Xbox.</div></div></div>
+        <div class="row"><div><div class="t">Teste do controle</div><div class="d" id="padTest" role="status">Abra um jogo por um aparelho e aperte os botões: eles acendem aqui se chegarem ao PC.</div></div><div class="keys" id="padKeys"></div></div>
+      </div>
+      <div class="card">
+        <div class="row"><div><div class="t">Perfis</div><div class="d">Cada perfil vale para um programa e diz o que cada botão faz. Para criar ou mudar, edite o arquivo config.json (em Geral › Arquivos de configuração).</div></div><button class="btn ghost" data-goto="cfgRow">Ver a pasta</button></div>
+        <div class="rows" id="profiles"></div>
       </div>
 
-      <div class="panel card" id="s-parts">
+      <h3 id="s-parts">Programas</h3>
+      <div class="card">
         <div class="row"><div><div class="t" id="needsTitle">O que este PC precisa</div><div class="d" id="needsText" role="status">Verificando…</div></div><button class="btn" id="needsBtn" disabled>Instalar tudo o que falta</button></div>
         <div class="rows" id="needsList"></div>
+        <div class="row"><div><div class="t">Leitor de temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa essa temperatura. O PRO2SIR instala um leitor gratuito, que fica escondido e liga junto com o PC.</div></div><button class="btn ghost" id="cpuInstall">Instalar</button></div>
       </div>
 
-      <div class="panel" id="s-screen">
-        <div class="card">
-          <label class="row"><div><div class="t">Manter monitor ligado</div><div class="d"><b>Desligado:</b> durante o jogo só a tela do celular fica ligada, e todo jogo abre nela. <b>Ligado:</b> o monitor continua funcionando, mas alguns jogos podem abrir nele.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Manter monitor ligado"><span></span></span></label>
-          <label class="row"><div><div class="t">Fechar o jogo esquecido</div><div class="d">Se o celular sair e o jogo ficar aberto, o PC fica mudo na hora e o jogo fecha depois desse tempo. A segunda tela some junto.</div></div>
-            <select class="in" id="awaySel" aria-label="Fechar o jogo esquecido" style="width:auto"><option value="2">2 min</option><option value="5">5 min</option><option value="0">10 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="-1">Nunca</option></select></label>
-          <label class="row"><div><div class="t">Apagar as luzes durante o jogo</div><div class="d">Quando o jogo começa, o OpenRGB apaga as luzes do PC. Quando você sai, elas voltam.</div></div><span class="switch"><input type="checkbox" id="nightToggle" aria-label="Apagar as luzes durante o jogo"><span></span></span></label>
-          <div class="row"><div>
-            <div class="t">Luzes do PC</div><div class="d" id="rgbState">Escreva o nome dos perfis que você criou no OpenRGB.</div>
-            <div class="form">
-              <label><span>Perfil para apagar</span><input class="in" id="nightProfile" placeholder="Black"></label>
-              <label><span>Perfil para voltar depois (opcional)</span><input class="in" id="nightRestore" placeholder="ex.: Normal"></label>
-              <button class="btn ghost" id="pickRGB">Escolher OpenRGB.exe</button>
-            </div>
-          </div></div>
-          <div class="row"><div><div class="t">Testar as luzes</div><div class="d">Não mexe no monitor.</div></div><div class="btns"><button class="btn ghost" id="nightOn">Apagar</button><button class="btn ghost" id="nightOff">Acender</button></div></div>
-        </div>
-      </div>
-
-      <div class="panel" id="s-games">
-        <p class="d" style="margin:0 0 12px">Mude o nome ou clique em uma imagem para trocar (também dá para arrastar uma imagem até ela). Vale no celular e no navegador.</p>
-        <div class="card"><div class="rows" id="artList"></div></div>
-        <input type="file" id="artFile" accept="image/*" hidden>
-      </div>
-
-      <div class="panel" id="s-emu">
-        <div class="card">
-          <div class="row"><div><div class="t">Teste do controle</div><div class="d" id="padTest" role="status">Abra um jogo pelo celular e aperte os botões: eles acendem aqui se chegarem ao PC.</div></div><div class="keys" id="padKeys"></div></div>
-        </div>
-        <div class="rows" id="emus"></div>
-        <div class="btns" style="margin-top:14px"><button class="btn" data-emu>Adicionar emulador</button></div>
+      <h3 id="s-general">Geral</h3>
+      <div class="card">
+        <label class="row"><div><div class="t">Abrir com o Windows</div><div class="d">Inicia junto com o PC, minimizado na bandeja, pronto para os aparelhos conectarem.</div></div><span class="switch"><input type="checkbox" id="autoToggle" aria-label="Abrir com o Windows"><span></span></span></label>
+        <label class="row"><div><div class="t">Este PC só joga em outro PC</div><div class="d">Ligue se os jogos ficam no PC de outra pessoa: este aqui não precisa do serviço de transmissão.</div></div><span class="switch"><input type="checkbox" id="roleToggle" aria-label="Este PC só joga em outro PC"><span></span></span></label>
+        <div class="row"><div><div class="t">Versão</div><div class="d" id="verText">Verificando…</div></div><button class="btn ghost" id="updBtn">Procurar atualização</button></div>
+        <div class="row" id="cfgRow"><div><div class="t">Arquivos de configuração</div><div class="d">O config.json guarda os jogos e os perfis de controle.</div></div><button class="btn ghost" data-open="config">Abrir pasta</button></div>
       </div>
     </section>
   </main>
 </div>
+
+<dialog id="connect" class="wide" aria-labelledby="cTitle">
+  <div class="dhead"><h2 id="cTitle">Conectar um aparelho</h2><button type="button" class="x" id="cClose" aria-label="Fechar">✕</button></div>
+  <div class="card alert" data-hostoff hidden>
+    <div><div class="t">Este PC está marcado para só jogar em outro PC</div><div class="d">Para usar os jogos dele nos aparelhos ou em outro PC, desligue “Este PC só joga em outro PC” em Configurações.</div></div>
+    <button class="btn" data-goto="s-general">Abrir Configurações</button>
+  </div>
+  <div class="panel" id="c-pick">
+    <p class="d">O que vai jogar com os jogos deste PC? É uma vez só por aparelho.</p>
+    <div class="choices three">
+      <button class="choice" data-tab="c-android"><svg><use href="#i-phone"/></svg><span class="t">Android</span><span class="d">Celular ou tablet com o app PRO2SIR.</span></button>
+      <button class="choice" data-tab="c-web"><svg><use href="#i-screen"/></svg><span class="t">iPhone e navegador</span><span class="d">iPhone, iPad ou qualquer navegador. Não precisa instalar nada.</span></button>
+      <button class="choice" data-tab="c-guest"><svg><use href="#i-share"/></svg><span class="t">Outra pessoa</span><span class="d">Ela joga com os seus jogos, só com controle, no aparelho dela.</span></button>
+    </div>
+  </div>
+  <div class="panel connect" id="c-android">
+    <div>
+      <h3 class="first">Celular Android</h3>
+      <ol class="steps">
+        <li>No celular, abra o app PRO2SIR.</li>
+        <li>Toque no botão laranja de QR code e aponte para esta tela.</li>
+      </ol>
+      <button class="btn ghost" id="pairBtn">Gerar QR code</button>
+    </div>
+    <div>
+      <div class="qrbox" id="qrBox" aria-live="polite">O QR code aparece aqui</div>
+      <div class="pin d" id="pinLine"></div>
+    </div>
+  </div>
+  <div class="panel connect" id="c-web">
+    <div>
+      <h3 class="first">iPhone ou navegador</h3>
+      <ol class="steps">
+        <li>Aponte a câmera do iPhone para o QR code e toque no link amarelo.</li>
+        <li>Toque num jogo: ele abre em tela cheia. Jogue com um controle Bluetooth.</li>
+      </ol>
+      <div class="btns"><button class="btn ghost" id="webBtn">Gerar QR code</button><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button></div>
+      <p class="d" style="margin-top:12px">Depois da primeira vez, é só abrir o mesmo site. Na primeira vez o Windows pede a sua permissão.</p>
+    </div>
+    <div>
+      <div class="qrbox" id="webQR" aria-live="polite">O QR code aparece aqui</div>
+      <div class="pin d" id="webLeft"></div>
+    </div>
+  </div>
+  <div class="panel" id="c-guest">
+    <h3 class="first">Outra pessoa</h3>
+    <div class="d">A pessoa toca no convite e já entra, no celular ou no computador dela. Não precisa instalar nada, só ter um controle.</div>
+    <div class="form">
+      <label><span>Nome de quem vai jogar</span><input class="in" id="inviteName" placeholder="ex.: Ana"></label>
+      <button class="btn" id="inviteBtn">Criar convite</button>
+    </div>
+    <div class="code" id="inviteBox" hidden>
+      <div class="t" id="inviteState" role="status"></div>
+      <div class="btns" style="margin-top:12px"><button class="btn ghost" id="inviteCopy">Copiar de novo</button></div>
+    </div>
+    <p class="d state" style="margin-top:16px"><span class="dot" id="remoteDot2"></span><span>Vocês estão em casas diferentes? <span id="remoteTitle2"></span> <button type="button" class="link" data-goto="away">Ver detalhes</button></span></p>
+    <details class="d" style="margin-top:12px"><summary>A pessoa já tem o PRO2SIR instalado no PC dela?</summary>
+      <div style="margin:8px 0">Ela também pode jogar por ele: mande este código, que vale 10 minutos, para ela colar em Jogar em outro PC.</div>
+      <button class="btn ghost" id="inviteCode">Copiar código</button></details>
+  </div>
+  <div class="btns dfoot"><button type="button" class="btn ghost" id="cBack">Voltar</button></div>
+</dialog>
+
+<dialog id="edit" class="wide" aria-labelledby="editTitle"><form method="dialog">
+  <h2 id="editTitle">Nome e imagens</h2>
+  <p class="d" style="margin-top:6px">Mude o nome ou clique numa imagem para trocar (também dá para arrastar uma imagem até ela). Vale em todos os aparelhos.</p>
+  <div id="editBody"></div>
+  <div class="btns"><button class="btn" value="">Pronto</button></div>
+</form></dialog>
+<input type="file" id="artFile" accept="image/*" hidden>
 
 <dialog id="ask" aria-labelledby="askTitle"><form method="dialog">
   <h2 id="askTitle"></h2><p class="d" id="askText"></p>
@@ -596,17 +575,25 @@ const api = async (path, body) => {
   try { r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-GB-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new Error("Sem resposta do PRO2SIR no PC. Ele foi fechado ou está reiniciando; se não voltar em alguns segundos, abra o PRO2SIR.exe de novo."); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || "erro " + r.status);
+  if (!r.ok) { const e = new Error(j.error || "o PRO2SIR respondeu com um erro (" + r.status + "). Tente de novo"); e.detail = j.detail; throw e; }
   return j;
 };
 let toastT;
-const toast = (msg, bad) => {
-  const t = $("#toast"); t.textContent = msg; t.className = "toast on" + (bad ? " fail" : "");
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), Math.max(3800, msg.length * 70)); // long messages need reading time
-};
-const upper = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
-const fail = e => toast(upper(e.message), true);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// withDetail writes a message in box and, when there is one, the technical text under "Detalhes".
+const withDetail = (box, text, detail) => {
+  box.replaceChildren(text || "");
+  if (detail) { const d = el("details", "why"); d.append(el("summary", "", "Detalhes"), el("div", "sel", detail)); box.append(d); }
+  return box;
+};
+const toast = (msg, bad, detail) => {
+  const t = withDetail($("#toast"), msg, detail); t.className = "toast on" + (bad ? " fail" : "") + (detail ? " more" : "");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), Math.max(detail ? 9000 : 3800, msg.length * 70)); // long messages need reading time
+};
+$("#toast").onmouseenter = () => clearTimeout(toastT); // reading the details
+$("#toast").onmouseleave = () => { toastT = setTimeout(() => $("#toast").classList.remove("on"), 2500); };
+const upper = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+const fail = e => toast(upper(e.message), true, e.detail);
 const button = (label, cls, onclick) => { const b = el("button", cls, label); b.type = "button"; b.onclick = onclick; return b; };
 const row = (title, desc, ...right) => { const r = el("div", "row"), txt = el("div"); txt.append(el("div", "t", title)); if (desc) txt.append(el("div", "d", desc)); r.append(txt, ...right); return r; };
 const setDot = (id, cls) => { $(id).className = "dot " + (cls || ""); };
@@ -631,19 +618,24 @@ const ask = ({ title, text, ok, value, danger }) => new Promise(done => {
   if (typed) inp.select(); else if (danger) $("#askNo").focus();
 });
 
-// navigation: data-page opens a page, data-tab a panel of this page, data-goto any page, panel or heading
+// navigation: data-page opens a page, data-tab a panel of this page (or of the dialog), data-goto any page, panel or heading
 const pickTab = id => {
-  const page = $("#" + id).closest(".page");
+  const page = $("#" + id).closest(".page, dialog");
   page.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== id);
-  pressed(page.querySelectorAll("[data-tab]"), b => b.dataset.tab === id);
-  ({ "g-share": loadGuests, "g-join": loadGuestGames })[id]?.();
+  pressed(page.querySelectorAll(".tabs [data-tab]"), b => b.dataset.tab === id);
+  if (page.id === "connect") $("#cBack").hidden = id === "c-pick";
+  ({ "l-all": renderGames, "l-emu": renderGames, // the wizard shows the QR code right away
+    "c-android": () => guestOnly || $("#qrBox img") || $("#pairBtn").click(), "c-web": () => guestOnly || webLink || $("#webBtn").click() })[id]?.();
 };
 const openPage = (page, to) => {
+  $$("dialog[open]").forEach(d => d.close());
   $$("nav button").forEach(b => { const on = b.dataset.page === page; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
   $$(".page").forEach(p => p.classList.toggle("on", p.id === page));
   $("main").scrollTop = 0;
-  if (page === "library" || page === "settings") loadGames();
+  if (page === "library") loadGames();
   if (page === "settings") loadNeeds();
+  if (page === "guest") loadGuestGames();
+  if (page === "home" || page === "devices") loadDevices();
   const tab = to || $("#" + page + " [data-tab][aria-pressed=true]")?.dataset.tab;
   if (tab && $("#" + tab).classList.contains("panel")) pickTab(tab);
   else if (to) $("#" + to).scrollIntoView();
@@ -652,6 +644,10 @@ $$("nav button").forEach(b => b.onclick = () => openPage(b.dataset.page));
 $$("[data-tab]").forEach(b => b.onclick = () => pickTab(b.dataset.tab));
 $$("[data-goto]").forEach(b => b.onclick = () => openPage($("#" + b.dataset.goto).closest(".page").id, b.dataset.goto));
 $$("[data-open]").forEach(b => b.onclick = () => api("/api/open", { What: b.dataset.open }).catch(fail));
+// "Conectar um aparelho": one wizard for the app, the link and a guest
+$$("[data-connect]").forEach(b => b.onclick = () => { pickTab("c-pick"); $("#connect").showModal(); loadWeb(); });
+$("#cClose").onclick = () => $("#connect").close();
+$("#cBack").onclick = () => pickTab("c-pick");
 
 // first-run / login overlay
 let ovShown = "";
@@ -677,7 +673,7 @@ $$("[data-act]").forEach(b => b.onclick = async () => {
 const formSubmit = (form, btn, errEl, path, body, done) => form.onsubmit = async e => {
   e.preventDefault(); btn.disabled = true; errEl.textContent = "";
   try { await api(path, body()); done(); showOverlay(""); toast("Pronto! Serviço de transmissão conectado"); refresh(); }
-  catch (err) { errEl.textContent = upper(err.message); }
+  catch (err) { withDetail(errEl, upper(err.message), err.detail); }
   finally { btn.disabled = false; }
 };
 formSubmit($("#loginForm"), $("#lBtn"), $("#lErr"), "/api/login", () => ({ User: $("#lUser").value, Pass: $("#lPass").value }), () => $("#lPass").value = "");
@@ -694,22 +690,23 @@ async function refresh() {
   guestOnly = !!s.guestOnly;
   // a PC used only to play on another PC (library sharing) doesn't need the streaming service
   showOverlay(s.sunshine === "ok" || guestOnly ? "" : s.sunshine, s.sunshineMsg);
-  if (guestOnly && !landed) openPage("guest", "g-join"); // that's all this PC is for
+  if (guestOnly && !landed) openPage("guest"); // that's all this PC is for
   landed = true;
   const ready = s.sunshine === "ok";
-  if (ready && wasReady === false) { loadGames(); loadGuests(); loadNeeds(); } // the service was just installed or turned on
+  if (ready && wasReady === false) { loadGames(); loadDevices(); loadNeeds(); } // the service was just installed or turned on
   wasReady = ready;
   setDot("#sunDot", ready || guestOnly ? "ok" : "warn");
   $("#sunVal").textContent = ready ? "Pronto para jogar" : guestOnly ? "Joga em outro PC" : "Falta configurar";
-  $("#sunHint").textContent = ready ? "Os jogos deste PC podem ser transmitidos" : guestOnly ? "Este PC não compartilha os jogos dele" : upper(s.sunshineMsg);
+  if (changed("sunHint", [ready, guestOnly, s.sunshineMsg])) withDetail($("#sunHint"), ready ? "Os jogos deste PC podem ser transmitidos" : guestOnly ? "Este PC não compartilha os jogos dele" : upper(s.sunshineMsg), !ready && !guestOnly && s.sunshineDetail);
+  $("#homeSub").textContent = ready ? "O PC está pronto. Abra o PRO2SIR no celular e escolha o jogo." : guestOnly ? "Este PC joga nos jogos de outro PC: veja em Jogar em outro PC." : "Falta configurar este PC. Veja abaixo.";
   setDot("#padDot", s.pad ? "ok" : ""); $("#padVal").textContent = s.pad ? "Controle Xbox ativo" : "Aguardando";
-  $("#padHint").textContent = s.pad ? "Controle " + s.padSlot + ": o GameSir está chegando ao PC" : "Aparece quando você joga pelo celular";
+  $("#padHint").textContent = s.pad ? "Controle " + s.padSlot + ": o controle de quem joga está chegando ao PC" : "Aparece quando você joga por um aparelho";
   // a guest, or the owner's own phone or link: either way the game can be ended from here
   const live = !!s.playing || !!s.open && !s.away;
   $("#playing").hidden = !live;
   $("#watchBtn").hidden = !s.playing;
   if (s.playing) $("#playingWho").textContent = s.playing.who + " está jogando" + (s.playing.game ? " " + s.playing.game : "");
-  else if (live) $("#playingWho").textContent = (/^desktop$/i.test(s.open) ? "Área de trabalho" : s.open) + " aberto no celular";
+  else if (live) $("#playingWho").textContent = (/^desktop$/i.test(s.open) ? "Área de trabalho" : s.open) + " aberto no seu aparelho";
   $("#playingText").textContent = s.playing ? "Você pode ver a tela do jogo, sem atrapalhar." : "Feche aqui ou pelo ícone do PRO2SIR perto do relógio.";
   $("#awayCard").hidden = !s.away;
   if (s.away) {
@@ -721,10 +718,8 @@ async function refresh() {
   }
   if (document.activeElement !== $("#awaySel")) $("#awaySel").value = String(s.awayMin || 0);
   $$("[data-hostoff]").forEach(x => x.hidden = !guestOnly);
-  $("#icScreen").textContent = (s.keepMonitors ? "Ligado" : "Desliga no jogo") + (s.night?.auto ? ", sem luzes" : "");
-  $("#icEmu").textContent = s.emulators?.length ? s.emulators.map(e => e.name).join(", ") : "Nenhum ainda";
   const night = s.night || {};
-  for (const [id, on] of [["#mapToggle", s.mapping], ["#autoToggle", s.autostart], ["#roleToggle", guestOnly], ["#keepMonToggle", s.keepMonitors], ["#keepMonToggle2", s.keepMonitors], ["#nightToggle", night.auto]])
+  for (const [id, on] of [["#mapToggle", s.mapping], ["#autoToggle", s.autostart], ["#roleToggle", guestOnly], ["#keepMonToggle", s.keepMonitors], ["#nightToggle", night.auto]])
     if (document.activeElement !== $(id)) $(id).checked = !!on;
   for (const [id, v] of [["#nightProfile", night.rgb_profile], ["#nightRestore", night.rgb_restore]])
     if (document.activeElement !== $(id)) $(id).value = v || "";
@@ -736,11 +731,11 @@ async function refresh() {
   $("#fwWarn").hidden = !s.streamBlocked;
   $("#audioWarn").hidden = !s.audioMissing;
   renderRemote(s.remote || {});
-  if (s.cpuTempOK) $("#cpuTempText").textContent = "Funcionando: a temperatura da CPU aparece na barra do celular.";
+  if (s.cpuTempOK) $("#cpuTempText").textContent = "Funcionando: a temperatura da CPU aparece na barra de desempenho no jogo.";
   $("#cpuInstall").hidden = s.cpuTempOK;
   if (s.version) {
     const b = s.version.split(".").pop();
-    $("#verFoot").textContent = "PRO2SIR build " + b; $("#icGeneral").textContent = "Versão " + b;
+    $("#verFoot").textContent = "PRO2SIR build " + b;
     $("#verText").textContent = "PRO2SIR " + s.version + " (build " + b + "). Ele também se atualiza sozinho a cada 10 minutos.";
   }
   renderEmus((s.emulators || []).map((e, i) => ({ ...e, pad: s.emuPads?.[i] })));
@@ -779,8 +774,8 @@ function renderPair(p) {
     const tick = () => left.textContent = " expira em " + clock(new Date(p.until) - Date.now());
     tick(); countdown = setInterval(tick, 1000);
   } else {
-    box.textContent = p.state === "paired" ? "✓ Celular pareado" + (p.message ? "\n" + p.message : "") : p.state === "expired" ? "O código expirou. Gere outro." : "Falhou: " + (p.message || "tente de novo");
-    if (p.state === "paired") { setDot("#phoneDot", "ok"); $("#phoneVal").textContent = "Pareado"; $("#phoneHint").textContent = "Abra o app PRO2SIR e escolha um jogo"; }
+    box.textContent = p.state === "paired" ? "✓ Celular pareado" + (p.message ? "\n" + p.message : "") : p.state === "expired" ? "O código expirou. Gere outro." : "Não deu certo. " + upper(p.message || "Tente de novo.");
+    if (p.state === "paired") loadDevices();
   }
 }
 $("#pairBtn").onclick = async () => {
@@ -789,9 +784,8 @@ $("#pairBtn").onclick = async () => {
   catch (e) { fail(e); }
   finally { $("#pairBtn").disabled = false; }
 };
-$("#homePair").onclick = () => { openPage("phone", "p-android"); $("#pairBtn").click(); };
 
-// iPhone: a page in Safari that talks straight to this PC. The link here is the owner's, with every permission.
+// iPhone and browsers: a page that talks straight to this PC. The QR code here is the owner's, with every permission.
 let webLink = null;
 async function loadWeb() {
   const s = await api("/api/web").catch(() => null);
@@ -799,59 +793,52 @@ async function loadWeb() {
   if (document.activeElement !== $("#awayToggle")) $("#awayToggle").checked = s.away;
   setDot("#remoteDot2", s.away ? "ok" : "warn");
   $("#remoteTitle2").textContent = s.away ? "O convite procura um caminho direto entre as duas. Algumas redes não deixam, principalmente dados móveis; aí a página avisa a pessoa." : "“Jogar no navegador fora de casa” está desligado, então o convite pode não funcionar.";
-  const mine = s.devices.filter(d => !d.guest);
   if (webLink && !s.links.some(l => l.id === webLink.id)) { // used, cancelled or expired
     const used = Date.now() < new Date(webLink.until);
     webLink = null; $("#webCopy").hidden = true; $("#webLeft").textContent = "";
     $("#webQR").classList.toggle("paired", used); $("#webQR").textContent = used ? "✓ Aparelho conectado" : "O QR code expirou. Gere outro.";
   }
   if (webLink) $("#webLeft").textContent = "Vale por mais " + clock(new Date(webLink.until) - Date.now()) + ", uma vez só";
-  if (changed("web", mine)) {
-    $("#webList").replaceChildren(...mine.map(d => row(d.name, d.on ? "Conectado agora" : "Entra sozinho ao abrir o site", button("Remover", "btn ghost", async () => {
-      if (!await ask({ title: "Remover " + d.name + "?", text: "Ele deixa de acessar este PC na hora. Para voltar, gere outro QR code.", ok: "Remover", danger: true })) return;
-      api("/api/web/remove", { ID: d.id }).then(() => { toast("Aparelho removido"); loadWeb(); }).catch(fail);
-    }))));
-    if (!mine.length) $("#webList").append(el("div", "empty", "Nenhum ainda."));
-  }
   const open = s.links.filter(l => l.guest);
   if (changed("webGuests", open)) $("#guestLinks").replaceChildren(...open.map(l => row(l.name, "Convite ainda não usado, vale até " + new Date(l.until).toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" }),
     button("Cancelar", "btn ghost", () => api("/api/web/cancel", { ID: l.id }).then(() => { toast("Convite cancelado"); loadWeb(); }).catch(fail)))));
 }
-setInterval(() => { if ($("#phone").classList.contains("on") || $("#guest").classList.contains("on")) loadWeb(); }, 1500);
+setInterval(() => { if (isOn("#devices") || $("#connect").open) loadWeb(); }, 1500);
 $("#webBtn").onclick = busy("#webBtn", "", async () => {
   const r = await api("/api/web/link", { Owner: true }), img = el("img");
-  webLink = r; img.alt = "QR code do site para o iPhone"; img.src = r.qr;
+  webLink = r; img.alt = "QR code do site para o iPhone ou o navegador"; img.src = r.qr;
   $("#webQR").classList.remove("paired"); $("#webQR").replaceChildren(img); $("#webCopy").hidden = false; $("#webBtn").textContent = "Gerar outro";
   loadWeb();
 });
-$("#webCopy").onclick = () => webLink && copyText(webLink.url, "Link copiado. Ele dá acesso total ao PC: abra só no seu iPhone");
+$("#webCopy").onclick = () => webLink && copyText(webLink.url, "Link copiado. Ele dá acesso total ao PC: abra só no seu aparelho");
 
 // library
 let games = null;
 async function loadGames() {
   try {
-    const r = await api("/api/games"); games = r.games; renderGames(); renderArt();
+    const r = await api("/api/games"); games = r.games; renderGames(); renderEdit();
     const warn = (r.warnings || []).join("\n");
-    $("#gameWarn").hidden = !warn; $("#gameWarn").firstChild.textContent = upper(warn);
+    $("#gameWarn").hidden = !warn;
+    if (changed("gameWarn", r.warnings)) withDetail($("#gameWarn").firstChild, upper(warn), r.warningDetail);
   } catch (e) {
     if (games) return fail(e);
     delete drawn.games;
-    const box = el("div", "empty", upper(e.message)); box.style.gridColumn = "1/-1";
+    const box = withDetail(el("div", "empty"), upper(e.message), e.detail); box.style.gridColumn = "1/-1";
     box.append(el("br"), button("Tentar de novo", "link", loadGames)); $("#games").replaceChildren(box);
   }
 }
 const closeMenus = () => { $$(".menu").forEach(m => m.hidden = true); $$(".more").forEach(b => b.setAttribute("aria-expanded", false)); };
 function renderGames() {
   if (!games) return;
-  const q = $("#search").value.trim().toLowerCase(), showHidden = $("#showHidden").checked;
-  const list = games.filter(g => g.Name.toLowerCase().includes(q) && (showHidden || !g.Hidden));
-  if (!changed("games", [games, list.length, showHidden, q, guestOnly])) return;
+  const q = $("#search").value.trim().toLowerCase(), showHidden = $("#showHidden").checked, emu = !$("#l-emu").hidden;
+  const list = games.filter(g => g.Name.toLowerCase().includes(q) && (showHidden || !g.Hidden) && (!emu || g.Source === "Emu"));
+  if (!changed("games", [games, list.length, showHidden, q, guestOnly, emu])) return;
   const nHidden = games.filter(g => g.Hidden).length, n = games.length - nHidden;
   $("#hiddenText").textContent = "Mostrar ocultos" + (nHidden ? " (" + nHidden + ")" : "");
   $("#gameCount").textContent = n === 1 ? "1 jogo" : n + " jogos";
   const grid = $("#games"); grid.textContent = "";
   if (!list.length) {
-    const e = el("div", "empty", q ? "Nenhum jogo com “" + q + "”." : games.length ? "Todos os jogos estão ocultos." : "Nenhum jogo encontrado ainda. Instale jogos pela Steam, Epic ou EA, ou use “Adicionar jogo (.exe)”.");
+    const e = el("div", "empty", q ? "Nenhum jogo com “" + q + "”." : emu ? "Nenhum jogo de emulador ainda. Use “Adicionar emulador”." : games.length ? "Todos os jogos estão ocultos." : "Nenhum jogo encontrado ainda. Instale jogos pela Steam, Epic ou EA, ou use “Adicionar jogo (.exe)”.");
     e.style.gridColumn = "1/-1"; grid.append(e); return;
   }
   for (const g of list) {
@@ -860,9 +847,11 @@ function renderGames() {
     if (g.Cover) { const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = "/cover?t=" + TOKEN + "&k=" + encodeURIComponent(g.Key) + "&v=" + g.Cover; cov.append(img); }
     else cov.append(el("div", "ini", g.Name.trim().charAt(0).toUpperCase()), el("div", "pn", g.Name));
     const meta = el("div", "meta");
-    meta.append(el("span", "tag " + g.Source, { Custom: "EXE", Emu: "Switch" }[g.Source] || g.Source));
+    meta.append(el("span", "tag " + g.Source, { Custom: "EXE", Emu: "Emulador" }[g.Source] || g.Source));
     if (g.Hidden) meta.append(el("span", "", "Oculto"));
-    else if (!guestOnly) { const on = el("span"); on.append(el("span", "dot " + (g.OnPhone ? "ok" : "")), g.OnPhone ? "No celular" : "Falta enviar"); if (!g.OnPhone) on.title = "Clique em Atualizar para enviar ao celular"; meta.append(on); }
+    else if (!guestOnly) { const on = el("span"); on.append(el("span", "dot " + (g.OnPhone ? "ok" : "")), g.OnPhone ? "Nos aparelhos" : "Falta enviar"); if (!g.OnPhone) on.title = "Clique em Atualizar para enviar aos aparelhos"; meta.append(on); }
+    cov.ondragover = e => { e.preventDefault(); cov.classList.add("over"); }; cov.ondragleave = () => cov.classList.remove("over");
+    cov.ondrop = e => { e.preventDefault(); cov.classList.remove("over"); takePic(g, "cover", e.dataTransfer.files[0]); }; // a picture dropped on the card is its cover
     const menu = el("div", "menu"); menu.hidden = true;
     const more = button("⋯", "more", e => {
       e.stopPropagation();
@@ -873,13 +862,13 @@ function renderGames() {
     cov.onclick = more.onclick;
     c.onkeydown = e => { if (e.key === "Escape" && !menu.hidden) { closeMenus(); more.focus(); } };
     const item = (label, fn, cls) => menu.append(button(label, cls || "", async e => { e.stopPropagation(); closeMenus(); try { await fn(); } catch (err) { fail(err); } }));
-    item("Nome, capa, logo e fundo…", async () => { openPage("settings", "s-games"); const i = [...$$("#artList input")].find(i => i.dataset.key === g.Key); i?.scrollIntoView({ block: "center" }); i?.focus(); });
-    item(g.Hidden ? "Mostrar na biblioteca" : "Ocultar (não é jogo)", async () => {
+    item("Nome, capa, logo e fundo…", async () => editGame(g.Key));
+    item(g.Hidden ? "Mostrar em todos os aparelhos" : "Ocultar em todos os aparelhos", async () => {
       await api("/api/games/hide", { Key: g.Key, Hidden: !g.Hidden });
-      toast(g.Hidden ? g.Name + " voltou para a biblioteca" : g.Name + " ocultado (some do celular também)"); loadGames();
+      toast(g.Hidden ? g.Name + " voltou para todos os aparelhos" : g.Name + " ocultado em todos os aparelhos"); loadGames();
     });
-    if (g.Source === "Custom" && g.Exe) item("Remover da biblioteca", async () => {
-      if (!await ask({ title: "Remover " + g.Name + "?", text: "Ele sai da biblioteca e, na próxima atualização, do celular. O jogo continua instalado no PC.", ok: "Remover", danger: true })) return;
+    if (g.Source === "Custom" && g.Exe) item("Remover da lista", async () => {
+      if (!await ask({ title: "Remover " + g.Name + "?", text: "Ele sai da lista de jogos e, na próxima atualização, dos aparelhos. O jogo continua instalado no PC.", ok: "Remover", danger: true })) return;
       await api("/api/games/remove", { Exe: g.Exe }); toast("Removido"); loadGames();
     }, "danger");
     c.append(cov, more, menu, el("div", "name", g.Name), meta);
@@ -888,31 +877,37 @@ function renderGames() {
 }
 document.addEventListener("click", closeMenus);
 
-// name and pictures of each game, all in one place
+// name and pictures of one game, in a dialog over its card
 const PICS = [["cover", "Capa", 600, 900], ["logo", "Logo", 800, 400], ["hero", "Fundo", 1920, 1080]];
-function renderArt() {
-  const list = (games || []).filter(g => !g.Hidden);
-  if (!changed("art", list)) return;
-  $("#artList").replaceChildren(...list.length ? list.map(g => {
-    const r = el("div", "row"), name = el("input", "in gname"), pics = el("div", "pics");
-    name.value = g.Name; name.dataset.key = g.Key; name.setAttribute("aria-label", "Nome de " + g.Name); name.title = "Deixe vazio para voltar ao nome original";
-    name.onkeydown = e => { if (e.key === "Enter") name.blur(); };
-    name.onchange = () => api("/api/games/rename", { Key: g.Key, Title: name.value }).then(() => toast("Nome atualizado")).catch(fail).finally(() => { delete drawn.art; loadGames(); });
-    for (const [kind, label, w, h] of PICS) {
-      const at = g[{ cover: "Cover", logo: "Logo", hero: "Hero" }[kind]], box = el("div", "pic p-" + kind);
-      const send = (img, said) => api("/api/games/art", { Key: g.Key, Name: g.Name, Kind: kind, Image: img }).then(() => { toast(said); loadGames(); }).catch(fail);
-      const take = file => file && shrink(file, w, h, kind !== "hero").then(img => send(img, label + " de " + g.Name + " trocado")).catch(() => fail(new Error("não consegui abrir essa imagem")));
-      const b = button("", "", () => { const f = $("#artFile"); f.value = ""; f.onchange = () => take(f.files[0]); f.click(); });
-      if (at) { const i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = (kind === "cover" ? "/cover?k=" + encodeURIComponent(g.Key) : "/art?kind=" + kind + "&n=" + encodeURIComponent(g.Name)) + "&t=" + TOKEN + "&v=" + at; b.append(i); } else b.textContent = "Escolher";
-      b.setAttribute("aria-label", "Trocar " + label.toLowerCase() + " de " + g.Name); b.title = "Trocar " + label.toLowerCase();
-      b.ondragover = e => { e.preventDefault(); b.classList.add("over"); }; b.ondragleave = () => b.classList.remove("over");
-      b.ondrop = e => { e.preventDefault(); b.classList.remove("over"); take(e.dataTransfer.files[0]); };
-      box.append(b, el("span", "", label));
-      if (g.Own?.includes(kind)) box.append(button("Automático", "link", () => send("", label + " de " + g.Name + " de volta ao automático")));
-      pics.append(box);
-    }
-    r.append(name, pics); return r;
-  }) : [el("div", "empty", "Nenhum jogo na biblioteca ainda.")]);
+const sendPic = (g, kind, img, said) => api("/api/games/art", { Key: g.Key, Name: g.Name, Kind: kind, Image: img }).then(() => { toast(said); loadGames(); }).catch(fail);
+const takePic = (g, kind, file) => {
+  const [, label, w, h] = PICS.find(p => p[0] === kind);
+  return file && shrink(file, w, h, kind !== "hero").then(img => sendPic(g, kind, img, label + " de " + g.Name + " trocado"), () => fail(new Error("não consegui abrir essa imagem. Use PNG, JPG ou WebP")));
+};
+let editing = null;
+const editGame = key => { editing = key; delete drawn.edit; renderEdit(); if (!$("#edit").open) $("#edit").showModal(); };
+$("#edit").onclose = () => editing = null;
+function renderEdit() {
+  const g = editing && (games || []).find(x => x.Key === editing);
+  if (!g || !changed("edit", g)) return;
+  $("#editTitle").textContent = g.Name;
+  const field = el("label", "field"), name = el("input", "in"), pics = el("div", "pics");
+  name.value = g.Name; name.title = "Deixe vazio para voltar ao nome original";
+  name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
+  name.onchange = () => api("/api/games/rename", { Key: g.Key, Title: name.value }).then(() => toast("Nome atualizado")).catch(fail).finally(loadGames);
+  field.append(el("span", "", "Nome (vazio volta ao original)"), name);
+  for (const [kind, label] of PICS) {
+    const at = g[{ cover: "Cover", logo: "Logo", hero: "Hero" }[kind]], box = el("div", "pic p-" + kind);
+    const b = button("", "", () => { const f = $("#artFile"); f.value = ""; f.onchange = () => takePic(g, kind, f.files[0]); f.click(); });
+    if (at) { const i = el("img"); i.alt = ""; i.src = (kind === "cover" ? "/cover?k=" + encodeURIComponent(g.Key) : "/art?kind=" + kind + "&n=" + encodeURIComponent(g.Name)) + "&t=" + TOKEN + "&v=" + at; b.append(i); } else b.textContent = "Escolher";
+    b.setAttribute("aria-label", "Trocar " + label.toLowerCase() + " de " + g.Name); b.title = "Trocar " + label.toLowerCase();
+    b.ondragover = e => { e.preventDefault(); b.classList.add("over"); }; b.ondragleave = () => b.classList.remove("over");
+    b.ondrop = e => { e.preventDefault(); b.classList.remove("over"); takePic(g, kind, e.dataTransfer.files[0]); };
+    box.append(b, el("span", "", label));
+    if (g.Own?.includes(kind)) box.append(button("Automático", "link", () => sendPic(g, kind, "", label + " de " + g.Name + " de volta ao automático")));
+    pics.append(box);
+  }
+  $("#editBody").replaceChildren(field, pics);
 }
 // shrink opens any picture the window knows (also WebP) and makes it no bigger than needed.
 async function shrink(file, w, h, clear) {
@@ -936,19 +931,27 @@ $("#fwFix").onclick = () => api("/api/firewall", {}).then(() => toast("Confirme 
 $("#cpuInstall").onclick = () => api("/api/cpu/install", {}).then(() => toast("Aceite a permissão do Windows. Leva menos de um minuto")).catch(fail);
 $("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(fail);
 
-// this PC shares its games: codes and guests (someone else's PC, controller only)
-let guests = null;
-const loadGuests = () => api("/api/guests").then(list => {
-  const known = (guests || []).map(g => g.uuid), joined = guests && list.find(g => !known.includes(g.uuid));
-  guests = list;
+// everyone with access to this PC: phones with the app, browsers with the link, guests
+let guests = null; // the guests already seen, to say when one joins
+const KIND = d => ({ app: "App PRO2SIR no celular", web: d.guest ? "Convidado no navegador: só jogos, só controle" : "iPhone ou navegador: entra sozinho ao abrir o site", guest: "Convidado em outro PC: só jogos, só controle" })[d.kind];
+async function loadDevices() {
+  const r = await api("/api/devices").catch(e => ({ error: e.message, detail: e.detail }));
+  const list = r.devices || [], joined = r.devices && guests && list.find(d => d.guest && !guests.includes(d.id));
+  if (r.devices) guests = list.filter(d => d.guest).map(d => d.id);
   if (joined) { toast("✓ " + joined.name + " entrou e já pode jogar"); $("#inviteBox").hidden = true; }
-  if (!changed("guests", list)) return;
-  $("#guestList").replaceChildren(...list.map(g => row(g.name, g.connected ? "● Jogando agora" : "Só jogos, só controle", button("Remover", "btn ghost", async () => {
-    if (!await ask({ title: "Remover " + g.name + "?", text: "Essa pessoa deixa de acessar este PC. Para voltar, vai precisar de um convite novo.", ok: "Remover", danger: true })) return;
-    api("/api/guests/remove", { UUID: g.uuid }).then(() => { toast(g.name + " não acessa mais o PC"); loadGuests(); }).catch(fail);
+  const on = list.filter(d => d.on);
+  setDot("#phoneDot", on.length ? "ok" : "");
+  $("#phoneVal").textContent = on.length ? on.map(d => d.name).join(", ") + (on.length > 1 ? " jogando" : " jogando agora") : !list.length ? "Nenhum ainda" : list.length === 1 ? "1 aparelho pode jogar" : list.length + " aparelhos podem jogar";
+  $("#phoneHint").textContent = on.length ? "Conectado a este PC" : list.length ? "Abra o PRO2SIR no aparelho e escolha o jogo" : "Use “Conectar um aparelho”, aqui embaixo";
+  if (!changed("devices", r)) return;
+  $("#devList").replaceChildren(...list.map(d => row(d.name, (d.on ? "Jogando agora · " : "") + KIND(d), button("Remover", "btn ghost", async () => {
+    if (!await ask({ title: "Remover " + d.name + "?", text: d.guest ? "Essa pessoa deixa de acessar este PC na hora. Para voltar, vai precisar de um convite novo." : "Ele deixa de acessar este PC na hora. Para voltar, conecte de novo em “Conectar um aparelho”.", ok: "Remover", danger: true })) return;
+    api("/api/guests/remove", { UUID: d.id }).then(() => { toast(d.name + " não acessa mais o PC"); loadDevices(); }).catch(fail);
   }))));
-  if (!list.length) $("#guestList").append(el("div", "empty", "Ninguém ainda. Crie um convite."));
-}).catch(e => { delete drawn.guests; if (!guests) $("#guestList").replaceChildren(el("div", "empty", upper(e.message))); });
+  if (r.error) $("#devList").append(withDetail(el("div", "empty"), upper(r.error), r.detail));
+  else if (!list.length) $("#devList").append(el("div", "empty", "Ninguém ainda. Use “Conectar um aparelho”."));
+}
+setInterval(() => { if (isOn("#home") || isOn("#devices")) loadDevices(); }, 4000);
 let inviteMsg = "";
 const copyText = async (text, ok) => {
   try { await navigator.clipboard.writeText(text); }
@@ -977,7 +980,7 @@ $("#watchBtn").onclick = busy("#watchBtn", "Abrindo…", () => api("/api/web/wat
 
 // this PC as the guest: play the games of the PC that sent the invite
 const loadGuestGames = () => {
-  const box = $("#guestGames"), say = (text, cls) => { delete drawn.guestGames; box.replaceChildren(el("div", "empty " + (cls || ""), text)); };
+  const box = $("#guestGames"), say = (text, detail) => { delete drawn.guestGames; box.replaceChildren(withDetail(el("div", "empty"), text, detail)); };
   if (!box.firstChild) say("Procurando os jogos…");
   return api("/api/guest/games").then(r => {
     const list = r.games || [];
@@ -986,16 +989,16 @@ const loadGuestGames = () => {
     if (!list.length) return say(r.host ? "Nenhum jogo encontrado." : "Cole o convite para ver os jogos.");
     if (!changed("guestGames", list)) return;
     box.replaceChildren(...list.map(g => row(g, "", button("Jogar", "btn", () => api("/api/guest/play", { Game: g }).then(() => toast("Abrindo " + g + "…")).catch(fail)))));
-  }).catch(e => say(upper(e.message)));
+  }).catch(e => say(upper(e.message), e.detail));
 };
 $("#guestConnectBtn").onclick = () => {
-  const state = (text, bad) => { $("#guestState").textContent = text; $("#guestState").classList.toggle("bad-text", !!bad); };
+  const state = (text, bad, detail) => { withDetail($("#guestState"), text, detail); $("#guestState").classList.toggle("bad-text", !!bad); };
   state("Conectando…");
   $("#guestConnectBtn").disabled = true;
   const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step && $("#guestConnectBtn").disabled) state(r.step); }).catch(() => {}), 700);
   api("/api/guest/connect", { Code: $("#inviteIn").value }).then(r => {
     state(""); toast(r.name ? "Conectado a " + r.name : "Abrindo o convite no navegador…"); $("#inviteIn").value = ""; loadGuestGames();
-  }).catch(err => state(upper(err.message), true)).finally(() => { clearInterval(poll); $("#guestConnectBtn").disabled = false; });
+  }).catch(err => state(upper(err.message), true, err.detail)).finally(() => { clearInterval(poll); $("#guestConnectBtn").disabled = false; });
 };
 $("#inviteIn").addEventListener("paste", () => setTimeout(() => { if (!$("#guestConnectBtn").disabled) $("#guestConnectBtn").click(); }));
 $("#guestReload").onclick = busy("#guestReload", "Atualizando…", loadGuestGames);
@@ -1004,7 +1007,6 @@ $("#guestReload").onclick = busy("#guestReload", "Atualizando…", loadGuestGame
 let needsBusy = false;
 const loadNeeds = () => api("/api/needs").then(list => {
   const bad = list.filter(n => !n.ok), missing = bad.filter(n => n.fix === "install").length;
-  $("#partsTab").classList.toggle("todo", bad.length > 0); $("#icParts").textContent = bad.length ? "Falta " + bad.map(n => n.name).join(", ") : "Tudo certo";
   const nav = $('nav button[data-page="settings"]');
   nav.classList.toggle("todo", bad.length > 0); nav.title = bad.length ? "Configurações: falta instalar uma parte" : "Configurações";
   const others = bad.filter(n => n.id !== "audio"); // the speaker has its own warning
@@ -1026,7 +1028,7 @@ $("#needsBtn").onclick = () => {
   api("/api/needs", {}).then(() => toast("Instalação feita aqui. Se abriu uma janela do Windows, espere ela fechar.")).catch(fail)
     .finally(() => { clearInterval(poll); needsBusy = false; loadNeeds(); });
 };
-setInterval(() => { if (isOn("#settings") && !$("#s-parts").hidden) loadNeeds(); }, 5000);
+setInterval(() => { if (isOn("#settings")) loadNeeds(); }, 5000);
 
 // settings
 const onSwitch = (id, run, said) => $(id).onchange = async e => {
@@ -1038,7 +1040,7 @@ const saveNight = () => api("/api/night/config", { Auto: $("#nightToggle").check
 onSwitch("#mapToggle", on => api("/api/mapping", { On: on }));
 onSwitch("#autoToggle", on => api("/api/autostart", { On: on }), on => on ? "O PRO2SIR vai abrir com o Windows, na bandeja" : "O PRO2SIR não abre mais com o Windows");
 onSwitch("#roleToggle", on => api("/api/role", { Guest: on }).then(loadNeeds));
-for (const id of ["#keepMonToggle", "#keepMonToggle2"]) onSwitch(id, on => api("/api/screens", { Keep: on }), on => on ? "Monitor ligado durante o jogo" : "Só a tela do celular durante o jogo");
+onSwitch("#keepMonToggle", on => api("/api/screens", { Keep: on }), on => on ? "Monitor ligado durante o jogo" : "Só a tela do aparelho durante o jogo");
 onSwitch("#awayToggle", on => api("/api/web/away", { On: on }).then(loadWeb), on => on ? "Dá para jogar no navegador fora de casa" : "O navegador só joga na mesma rede do PC, ou se o roteador deixar");
 onSwitch("#nightToggle", saveNight, on => on ? "As luzes apagam durante o jogo" : "As luzes ficam como estão");
 $("#nightProfile").onchange = $("#nightRestore").onchange = () => saveNight().then(() => toast("Perfis salvos")).catch(fail);
@@ -1052,7 +1054,7 @@ $("#updBtn").onclick = busy("#updBtn", "Procurando…", async () => {
 $("#guestOnlyBtn").onclick = () => {
   api("/api/role", { Guest: true }).then(() => { refresh(); loadNeeds(); }).catch(fail);
   showOverlay("");
-  openPage("guest", "g-join");
+  openPage("guest");
 };
 function renderProfiles(list, fg) {
   if (!changed("profiles", [list, fg])) return;
@@ -1072,14 +1074,13 @@ function renderEmus(list) {
   if (!changed("emus", list)) return;
   $("#emus").replaceChildren(...list.map((e, i) => {
     const card = el("div", "card emu"), head = row(e.name, "Jogos em " + e.folder);
-    card.style.marginTop = "14px";
     head.append(button("Remover", "btn ghost", async () => {
       if (!await ask({ title: "Remover " + e.name + "?", text: "Os jogos dele saem da biblioteca. Nada é apagado do PC.", ok: "Remover", danger: true })) return;
       api("/api/emulators/remove", { I: i }).then(() => { toast("Emulador removido"); refresh(); }).catch(fail);
     }));
     card.append(head);
     if (e.pad) { // one of the emulators whose controls PRO2SIR knows how to set
-      const r = row("Controle", e.pad === "other" ? "Não está usando o controle do celular. Escolha uma opção e o PRO2SIR arruma." : PADS[e.pad][1]), set = el("div", "tabs");
+      const r = row("Controle", e.pad === "other" ? "Não está usando o controle de quem joga. Escolha uma opção e o PRO2SIR arruma." : PADS[e.pad][1]), set = el("div", "tabs");
       set.style.margin = "0";
       for (const k in PADS) {
         const b = button(PADS[k][0], "", () => api("/api/emulators/pad", { I: i, Layout: k }).then(() => { toast("Controle do " + e.name + " arrumado"); refresh(); }).catch(fail));
@@ -1095,9 +1096,9 @@ function renderEmus(list) {
   }));
 }
 setInterval(() => {
-  if (!isOn("#settings") || $("#s-emu").hidden) return;
+  if (!isOn("#settings")) return;
   api("/api/pad").then(p => {
-    $("#padTest").textContent = p.pads > 1 ? "O PC está vendo " + p.pads + " controles. O emulador usa o primeiro: desligue os outros se ele não responder." : p.pads ? "Aperte os botões do controle: eles acendem aqui." : "Abra um jogo pelo celular e aperte os botões: eles acendem aqui se chegarem ao PC.";
+    $("#padTest").textContent = p.pads > 1 ? "O PC está vendo " + p.pads + " controles. Um emulador usa o primeiro: desligue os outros se ele não responder." : p.pads ? "Aperte os botões do controle: eles acendem aqui." : "Abra um jogo por um aparelho e aperte os botões: eles acendem aqui se chegarem ao PC.";
     $("#padKeys").replaceChildren(...p.on.map(k => el("b", "", k)));
   }).catch(() => {});
 }, 150);
@@ -1105,13 +1106,13 @@ $$("[data-emu]").forEach(b => b.onclick = async () => {
   try {
     toast("Escolha a pasta onde estão o emulador e os jogos");
     const r = await api("/api/emulators/add", {});
-    if (r.picked) { toast(r.name + " adicionado com " + r.games + " jogo(s). Eles aparecem na Biblioteca."); refresh(); loadGames(); }
+    if (r.picked) { toast(r.name + " adicionado com " + r.games + " jogo(s). Eles aparecem em Jogos."); refresh(); loadGames(); }
   } catch (e) { fail(e); }
 });
 
 $("#games").append(el("div", "empty", "Procurando jogos…"));
-pickTab("s-general"); pickTab("p-android"); pressed($$("#guest [data-tab]"), b => b.dataset.tab === "g-share"); $("#g-join").hidden = true;
-openPage("home"); refresh(); loadGames(); loadGuests(); loadNeeds(); setInterval(refresh, 2000);
+pickTab("l-all"); pickTab("c-pick");
+openPage("home"); refresh(); loadGames(); loadNeeds(); setInterval(refresh, 2000);
 </script>
 </body>
 </html>
