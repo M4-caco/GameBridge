@@ -105,35 +105,26 @@ final class GbHud {
                 + prefs.getString("gb_mport_" + pcUuid, "47996") + "/metrics";
     }
 
-    private static volatile String lastUrl, lastToken; // the PC that answered last, for the settings screen
-
     /** One request to PRO2SIR on the PC; null when it doesn't answer. */
     static JSONObject fetch(String metricsUrl, String token) {
         try {
             HttpURLConnection c = open(metricsUrl, sign(token, "metrics"));
             try (Scanner s = new Scanner(c.getInputStream()).useDelimiter("\\A")) {
-                JSONObject m = new JSONObject(s.hasNext() ? s.next() : "{}");
-                lastUrl = metricsUrl;
-                lastToken = token;
-                return m;
+                return new JSONObject(s.hasNext() ? s.next() : "{}");
             }
         } catch (Exception e) {
             return null;
         }
     }
 
-    /** What the PC that answered last says now. */
-    static JSONObject last() {
-        return lastUrl == null ? null : fetch(lastUrl, lastToken);
-    }
-
-    /** Changes a setting of that PC ("keep" its monitors on, "night": lights off) at once; false when it didn't work. */
-    static boolean set(String what, boolean on) {
-        JSONObject m = last(); // brings the number the change is signed with
+    /** Changes a setting of this PC ("keep" its monitors on, "night": lights off) at once; false when it didn't work. */
+    static boolean set(String metricsUrl, String token, String what, boolean on) {
+        if (metricsUrl == null || token == null) return false;
+        JSONObject m = fetch(metricsUrl, token); // brings the number the change is signed with
         if (m == null || m.optString("nonce").isEmpty()) return false;
         try {
             String body = new JSONObject().put("what", what).put("on", on).toString();
-            HttpURLConnection c = open(lastUrl.replace("/metrics", "/set"), sign(lastToken, "set " + m.getString("nonce") + " " + body));
+            HttpURLConnection c = open(metricsUrl.replace("/metrics", "/set"), sign(token, "set " + m.getString("nonce") + " " + body));
             c.setReadTimeout(15_000); // the monitors take a while
             c.setDoOutput(true);
             c.getOutputStream().write(body.getBytes("UTF-8"));

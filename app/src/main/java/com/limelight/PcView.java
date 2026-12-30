@@ -168,7 +168,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(PcView.this, GbSettingsActivity.class));
+                startActivity(GbSettingsActivity.open(PcView.this, gbOnlyOnlinePc()));
             }
         });
         addComputerButton.setOnClickListener(new OnClickListener() {
@@ -351,7 +351,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     @Override
     protected void onResume() {
         super.onResume();
-        gbRemoteTried.remove("try"); // back from settings maybe with a new address: try again
+        gbTryAgain(); // back from settings maybe with a new address: try again
         GbUpdater.check(this);
 
         // Display a decoder crash notification if we've returned after a crash
@@ -814,7 +814,23 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
     // PC (Tailscale, public IPv4 when the router opened the ports, IPv6), the one typed in Configurações → Fora de
     // casa, and the PC's name (Tailscale MagicDNS); once one answers, it is kept as the PC's manual address and
     // polled together with the LAN one from then on.
-    private final java.util.Set<String> gbRemoteTried = new java.util.HashSet<>();
+    private final java.util.Set<String> gbRemoteTried = new java.util.HashSet<>(); // "learn"/"try" + the PC's uuid
+
+    private void gbTryAgain() {
+        for (java.util.Iterator<String> i = gbRemoteTried.iterator(); i.hasNext(); ) if (i.next().startsWith("try")) i.remove();
+    }
+
+    // The settings' PC tiles need to know which PC: the one online, or none when there are two (never the wrong one).
+    private ComputerDetails gbOnlyOnlinePc() {
+        ComputerDetails one = null;
+        for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+            ComputerDetails d = ((ComputerObject) pcGridAdapter.getItem(i)).details;
+            if (d.state != ComputerDetails.State.ONLINE || d.activeAddress == null) continue;
+            if (one != null) return null;
+            one = d;
+        }
+        return one;
+    }
 
     private void gbRemote(ComputerDetails d) {
         gbRemote(d, false);
@@ -828,7 +844,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         final String uuid = d.uuid;
         if (d.state == ComputerDetails.State.ONLINE && d.activeAddress != null) {
             final String host = d.activeAddress.address;
-            if (gbRemoteTried.add("learn")) new Thread(() -> {
+            if (gbRemoteTried.add("learn" + uuid)) new Thread(() -> {
                 String tok = GbHud.token(p, uuid);
                 org.json.JSONObject m = tok == null ? null : GbHud.fetch(GbHud.url(p, host, uuid), tok);
                 if (m == null) return;
@@ -843,7 +859,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             return;
         }
         boolean down = d.state == ComputerDetails.State.OFFLINE || (report && d.state != ComputerDetails.State.ONLINE);
-        if (!down || !gbRemoteTried.add("try")) return;
+        if (!down || !gbRemoteTried.add("try" + uuid)) return;
         final java.util.List<String> hosts = new java.util.ArrayList<>();
         for (String k : new String[]{"ts", "wan", "v6"}) {
             String v = p.getString("gb_" + k + "_" + uuid, null);
@@ -933,10 +949,10 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             s.note("O PC precisa estar ligado, com o PRO2SIR aberto. Fora de casa o app tenta pela internet; se ainda não aprendeu o endereço, digite em Configurações → Fora de casa.");
             s.action("Tentar de novo", null, () -> {
                 Toast.makeText(this, "Procurando o PC…", Toast.LENGTH_SHORT).show();
-                gbRemoteTried.remove("try");
+                gbRemoteTried.remove("try" + d.uuid);
                 gbRemote(d, true);
             }).icon(R.drawable.gb_i_again);
-            s.action("Conectar de fora de casa", null, () -> startActivity(GbSettingsActivity.away(this))).icon(R.drawable.gb_i_away);
+            s.action("Conectar de fora de casa", null, () -> startActivity(GbSettingsActivity.away(this, d))).icon(R.drawable.gb_i_away);
             s.action("Ligar o PC pela rede", null, () -> doWakeOnLan(d)).icon(R.drawable.gb_i_power);
         } else if (d.pairState != PairState.PAIRED) {
             s.action("Parear", null, () -> doPair(d)).icon(R.drawable.gb_i_monitor);

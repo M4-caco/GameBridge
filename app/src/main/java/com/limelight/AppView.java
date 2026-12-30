@@ -606,7 +606,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case GB_SETTINGS_ID:
-                startActivity(new Intent(this, GbSettingsActivity.class));
+                startActivity(GbSettingsActivity.open(this, computer));
                 return true;
 
             case GB_BG_CLEAR_ID:

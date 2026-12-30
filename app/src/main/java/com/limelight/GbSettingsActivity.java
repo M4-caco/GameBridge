@@ -43,6 +43,7 @@ public class GbSettingsActivity extends Activity {
             R.drawable.gb_i_monitor, R.drawable.gb_i_light, R.drawable.gb_i_eye, R.drawable.gb_i_away, R.drawable.gb_i_about};
     private static final String AWAY_PAGE = "gb_away"; // extra: open straight on "Fora de casa"
     static final String REMOTE_ADDR = "gb_remote_addr"; // typed address of the home PC for playing away from home
+    private static final String PC_UUID = "gb_pc_uuid", PC_HOST = "gb_pc_host"; // extras: the PC whose tiles these are
 
     private SharedPreferences prefs;
     private LinearLayout grid, content;
@@ -52,6 +53,7 @@ public class GbSettingsActivity extends Activity {
     private int current = -1; // the page that is open; -1 = the tiles
     private volatile boolean asking; // the PC is being asked, or told, something
     private org.json.JSONObject pc; // what PRO2SIR on the PC says; null = it doesn't answer
+    private String pcUrl, pcToken; // that PC; null = none was given (no PC online, or more than one)
     private float dp;
 
     @Override
@@ -60,6 +62,11 @@ public class GbSettingsActivity extends Activity {
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         dp = getResources().getDisplayMetrics().density;
         UiHelper.gbImmersive(this);
+        String uuid = getIntent().getStringExtra(PC_UUID);
+        if (uuid != null) {
+            pcUrl = GbHud.url(prefs, getIntent().getStringExtra(PC_HOST), uuid);
+            pcToken = GbHud.token(prefs, uuid);
+        }
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundResource(R.drawable.gb_home_bg);
@@ -116,8 +123,20 @@ public class GbSettingsActivity extends Activity {
         show(getIntent().getBooleanExtra(AWAY_PAGE, false) ? AWAY : -1);
     }
 
-    static Intent away(Activity from) {
-        return new Intent(from, GbSettingsActivity.class).putExtra(AWAY_PAGE, true);
+    static Intent away(Activity from, com.limelight.nvstream.http.ComputerDetails pc) {
+        return open(from, pc).putExtra(AWAY_PAGE, true);
+    }
+
+    /** The settings, with the two PC tiles talking to this PC (null: they say it wasn't found). */
+    static Intent open(Activity from, com.limelight.nvstream.http.ComputerDetails pc) {
+        Intent i = new Intent(from, GbSettingsActivity.class);
+        if (pc != null && pc.uuid != null && pc.activeAddress != null)
+            i.putExtra(PC_UUID, pc.uuid).putExtra(PC_HOST, pc.activeAddress.address);
+        return i;
+    }
+
+    private org.json.JSONObject askPcNow() {
+        return pcUrl == null || pcToken == null ? null : GbHud.fetch(pcUrl, pcToken);
     }
 
     private final Runnable askPc = new Runnable() {
@@ -126,7 +145,7 @@ public class GbSettingsActivity extends Activity {
             if (!asking) {
                 asking = true;
                 new Thread(() -> {
-                    org.json.JSONObject m = GbHud.last();
+                    org.json.JSONObject m = askPcNow();
                     runOnUiThread(() -> { asking = false; pc = m; values(); });
                 }).start();
             }
@@ -199,8 +218,8 @@ public class GbSettingsActivity extends Activity {
         values();
         asking = true;
         new Thread(() -> {
-            boolean ok = GbHud.set(what, on);
-            org.json.JSONObject m = GbHud.last();
+            boolean ok = GbHud.set(pcUrl, pcToken, what, on);
+            org.json.JSONObject m = askPcNow();
             runOnUiThread(() -> {
                 asking = false;
                 pc = m;
