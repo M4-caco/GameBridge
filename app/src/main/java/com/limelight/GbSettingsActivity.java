@@ -165,7 +165,7 @@ public class GbSettingsActivity extends Activity {
                         asking = false;
                         boolean found = (m == null) != (pc == null);
                         pc = m;
-                        if (current == PC && found) show(PC); // the PC's switches appear (or go) as it answers
+                        if ((current == PC || current == ABOUT) && found) show(current); // the PC's lines appear (or go) as it answers
                         else values();
                     });
                 }).start();
@@ -418,6 +418,10 @@ public class GbSettingsActivity extends Activity {
                 Runnable unlock = () -> { if (!diagnostics) { diagnostics = true; show(ABOUT); } };
                 version.setOnLongClickListener(v -> { unlock.run(); return true; });
                 version.setOnClickListener(v -> { if (++taps[0] >= 5) unlock.run(); }); // without a long press: 5 taps
+                if (pc != null) { // "v" in /metrics: a PC from before it says nothing
+                    String v = pc.optString("v");
+                    info("Versão do PC", v.isEmpty() ? "Antiga: atualize o PRO2SIR no PC" : v);
+                }
                 button("Procurar atualização", () -> GbUpdater.checkNow(this));
                 toggle("Mostrar jogos ocultos", "Os jogos que você ocultou neste celular voltam para a lista.", prefs.getBoolean(SHOW_HIDDEN, false),
                         on -> prefs.edit().putBoolean(SHOW_HIDDEN, on).apply());
