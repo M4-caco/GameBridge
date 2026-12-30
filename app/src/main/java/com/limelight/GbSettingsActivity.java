@@ -83,12 +83,24 @@ public class GbSettingsActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundResource(R.drawable.gb_home_bg);
         LinearLayout all = new LinearLayout(this);
-        all.setPadding(px(36), px(22), px(36), px(18));
+        all.setPadding(px(36), px(16), px(36), px(18));
         all.setOrientation(LinearLayout.VERTICAL);
         root.addView(all);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = text("‹  Voltar", 15, true, GbSheet.TEXT); // the same as B / the system's back, for touch
+        back.setGravity(Gravity.CENTER);
+        back.setMinHeight(px(48));
+        back.setPadding(px(14), 0, px(18), 0);
+        GradientDrawable backBg = new GradientDrawable();
+        backBg.setColor(0x33FFFFFF);
+        backBg.setCornerRadius(px(100));
+        back.setBackground(backBg);
+        back.setOnClickListener(v -> onBackPressed());
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(48));
+        backLp.rightMargin = px(16);
+        top.addView(back, backLp);
         SpannableString brand = new SpannableString("PRO2SIR");
         brand.setSpan(new ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
         TextView b = text("", 18, false, GbSheet.TEXT);
