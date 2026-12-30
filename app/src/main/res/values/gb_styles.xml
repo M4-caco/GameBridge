@@ -8,7 +8,7 @@
         <item name="android:padding">11dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:background">@drawable/gb_glass_btn</item>
-        <item name="android:tint">@color/gb_text</item>
+        <item name="android:tint">@color/gb_texto</item>
     </style>
     <!-- Controller button hint (same as the games screen). -->
     <style name="GbHintBadge">
@@ -16,7 +16,7 @@
         <item name="android:layout_height">20dp</item>
         <item name="android:background">@drawable/gb_hint_badge</item>
         <item name="android:gravity">center</item>
-        <item name="android:textColor">#111111</item>
+        <item name="android:textColor">@color/gb_sobre_marca</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
     </style>
@@ -24,7 +24,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginLeft">6dp</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColor">@color/gb_texto</item>
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
     </style>

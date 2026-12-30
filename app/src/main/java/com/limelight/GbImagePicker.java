@@ -55,25 +55,25 @@ public class GbImagePicker extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF1A1A1A);
+        root.setBackgroundColor(GbSheet.FLOOR);
         root.setPadding(px(28), px(18), px(28), 0);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text(getIntent().getStringExtra(EXTRA_TITLE) != null ? getIntent().getStringExtra(EXTRA_TITLE) : "Escolher imagem", 18, true, 0xFFF2F2F2);
+        TextView title = text(getIntent().getStringExtra(EXTRA_TITLE) != null ? getIntent().getStringExtra(EXTRA_TITLE) : "Escolher imagem", 18, true, GbSheet.TEXT);
         top.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView other = text("Outro app…", 13, true, 0xFFF2F2F2);
+        TextView other = text("Outro app…", 13, true, GbSheet.TEXT);
         other.setPadding(px(14), px(8), px(14), px(8));
         GradientDrawable obg = new GradientDrawable();
         obg.setCornerRadius(px(100));
-        obg.setColor(0xFF333333);
+        obg.setColor(GbSheet.SHEET_2);
         other.setBackground(obg);
         other.setFocusable(true);
-        other.setOnFocusChangeListener((v, f) -> obg.setStroke(f ? px(3) : 0, 0xFFFFFFFF));
+        other.setOnFocusChangeListener((v, f) -> obg.setStroke(f ? px(3) : 0, GbSheet.TEXT));
         other.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
                 .addCategory(Intent.CATEGORY_OPENABLE), SYSTEM_PICKER));
         top.addView(other);
-        TextView hint = text("   A Escolher   B Voltar", 12, true, 0xB3FFFFFF);
+        TextView hint = text("   A Escolher   B Voltar", 12, true, GbSheet.DIM);
         top.addView(hint);
         root.addView(top);
 
@@ -106,7 +106,7 @@ public class GbImagePicker extends Activity {
             }
         });
         body.addView(grid);
-        empty = text("", 14, false, 0xFF9E9E9E);
+        empty = text("", 14, false, GbSheet.DIM);
         empty.setGravity(Gravity.CENTER);
         body.addView(empty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -191,7 +191,7 @@ public class GbImagePicker extends Activity {
             Uri u = images.get(pos);
             iv.setTag(u);
             iv.setImageBitmap(null);
-            iv.setBackgroundColor(0xFF262626);
+            iv.setBackgroundColor(GbSheet.SHEET);
             pool.execute(() -> {
                 if (iv.getTag() != u) return; // scrolled away before its turn
                 Bitmap b = thumb(u);
@@ -205,7 +205,7 @@ public class GbImagePicker extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(px(8));
         g.setColor(0x00000000);
-        if (on) g.setStroke(px(3), 0xFFFFFFFF);
+        if (on) g.setStroke(px(3), GbSheet.TEXT);
         v.setBackground(g);
     }
 

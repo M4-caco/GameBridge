@@ -31,7 +31,12 @@ public final class GbSheet {
     interface Toggle { void set(boolean on); }
     interface Pick { void pick(int index); }
 
-    static final int ORANGE = 0xFFFF6A00, TEXT = 0xFFF2F2F2, DIM = 0xFF9E9E9E, DANGER = 0xFFFF5A4F;
+    // PRO2SIR tokens for code without a Context: the same values as res/values/gb_colors.xml (GbColorsTest checks).
+    static final int FLOOR = 0xFF0E0F11, FLOOR_2 = 0xFF121316, SHEET = 0xFF17181C, SHEET_2 = 0xFF1E2025,
+            LINE = 0x14FFFFFF, LINE_STRONG = 0x24FFFFFF, GLASS = 0xB818191D, GLASS_SOLID = 0xF018191D, GLASS_EDGE = 0x1AFFFFFF,
+            TEXT = 0xFFF4F4F5, DIM = 0xFFA1A1AA, FAINT = 0xFF71717A,
+            ORANGE = 0xFFFF6A00, ORANGE_HI = 0xFFFF7A1A, ORANGE_DARK = 0xFFE05A00, ON_ORANGE = 0xFF120A04, ORANGE_SOFT = 0x24FF6A00,
+            OK = 0xFF34D399, WARN = 0xFFFBBF24, DANGER = 0xFFF87171;
 
     private final Activity act;
     private final Dialog dialog;
@@ -64,10 +69,12 @@ public final class GbSheet {
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
-        // glass: translucent panel with a thin light edge over the blurred screen (blur on Android 12+)
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xB8262626, 0xCC141414});
-        bg.setCornerRadius(px(24));
-        bg.setStroke(Math.max(1, px(1)), 0x2EFFFFFF);
+        // glass: translucent panel with a thin light edge over the blurred screen (blur on Android 12+, else nearly solid)
+        GradientDrawable bg = new GradientDrawable();
+        boolean blur = android.os.Build.VERSION.SDK_INT >= 31 && a.getSystemService(WindowManager.class).isCrossWindowBlurEnabled();
+        bg.setColor(blur ? GLASS : GLASS_SOLID);
+        bg.setCornerRadius(a.getResources().getDimension(R.dimen.gb_r_panel));
+        bg.setStroke(Math.max(1, px(1)), GLASS_EDGE);
         panel.setBackground(bg);
         panel.setPadding(px(20), px(18), px(20), px(14));
 
@@ -98,7 +105,7 @@ public final class GbSheet {
         // wrap the rows, but shrink and scroll when they don't fit on screen
         panel.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        TextView hints = text("A  Escolher      B  Voltar", 11, true, 0x99FFFFFF);
+        TextView hints = text("A  Escolher      B  Voltar", 11, true, DIM);
         hints.setPadding(px(4), px(8), 0, 0);
         panel.addView(hints);
 
@@ -366,12 +373,12 @@ public final class GbSheet {
         StateListDrawable sl = new StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_focused}, tile(0x4DFFFFFF, 0x66FFFFFF));
         sl.addState(new int[]{android.R.attr.state_pressed}, tile(0x4DFFFFFF, 0x66FFFFFF));
-        sl.addState(new int[]{android.R.attr.state_selected}, tile(0x33FF6A00, ORANGE));
-        sl.addState(new int[]{}, tile(0x1AFFFFFF, 0x1FFFFFFF));
+        sl.addState(new int[]{android.R.attr.state_selected}, tile(ORANGE_SOFT, ORANGE));
+        sl.addState(new int[]{}, tile(LINE, LINE));
         r.setBackground(sl);
 
         android.widget.ImageView icon = new android.widget.ImageView(act);
-        if (color == DANGER) icon.setColorFilter(DANGER);
+        icon.setColorFilter(color == DANGER ? DANGER : ORANGE); // the icon files are white: the color is given here
         icon.setVisibility(View.GONE);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(26), px(26));
         ilp.bottomMargin = px(6);
@@ -390,7 +397,7 @@ public final class GbSheet {
     private GradientDrawable tile(int color, int edge) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(px(16));
+        g.setCornerRadius(act.getResources().getDimension(R.dimen.gb_r_button));
         g.setStroke(Math.max(1, px(1)), edge);
         return g;
     }

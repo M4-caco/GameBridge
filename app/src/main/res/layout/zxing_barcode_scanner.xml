@@ -19,6 +19,6 @@
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="48dp"
         android:background="@android:color/transparent"
-        android:textColor="@color/gb_text_dim"
+        android:textColor="@color/gb_texto_2"
         android:textSize="14sp" />
 </merge>

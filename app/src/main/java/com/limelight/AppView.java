@@ -606,7 +606,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case GB_SETTINGS_ID:
-                startActivity(new Intent(this, GbSettingsActivity.class));
+                startActivity(GbSettingsActivity.open(this, computer));
                 return true;
 
             case GB_BG_CLEAR_ID:
@@ -1120,7 +1120,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
             TextView name = new TextView(this);
-            name.setTextColor(0xFFF2F2F2);
+            name.setTextColor(GbSheet.TEXT);
             name.setTextSize(12);
             name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             name.setPadding(gbDp(10), gbDp(10), gbDp(10), gbDp(10));

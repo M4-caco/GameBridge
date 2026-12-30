@@ -40,7 +40,7 @@ final class GbPadView extends View {
         fill.setColor(pressed ? GbSheet.ORANGE : 0x33FFFFFF);
         c.drawCircle(x, y, r, fill);
         c.drawCircle(x, y, r, stroke);
-        label.setColor(pressed ? 0xFF000000 : GbSheet.TEXT);
+        label.setColor(pressed ? GbSheet.ON_ORANGE : GbSheet.TEXT);
         c.drawText(text, x, y + label.getTextSize() / 3, label);
     }
 

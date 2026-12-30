@@ -43,6 +43,7 @@ public class GbSettingsActivity extends Activity {
             R.drawable.gb_i_monitor, R.drawable.gb_i_light, R.drawable.gb_i_eye, R.drawable.gb_i_away, R.drawable.gb_i_about};
     private static final String AWAY_PAGE = "gb_away"; // extra: open straight on "Fora de casa"
     static final String REMOTE_ADDR = "gb_remote_addr"; // typed address of the home PC for playing away from home
+    private static final String PC_UUID = "gb_pc_uuid", PC_HOST = "gb_pc_host"; // extras: the PC whose tiles these are
 
     private SharedPreferences prefs;
     private LinearLayout grid, content;
@@ -52,6 +53,7 @@ public class GbSettingsActivity extends Activity {
     private int current = -1; // the page that is open; -1 = the tiles
     private volatile boolean asking; // the PC is being asked, or told, something
     private org.json.JSONObject pc; // what PRO2SIR on the PC says; null = it doesn't answer
+    private String pcUrl, pcToken; // that PC; null = none was given (no PC online, or more than one)
     private float dp;
 
     @Override
@@ -60,6 +62,11 @@ public class GbSettingsActivity extends Activity {
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
         dp = getResources().getDisplayMetrics().density;
         UiHelper.gbImmersive(this);
+        String uuid = getIntent().getStringExtra(PC_UUID);
+        if (uuid != null) {
+            pcUrl = GbHud.url(prefs, getIntent().getStringExtra(PC_HOST), uuid);
+            pcToken = GbHud.token(prefs, uuid);
+        }
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundResource(R.drawable.gb_home_bg);
@@ -79,7 +86,7 @@ public class GbSettingsActivity extends Activity {
         where = text("", 18, true, GbSheet.DIM);
         top.addView(where);
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(text("A  Escolher      B  Voltar", 12, true, 0x99FFFFFF));
+        top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM));
         all.addView(top);
 
         FrameLayout body = new FrameLayout(this);
@@ -116,8 +123,20 @@ public class GbSettingsActivity extends Activity {
         show(getIntent().getBooleanExtra(AWAY_PAGE, false) ? AWAY : -1);
     }
 
-    static Intent away(Activity from) {
-        return new Intent(from, GbSettingsActivity.class).putExtra(AWAY_PAGE, true);
+    static Intent away(Activity from, com.limelight.nvstream.http.ComputerDetails pc) {
+        return open(from, pc).putExtra(AWAY_PAGE, true);
+    }
+
+    /** The settings, with the two PC tiles talking to this PC (null: they say it wasn't found). */
+    static Intent open(Activity from, com.limelight.nvstream.http.ComputerDetails pc) {
+        Intent i = new Intent(from, GbSettingsActivity.class);
+        if (pc != null && pc.uuid != null && pc.activeAddress != null)
+            i.putExtra(PC_UUID, pc.uuid).putExtra(PC_HOST, pc.activeAddress.address);
+        return i;
+    }
+
+    private org.json.JSONObject askPcNow() {
+        return pcUrl == null || pcToken == null ? null : GbHud.fetch(pcUrl, pcToken);
     }
 
     private final Runnable askPc = new Runnable() {
@@ -126,7 +145,7 @@ public class GbSettingsActivity extends Activity {
             if (!asking) {
                 asking = true;
                 new Thread(() -> {
-                    org.json.JSONObject m = GbHud.last();
+                    org.json.JSONObject m = askPcNow();
                     runOnUiThread(() -> { asking = false; pc = m; values(); });
                 }).start();
             }
@@ -161,6 +180,7 @@ public class GbSettingsActivity extends Activity {
         t.setBackground(bg);
         android.widget.ImageView icon = new android.widget.ImageView(this);
         icon.setImageResource(ICONS[i]);
+        icon.setColorFilter(GbSheet.ORANGE);
         t.addView(icon, new LinearLayout.LayoutParams(px(30), px(30)));
         TextView name = text(NAMES[i], 15, true, GbSheet.TEXT);
         name.setMaxLines(2);
@@ -199,8 +219,8 @@ public class GbSettingsActivity extends Activity {
         values();
         asking = true;
         new Thread(() -> {
-            boolean ok = GbHud.set(what, on);
-            org.json.JSONObject m = GbHud.last();
+            boolean ok = GbHud.set(pcUrl, pcToken, what, on);
+            org.json.JSONObject m = askPcNow();
             runOnUiThread(() -> {
                 asking = false;
                 pc = m;
@@ -447,8 +467,8 @@ public class GbSettingsActivity extends Activity {
         e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         e.setPadding(px(14), px(12), px(14), px(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x22FFFFFF);
-        bg.setCornerRadius(px(12));
+        bg.setColor(GbSheet.SHEET_2);
+        bg.setCornerRadius(getResources().getDimension(R.dimen.gb_r_field));
         e.setBackground(bg);
         Runnable store = () -> {
             save.accept(e.getText().toString().trim());
@@ -485,9 +505,10 @@ public class GbSettingsActivity extends Activity {
     }
 
     private GradientDrawable glass(int radius) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x66303030, 0x55181818});
+        GradientDrawable g = new GradientDrawable(); // a solid sheet: glass is only for what floats
+        g.setColor(GbSheet.SHEET);
         g.setCornerRadius(radius);
-        g.setStroke(Math.max(1, px(1)), 0x24FFFFFF);
+        g.setStroke(Math.max(1, px(1)), GbSheet.LINE);
         return g;
     }
 
@@ -496,9 +517,9 @@ public class GbSettingsActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(px(100));
         bg.setColor(selected ? GbSheet.ORANGE : 0x33FFFFFF);
-        if (c.isFocused()) bg.setStroke(px(2), 0xFFFFFFFF);
+        if (c.isFocused()) bg.setStroke(px(2), GbSheet.TEXT);
         c.setBackground(bg);
-        c.setTextColor(selected ? 0xFF111111 : GbSheet.TEXT);
+        c.setTextColor(selected ? GbSheet.ON_ORANGE : GbSheet.TEXT);
     }
 
     private void stylePill(TextView p, boolean on) {
@@ -507,7 +528,7 @@ public class GbSettingsActivity extends Activity {
         g.setColor(on ? GbSheet.ORANGE : 0x33FFFFFF);
         p.setBackground(g);
         p.setText(on ? "LIGADO" : "DESLIGADO");
-        p.setTextColor(on ? 0xFF111111 : GbSheet.DIM);
+        p.setTextColor(on ? GbSheet.ON_ORANGE : GbSheet.DIM);
     }
 
     private TextView text(String s, int sp, boolean bold, int color) {

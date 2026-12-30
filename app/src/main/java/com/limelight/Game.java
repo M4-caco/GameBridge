@@ -554,42 +554,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void setPreferredOrientationForCurrentDisplay() {
-        Display display = UiHelper.getDisplay(this);
-
-        // For semi-square displays, we use more complex logic to determine which orientation to use (if any)
-        if (PreferenceConfiguration.isSquarishScreen(display)) {
-            int desiredOrientation = Configuration.ORIENTATION_UNDEFINED;
-
-            // OSC doesn't properly support portrait displays, so don't use it in portrait mode by default
-            if (prefConfig.onscreenController) {
-                desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
-            }
-
-            // For native resolution, we will lock the orientation to the one that matches the specified resolution
-            if (PreferenceConfiguration.isNativeResolution(prefConfig.width, prefConfig.height)) {
-                if (prefConfig.width > prefConfig.height) {
-                    desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
-                }
-                else {
-                    desiredOrientation = Configuration.ORIENTATION_PORTRAIT;
-                }
-            }
-
-            if (desiredOrientation == Configuration.ORIENTATION_LANDSCAPE) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
-            }
-            else if (desiredOrientation == Configuration.ORIENTATION_PORTRAIT) {
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
-            }
-            else {
-                // If we don't have a reason to lock to portrait or landscape, allow any orientation
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
-            }
-        }
-        else {
-            // For regular displays, we always request landscape
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
-        }
+        // PRO2SIR plays only lying down, on every screen (even square ones and portrait native resolutions)
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
     }
 
     @Override
@@ -2991,9 +2957,16 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void gbSetPc(String what, boolean on) {
         new Thread(() -> {
-            boolean ok = GbHud.set(what, on);
+            boolean ok = gbSetPcNow(what, on);
             runOnUiThread(() -> { if (!ok && !isFinishing()) Toast.makeText(this, "O PC não aceitou a mudança. Tente de novo.", Toast.LENGTH_LONG).show(); });
         }).start();
+    }
+
+    // This game's PC, never another one paired with the phone.
+    private boolean gbSetPcNow(String what, boolean on) {
+        android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
+        String uuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+        return GbHud.set(GbHud.url(gp, getIntent().getStringExtra(EXTRA_HOST), uuid), GbHud.token(gp, uuid), what, on);
     }
 
     // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.
@@ -3012,7 +2985,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             Toast.makeText(this, "Fechando o jogo e desligando o PC…", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
                 gbQuitOnPc();
-                boolean ok = GbHud.set("shutdown", true);
+                boolean ok = gbSetPcNow("shutdown", true);
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app,
                         ok ? "O PC desliga em 20 segundos." : "O jogo fechou, mas o PC não aceitou desligar. Desligue por lá.", Toast.LENGTH_LONG).show());
             }).start();

@@ -5,7 +5,7 @@
     android:id="@+id/gb_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B0B0D"
+    android:background="@color/gb_chao"
     android:clipChildren="false"
     tools:context=".AppView">
 
@@ -81,7 +81,7 @@
             android:paddingLeft="12dp"
             android:paddingRight="14dp"
             android:singleLine="true"
-            android:textColor="@color/gb_orange"
+            android:textColor="@color/gb_marca"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -97,7 +97,7 @@
             android:paddingRight="14dp"
             android:singleLine="true"
             android:text="X  Área de trabalho"
-            android:textColor="@color/gb_text"
+            android:textColor="@color/gb_texto"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -116,7 +116,7 @@
             android:layout_marginLeft="18dp"
             android:format12Hour="h:mm"
             android:format24Hour="HH:mm"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/gb_texto"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -150,7 +150,7 @@
             android:maxWidth="420dp"
             android:shadowColor="#99000000"
             android:shadowRadius="12"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/gb_texto"
             android:textSize="34sp" />
         <TextView
             android:id="@+id/gb_desc"
@@ -180,31 +180,31 @@
         android:paddingRight="36dp"
         android:paddingBottom="14dp">
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/gb_hint_badge"
-            android:gravity="center" android:text="A" android:textColor="#111111" android:textSize="11sp" android:textStyle="bold" />
+            android:gravity="center" android:text="A" android:textColor="@color/gb_sobre_marca" android:textSize="11sp" android:textStyle="bold" />
         <TextView android:id="@+id/gb_play" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Jogar"
-            android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="18dp" android:layout_marginLeft="18dp"
-            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="Y" android:textColor="#111111"
+            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="Y" android:textColor="@color/gb_sobre_marca"
             android:textSize="11sp" android:textStyle="bold" />
         <TextView android:id="@+id/gb_opts" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Opções"
-            android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
         <!-- Only while the selected game is open on the PC: the View button (two squares) closes it -->
         <LinearLayout android:id="@+id/gb_closeHint" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone"
             android:minHeight="48dp" android:paddingStart="18dp" android:paddingLeft="18dp">
             <ImageView android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/gb_hint_badge"
-                android:padding="4dp" android:src="@drawable/gb_i_view_button" android:importantForAccessibility="no" />
+                android:padding="4dp" android:src="@drawable/gb_i_view_button" android:tint="@color/gb_sobre_marca" android:importantForAccessibility="no" />
             <TextView android:id="@+id/gb_close" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:maxWidth="220dp" android:singleLine="true"
-                android:ellipsize="end" android:text="Fechar o jogo" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                android:ellipsize="end" android:text="Fechar o jogo" android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
         <TextView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="18dp" android:layout_marginLeft="18dp"
-            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="B" android:textColor="#111111"
+            android:background="@drawable/gb_hint_badge" android:gravity="center" android:text="B" android:textColor="@color/gb_sobre_marca"
             android:textSize="11sp" android:textStyle="bold" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:layout_marginLeft="6dp" android:text="Voltar"
-            android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            android:textColor="@color/gb_texto" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>

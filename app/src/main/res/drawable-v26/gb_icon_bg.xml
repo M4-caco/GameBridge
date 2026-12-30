@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PRO2SIR launcher background: graphite with a soft orange glow from below (gradients need API 24: icon only). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#141519" android:pathData="M0,0 h108 v108 h-108 z" />
+    <path android:pathData="M0,0 h108 v108 h-108 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="113.4" android:gradientRadius="75.6"
+                android:startColor="#61FF6A00" android:endColor="#00FF6A00" />
+        </aapt:attr>
+    </path>
+</vector>

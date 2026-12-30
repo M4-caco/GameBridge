@@ -115,6 +115,7 @@
         <!-- Small hack to support launcher shortcuts without relaunching over and over again when the back button is pressed -->
         <activity
             android:name=".ShortcutTrampoline"
+            android:screenOrientation="sensorLandscape"
             android:noHistory="true"
             android:exported="true"
             android:resizeableActivity="true"
@@ -134,6 +135,7 @@
         </activity>
         <activity
             android:name=".preferences.StreamSettings"
+            android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
@@ -161,15 +163,16 @@
             android:name=".GbPadsActivity"
             android:screenOrientation="sensorLandscape"
             android:label="Controles conectados" />
-        <!-- QR scanner: allow portrait (the library forces landscape) -->
+        <!-- QR scanner: lying down like the rest of the app (the library's own default; the preview turns with it) -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="sensorLandscape"
             tools:replace="android:screenOrientation" />
 
         <!-- GameBridge: QR code pairing link from GameBridge Host -->
         <activity
             android:name=".PairLinkActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="true"
             android:label="PRO2SIR">
             <intent-filter>
@@ -181,6 +184,7 @@
         </activity>
         <activity
             android:name=".preferences.AddComputerManually"
+            android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
             android:windowSoftInputMode="stateVisible"
             android:enableOnBackInvokedCallback="true"
@@ -191,6 +195,7 @@
         </activity>
         <activity
             android:name=".Game"
+            android:screenOrientation="sensorLandscape"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:noHistory="true"
             android:supportsPictureInPicture="true"
@@ -226,6 +231,7 @@
 
         <activity
             android:name=".HelpActivity"
+            android:screenOrientation="sensorLandscape"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
