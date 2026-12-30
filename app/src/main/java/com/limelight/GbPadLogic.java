@@ -8,19 +8,39 @@ import com.limelight.nvstream.input.ControllerPacket;
  */
 final class GbPadLogic {
     static final int LT = 0, LB = 1, RT = 2, RB = 3, L3 = 4, R3 = 5, DPAD = 6, Y = 7, X = 8, B = 9, A = 10,
-            VIEW = 11, HOME = 12, MENU = 13, COUNT = 14;
+            VIEW = 11, HOME = 12, MENU = 13, GUIDE = 14, COUNT = 15;
     /** Controller button of each piece (0: triggers, the D-pad and PRO2SIR are handled apart). */
     static final int[] FLAG = {0, ControllerPacket.LB_FLAG, 0, ControllerPacket.RB_FLAG,
             ControllerPacket.LS_CLK_FLAG, ControllerPacket.RS_CLK_FLAG, 0,
             ControllerPacket.Y_FLAG, ControllerPacket.X_FLAG, ControllerPacket.B_FLAG, ControllerPacket.A_FLAG,
-            ControllerPacket.BACK_FLAG, 0, ControllerPacket.PLAY_FLAG};
-    static final float DEADZONE = .10f, STICK_RANGE = 48, DPAD_EDGE = .35f, FACE_HIT = 40;
+            ControllerPacket.BACK_FLAG, 0, ControllerPacket.PLAY_FLAG, ControllerPacket.SPECIAL_BUTTON_FLAG};
+    // STICK_RANGE: the ring's radius, as the Link's (site/app.js: half the 112-unit ring)
+    static final float DEADZONE = .10f, STICK_RANGE = 56, DPAD_EDGE = .35f, FACE_HIT = 40;
+    /** The shortest area, in units, where no two pieces touch (R3 over B is the tightest: 374). */
+    static final float MIN_H = 384;
 
     final float[] cx = new float[COUNT], cy = new float[COUNT], hw = new float[COUNT], hh = new float[COUNT];
     float w, h;
+    boolean guide; // the Xbox button is on the screen (Configurações › Botão Xbox na tela)
 
     static boolean round(int p) {
-        return p == L3 || p == R3 || p == VIEW || p == MENU || (p >= Y && p <= A);
+        return p == L3 || p == R3 || p == VIEW || p == MENU || p == GUIDE || (p >= Y && p <= A);
+    }
+
+    /**
+     * dp per design unit for a screen hDp tall at size (.85, 1, 1.15). Shrinks with short screens like the Link's,
+     * but never under 90 % (the pieces stay big), and never so big that the layout gets shorter than MIN_H.
+     */
+    static float scale(float size, float hDp) {
+        return Math.min(size * Math.max(.9f, Math.min(1, hDp / 440)), hDp / MIN_H);
+    }
+
+    /**
+     * LT/RT, as the Link's (site/vpad-math.js trigger): a touch presses 70 %, the finger going down from where it landed
+     * presses more (all of it after .45 of the tab's height), going up less, never under 10 %. dy: screen y, down > 0.
+     */
+    static float trigger(float dy, float tabH) {
+        return Math.max(.1f, Math.min(1, .7f + dy / (1.5f * tabH)));
     }
 
     private void set(int p, float x, float y, float halfW, float halfH) {
@@ -49,6 +69,7 @@ final class GbPadLogic {
         set(VIEW, w / 2 - 72, h - 30, 20, 20);
         set(HOME, w / 2, h - 30, 30, 20);
         set(MENU, w / 2 + 72, h - 30, 20, 20);
+        set(GUIDE, w / 2, h - 82, 20, 20); // above PRO2SIR, as the Link's .gd
     }
 
     /**
@@ -63,7 +84,7 @@ final class GbPadLogic {
         }
         if (face != 0) return face;
         for (int p = 0; p < COUNT; p++) {
-            if (p >= Y && p <= A) continue;
+            if (p >= Y && p <= A || p == GUIDE && !guide) continue;
             float dx = x - cx[p], dy = y - cy[p];
             if (round(p)) {
                 float r = Math.max(hw[p] + 4, minHalf);

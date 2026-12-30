@@ -25,10 +25,10 @@ import com.limelight.preferences.PreferenceConfiguration;
  * PRO2SIR on-screen controller (Controle v4): flat graphite pieces in one View, floating sticks, real multitouch.
  * Sends through ControllerHandler.reportOscState, the same path as Moonlight's on-screen controller (player 1).
  * Modes (gb_touchpad_mode): auto = shows without a physical controller and hides when one is used, comes back on a
- * touch; always; off = only a small PRO2SIR button in a corner (no physical controller) to open the game menu.
+ * touch; always; off = only the PRO2SIR button, at the bottom in the middle (no physical controller), to open the game menu.
  */
 final class GbTouchPad extends View implements SharedPreferences.OnSharedPreferenceChangeListener, InputManager.InputDeviceListener {
-    static final String MODE = "gb_touchpad_mode", SIZE = "gb_touchpad_size", ALPHA = "gb_touchpad_alpha";
+    static final String MODE = "gb_touchpad_mode", SIZE = "gb_touchpad_size", ALPHA = "gb_touchpad_alpha", GUIDE = "gb_touchpad_guide";
     private static final int AUTO = 0, ALWAYS = 1, OFF = 2;
     private static final int NONE = 0, PIECES = 1, STICK_L = 2, STICK_R = 3, MAX_ID = 16;
     private static final String[] LABEL = {"LT", "LB", "RT", "RB", "L", "R", "", "Y", "X", "B", "A"};
@@ -50,6 +50,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     // one slot per pointer id
     private final int[] kind = new int[MAX_ID], pieces = new int[MAX_ID];
     private final float[] px = new float[MAX_ID], py = new float[MAX_ID];
+    private final float[] ty = new float[MAX_ID]; // where a finger that landed on LT/RT came down (it holds it); NaN: none
     private final int[] stickId = {-1, -1};
     private final float[] ox = new float[2], oy = new float[2], sx = new float[2], sy = new float[2];
     private final short[] sticks = new short[4];
@@ -63,7 +64,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path[] tabs = new Path[4], arms = new Path[4], arrows = new Path[4];
     private final Path cross = new Path(), mark = new Path(), markScreen = new Path(), l3arrow = new Path(),
-            viewIcon = new Path(), menuIcon = new Path();
+            viewIcon = new Path(), menuIcon = new Path(), guideIcon = new Path();
     private final RectF oval = new RectF();
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
@@ -88,6 +89,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
         }
         buildIcons();
         for (int i = 0; i < MAX_ID; i++) kind[i] = NONE;
+        java.util.Arrays.fill(ty, Float.NaN);
         readPrefs();
         padAttached = anyPad();
         padUsed = padAttached; // auto: starts hidden when a controller is already connected
@@ -124,11 +126,17 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
             }
         }
         alpha = Math.max(30, Math.min(80, a));
+        logic.guide = prefs.getBoolean(GUIDE, false);
+    }
+
+    /** The whole controller is on the screen now (Game shows its tip instead of the keyboard's). */
+    boolean shown() {
+        return full();
     }
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-        if (!MODE.equals(key) && !SIZE.equals(key) && !ALPHA.equals(key)) return;
+        if (!MODE.equals(key) && !SIZE.equals(key) && !ALPHA.equals(key) && !GUIDE.equals(key)) return;
         readPrefs();
         if (MODE.equals(key)) padUsed = false; // just picked in the menu: show it now (auto hides again on a button)
         publish();
@@ -234,7 +242,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
 
     private void relayout() {
         if (getWidth() == 0) return;
-        unit = dp * size * Math.min(1, getHeight() / dp / 440);
+        unit = dp * GbPadLogic.scale(size, getHeight() / dp);
         float inL = 0, inR = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getRootWindowInsets() != null) {
             DisplayCutout cut = getRootWindowInsets().getDisplayCutout();
@@ -321,6 +329,11 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
         viewIcon.lineTo(20, 5);
         viewIcon.lineTo(20, 13);
         viewIcon.lineTo(15, 13);
+        guideIcon.addCircle(12, 12, 9.6f, Path.Direction.CW); // the Link's Xbox button (viewBox 20), in this 24 grid
+        guideIcon.moveTo(7.9f, 7.9f);
+        guideIcon.lineTo(16.1f, 16.1f);
+        guideIcon.moveTo(16.1f, 7.9f);
+        guideIcon.lineTo(7.9f, 16.1f);
         for (int y = 7; y <= 17; y += 5) {
             menuIcon.moveTo(5, y);
             menuIcon.lineTo(19, y);
@@ -373,9 +386,11 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
             }
             px[id] = x;
             py[id] = y;
+            ty[id] = Float.NaN;
             if (m != 0) {
                 kind[id] = PIECES;
                 pieces[id] = m;
+                if (m == 1 << GbPadLogic.LT || m == 1 << GbPadLogic.RT) ty[id] = y; // holds the finger: down presses more
             } else {
                 int s = x < logic.w / 2 ? 0 : 1;
                 if (stickId[s] < 0) {
@@ -394,7 +409,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
                 if (id >= MAX_ID) continue;
                 float x = e.getX(i) / unit, y = e.getY(i) / unit;
                 if (kind[id] == PIECES) { // buttons don't hold the finger: sliding from A to B (or to RB) works
-                    pieces[id] = logic.hit(x, y, minHalf) & ~(1 << GbPadLogic.HOME);
+                    if (Float.isNaN(ty[id])) pieces[id] = logic.hit(x, y, minHalf) & ~(1 << GbPadLogic.HOME);
                     px[id] = x;
                     py[id] = y;
                 } else if (kind[id] == STICK_L || kind[id] == STICK_R) {
@@ -410,6 +425,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
                 if (kind[id] == STICK_L || kind[id] == STICK_R) stickId[kind[id] - STICK_L] = -1;
                 kind[id] = NONE;
                 pieces[id] = 0;
+                ty[id] = Float.NaN;
             }
             update();
         }
@@ -427,16 +443,22 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
             kind[i] = NONE;
             pieces[i] = 0;
         }
+        java.util.Arrays.fill(ty, Float.NaN);
         stickId[0] = stickId[1] = -1;
         update();
     }
 
     private void update() {
         int p = 0, f = 0;
+        float lv = 0, rv = 0;
         for (int i = 0; i < MAX_ID; i++) {
             if (kind[i] != PIECES) continue;
             p |= pieces[i];
             f |= logic.buttons(pieces[i], px[i], py[i]);
+            // slid onto a trigger from elsewhere: 70 %, as a touch; landed on it: the finger's travel sets it
+            float v = GbPadLogic.trigger(Float.isNaN(ty[i]) ? 0 : py[i] - ty[i], 2 * logic.hh[GbPadLogic.LT]);
+            if ((pieces[i] & (1 << GbPadLogic.LT)) != 0) lv = Math.max(lv, v);
+            if ((pieces[i] & (1 << GbPadLogic.RT)) != 0) rv = Math.max(rv, v);
         }
         for (int s = 0; s < 2; s++) {
             if (stickId[s] >= 0) GbPadLogic.stick(sx[s] - ox[s], sy[s] - oy[s], GbPadLogic.STICK_RANGE, sticks, s * 2);
@@ -450,7 +472,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
         drewStick = anyStick;
         pressed = p;
         flags = f;
-        byte lt = (byte) ((p & (1 << GbPadLogic.LT)) != 0 ? 0xFF : 0), rt = (byte) ((p & (1 << GbPadLogic.RT)) != 0 ? 0xFF : 0);
+        byte lt = (byte) Math.round(lv * 255), rt = (byte) Math.round(rv * 255);
         if (f != lastFlags || lt != lastLt || rt != lastRt || sticks[0] != lastLx || sticks[1] != lastLy
                 || sticks[2] != lastRx || sticks[3] != lastRy) {
             handler.reportOscState(f, sticks[0], sticks[1], sticks[2], sticks[3], lt, rt);
@@ -467,13 +489,13 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
 
     // ---- drawing (no allocation here) ----
 
-    // the lone PRO2SIR button (Desligado, or watching): top right corner, where RT would be
+    // the lone PRO2SIR button (Desligado, or watching): where it is in the whole controller, as on the Link
     private float homeX() {
-        return logic.cx[GbPadLogic.RT] + 28;
+        return logic.cx[GbPadLogic.HOME];
     }
 
     private float homeY() {
-        return 36;
+        return logic.cy[GbPadLogic.HOME];
     }
 
     private int idle() {
@@ -545,6 +567,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
         }
         drawIconButton(c, GbPadLogic.VIEW, viewIcon);
         drawIconButton(c, GbPadLogic.MENU, menuIcon);
+        if (logic.guide) drawIconButton(c, GbPadLogic.GUIDE, guideIcon);
         drawHome(c, logic.cx[GbPadLogic.HOME], logic.cy[GbPadLogic.HOME], true);
     }
 

@@ -529,6 +529,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         FrameLayout padRoot = (FrameLayout) streamView.getParent();
         gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu,
                 this::toggleKeyboard);
+        if (gbLoading != null) gbLoading.padShown = gbPad::shown;
         padRoot.addView(gbPad, padRoot.indexOfChild(streamView) + 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 

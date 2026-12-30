@@ -38,7 +38,8 @@ public class GbSettingsActivity extends Activity {
             FLIP = "checkbox_flip_face_buttons", VIBRATE = "checkbox_vibrate_fallback", MULTI = "checkbox_multi_controller";
     static final String SHOW_HIDDEN = "gb_show_hidden";
     // The on-screen controller's own preferences (read by GbTouchPad): mode auto|always|off, size s|m|l, alpha 30..80 (int, %)
-    static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha";
+    static final String PAD_MODE = "gb_touchpad_mode", PAD_SIZE = "gb_touchpad_size", PAD_ALPHA = "gb_touchpad_alpha",
+            PAD_GUIDE = GbTouchPad.GUIDE;
     static final String[] PAD_MODES = {"auto", "always", "off"}, PAD_MODE_LABEL = {"Automático", "Sempre", "Desligado"};
     static final String[] PAD_SIZES = {"s", "m", "l"}, PAD_SIZE_LABEL = {"Pequeno", "Médio", "Grande"};
     // the preference is how much the pieces show (opacity, %); the label says how see-through they are, as on the Link
@@ -354,6 +355,8 @@ public class GbSettingsActivity extends Activity {
                         java.util.Arrays.asList(PAD_SIZES).indexOf(prefs.getString(PAD_SIZE, "m")), v -> prefs.edit().putString(PAD_SIZE, v).apply());
                 choice("Transparência", "Quanto dá para ver o jogo através do controle.", PAD_ALPHA_LABEL, PAD_ALPHAS,
                         java.util.Arrays.asList(PAD_ALPHAS).indexOf(String.valueOf(padAlpha(prefs))), v -> prefs.edit().putInt(PAD_ALPHA, Integer.parseInt(v)).apply());
+                toggle("Botão Xbox na tela", "Um botão acima do PRO2SIR que vai para o PC, para jogos que pedem o botão Xbox.",
+                        prefs.getBoolean(PAD_GUIDE, false), on -> prefs.edit().putBoolean(PAD_GUIDE, on).apply());
                 section("Controle");
                 int dz = prefs.getInt(DEADZONE, 7);
                 String[] zones = {"0", "5", "7", "10", "15"};
