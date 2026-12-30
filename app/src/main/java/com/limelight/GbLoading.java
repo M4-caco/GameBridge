@@ -106,7 +106,16 @@ final class GbLoading {
 
     void hide() {
         if (!dialog.isShowing()) return;
-        root.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction(this::dismiss);
+        root.animate().alpha(0f).setStartDelay(150).setDuration(300).withEndAction(() -> { dismiss(); keyboardTipOnce(); });
+    }
+
+    // The first game image ever on this phone: one hint that 3 fingers open the keyboard (also in Configurações › Controles e toque).
+    private void keyboardTipOnce() {
+        android.content.Context c = dialog.getContext();
+        android.content.SharedPreferences p = android.preference.PreferenceManager.getDefaultSharedPreferences(c);
+        if (p.getBoolean("gb_tip_keyboard", false) || !c.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) return;
+        p.edit().putBoolean("gb_tip_keyboard", true).apply();
+        android.widget.Toast.makeText(c, "Dica: toque com 3 dedos na tela para abrir o teclado.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     void dismiss() {

@@ -544,15 +544,16 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     // Shared by the long-press menu and the PRO2SIR options panel.
     private boolean gbAction(int id, final AppObject app, View target) {
         switch (id) {
-            case START_WITH_QUIT:
-                // Display a confirmation dialog first
-                UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
-                    @Override
-                    public void run() {
-                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder);
-                    }
-                }, null);
+            case START_WITH_QUIT: {
+                AppObject open = gbRunning();
+                String openName = open != null ? open.app.getAppName() : "Outro jogo";
+                GbSheet.confirm(this, "Fechar o jogo que está aberto?", openName + " está aberto no PC. O que não foi salvo nele se perde.",
+                        "Fechar e abrir " + app.app.getAppName(), () -> {
+                            gbPlay(gbLaunchSound);
+                            if (!gbDemo) ServerHelper.doStart(AppView.this, app.app, computer, managerBinder);
+                        });
                 return true;
+            }
 
             case START_OR_RESUME_ID:
                 // Resume is the same as start for us
@@ -778,9 +779,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos, long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
-                // Only open the context menu if something is running, otherwise start it
-                if (lastRunningAppId != 0) {
-                    openContextMenu(arg1);
+                // Another game open: the same question as the Link ("Fechar X e abrir Y?"); this one open: back to it
+                if (lastRunningAppId != 0 && lastRunningAppId != app.app.getAppId()) {
+                    gbAction(START_WITH_QUIT, app, arg1);
                 } else {
                     gbPlay(gbLaunchSound);
                     if (!gbDemo) {
@@ -846,6 +847,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 gbOptions();
             }
         });
+        findViewById(R.id.gb_settings).setOnClickListener(v -> gbAction(GB_SETTINGS_ID, null, null));
+        findViewById(R.id.gb_settingsHint).setOnClickListener(v -> gbAction(GB_SETTINGS_ID, null, null));
         findViewById(R.id.gb_closeHint).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1045,10 +1048,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         s.sub("Perfil deste jogo", GbProfiles.has(android.preference.PreferenceManager.getDefaultSharedPreferences(this), uuidString, name) ? "Próprio" : "Geral",
                 () -> GbProfiles.edit(this, uuidString, name, null)).icon(R.drawable.gb_i_cog);
         if (!running || app.isHidden) {
-            s.action(app.isHidden ? "Mostrar na lista" : "Ocultar da lista", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
+            s.action(app.isHidden ? "Mostrar neste celular" : "Ocultar neste celular", null, () -> gbAction(HIDE_APP_ID, app, null)).icon(R.drawable.gb_i_eye);
         }
-        s.action("Configurações", null, () -> gbAction(GB_SETTINGS_ID, app, null)).icon(R.drawable.gb_i_cog);
-        s.action("Trocar de PC", null, () -> gbAction(GB_PICK_PC_ID, app, null)).icon(R.drawable.gb_i_monitor);
+        // the home-screen shortcut lived in the old long-press menu (A with a game open), which no longer opens
+        View cover = gbList == null ? null : gbList.getChildAt(pos - gbList.getFirstVisiblePosition());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && gbCoverOf(pos) != null && cover != null && cover.findViewById(R.id.grid_image) != null)
+            s.action("Atalho na tela inicial", null, () -> gbAction(CREATE_SHORTCUT_ID, app, cover)).icon(R.drawable.gb_i_play);
         s.show();
     }
 
@@ -1073,10 +1078,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         boolean desk = k == android.view.KeyEvent.KEYCODE_BUTTON_X;
         boolean close = k == android.view.KeyEvent.KEYCODE_BUTTON_SELECT;
         boolean play = k == android.view.KeyEvent.KEYCODE_BUTTON_A || k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER;
-        boolean opts = k == android.view.KeyEvent.KEYCODE_BUTTON_Y || k == android.view.KeyEvent.KEYCODE_MENU;
-        if (gbList != null && (move || play || opts || desk || close)) {
+        boolean opts = k == android.view.KeyEvent.KEYCODE_BUTTON_Y;
+        boolean settings = k == android.view.KeyEvent.KEYCODE_BUTTON_START || k == android.view.KeyEvent.KEYCODE_MENU;
+        boolean stay = k == android.view.KeyEvent.KEYCODE_BUTTON_B; // B doesn't leave the app (as on the Link)
+        if (gbList != null && (move || play || opts || desk || close || settings || stay)) {
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                if (close && e.getRepeatCount() == 0) {
+                if (settings && e.getRepeatCount() == 0) {
+                    gbAction(GB_SETTINGS_ID, null, null);
+                } else if (close && e.getRepeatCount() == 0) {
                     gbCloseRunning();
                 } else if (move) {
                     gbMove(right ? 1 : -1);

@@ -228,6 +228,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // PRO2SIR: full-screen loading animation instead of Moonlight's spinner dialog
         gbLoading = new GbLoading(this, getIntent().getStringExtra(EXTRA_APP_NAME));
 
+        AndroidAudioRenderer.gbMuted = getIntent().getBooleanExtra(GB_MUTE, false); // muted in the menu: stays so when the stream reopens
+
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
         android.content.SharedPreferences gbPrefs = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
@@ -2370,11 +2372,17 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                 MoonBridge.stringifyPortFlags(portFlags, "\n");
                     }
 
-                    if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0)  {
+                    boolean blocked = portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0;
+                    if (blocked)  {
                         dialogText += "\n\n" + getResources().getString(R.string.nettest_text_blocked);
                     }
 
-                    Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_error_title), dialogText, true);
+                    if (blocked) gbFailBlocked(dialogText);
+                    else gbFail("Não consegui começar o jogo", "O PC não terminou de abrir a transmissão.", new String[]{
+                            "O PC precisa estar ligado, com o PRO2SIR aberto.",
+                            "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
+                            "Fora de casa, a internet dos dois lados precisa deixar os aparelhos se falarem. Teste com outra rede, por exemplo os dados móveis.",
+                            "Se o jogo acabou de fechar, espere uns segundos e tente de novo."}, dialogText);
                 }
             }
         });
@@ -2458,8 +2466,31 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                     MoonBridge.stringifyPortFlags(portFlags, "\n");
                         }
 
-                        Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_terminated_title),
-                                message, true);
+                        boolean blocked = portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0;
+                        String code = getResources().getString(R.string.error_code_prefix);
+                        String details = message.contains(code) ? message : message + "\n\n" + code + " " + errorCode;
+                        if (blocked) gbFailBlocked(details);
+                        else if (errorCode == MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC) gbFail("A imagem não chegou",
+                                "O PC começou a mandar o jogo, mas a imagem não chegou ao celular.", new String[]{
+                                "Desligue a VPN, se tiver uma.",
+                                "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi.",
+                                "No PC, o firewall precisa deixar o PRO2SIR usar a rede. Abra o PRO2SIR no PC e confira."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_NO_VIDEO_FRAME) gbFail("A imagem parou de chegar",
+                                "A conexão ficou fraca demais para a imagem.", new String[]{
+                                "Chegue mais perto do roteador, ou use o Wi-Fi de 5 GHz.",
+                                "Baixe a Qualidade para Leve no menu do jogo.",
+                                "Feche downloads e vídeos em outros aparelhos da casa."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_UNEXPECTED_EARLY_TERMINATION || errorCode == MoonBridge.ML_ERROR_PROTECTED_CONTENT)
+                            gbFail("O PC fechou a transmissão", "O PC parou de mandar a imagem logo no começo.", new String[]{
+                                "Alguns jogos e programas não deixam a tela ser transmitida. Tente de novo depois que o jogo abrir de vez.",
+                                "Se não voltar, feche e abra o PRO2SIR no PC."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_FRAME_CONVERSION) gbFail("O PC não conseguiu preparar a imagem", "", new String[]{
+                                "Atualize o driver da placa de vídeo do PC.",
+                                "Baixe a resolução para 720p nas Configurações › Imagem e internet."}, details);
+                        else gbFail("A conexão com o PC caiu", "", new String[]{
+                                "O PC precisa estar ligado, com o PRO2SIR aberto.",
+                                "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
+                                "Fora de casa, teste com outra rede, por exemplo os dados móveis."}, details);
                     }
                     else {
                         finish();
@@ -2467,6 +2498,27 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
             }
         });
+    }
+
+    // The same words as the Link's help screen: what happened, what to do, "Tentar de novo"; Moonlight's text only in "Detalhes".
+    private void gbFailBlocked(String details) {
+        gbFail("A internet não deixou conectar", "O PC respondeu, mas a rede não deixa o celular falar direto com ele.", new String[]{
+                "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi.",
+                "Desligue a VPN, se tiver uma.",
+                "Na mesma rede do PC sempre funciona."}, details);
+    }
+
+    private void gbFail(String title, String what, String[] tips, String details) {
+        if (isFinishing()) return;
+        if (gbLoading != null) gbLoading.dismiss();
+        GbSheet s = new GbSheet(this, title, what.isEmpty() ? null : what);
+        for (String t : tips) s.note("•  " + t);
+        final boolean[] again = {false};
+        s.action("Tentar de novo", null, () -> { again[0] = true; gbReopen(0, 0, 0); }).icon(R.drawable.gb_i_again);
+        s.sub("Detalhes", null, () -> new GbSheet(this, "Detalhes", "Para quem for ajudar a resolver.").note(details).show()).icon(R.drawable.gb_i_about);
+        s.action("Voltar aos jogos", null, null).icon(R.drawable.gb_i_back);
+        s.onClose(() -> { if (!again[0]) finish(); });
+        s.show();
     }
 
     @Override
@@ -2884,75 +2936,118 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         else reopen.run();
     }
 
-    /** In-game menu in the PRO2SIR panel, made for the controller: D-pad moves, A picks, B closes. */
+    static final String GB_MUTE = "gb_mute"; // intent extra: the phone is muted (kept when the stream reopens)
+
+    /**
+     * In-game menu in the PRO2SIR panel, made for the controller (D-pad moves, A picks, B closes): at most 8 tiles,
+     * the same as the Link's. The rest lives in Configurações ("Mais…").
+     */
     private void gbShowGameMenu() {
         if (isFinishing()) return;
         android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
-        String res = gp.getString("list_resolution", "1920x1080"), fps = gp.getString("list_fps", "120");
-        String q = gp.getString(GB_QUALITY, "auto");
-        int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
-        GbSheet s = new GbSheet(this, getIntent().getStringExtra(EXTRA_APP_NAME), "Jogando no PC");
-        s.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
-            int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
-            if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
-                GbSheet only = new GbSheet(this, "Trocar de tela", "Só a tela do celular está ligada");
-                only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Com o monitor ligado, você pode ver a tela dele pelo celular.");
-                only.action("Ligar o monitor agora", null, () -> gbSetPc("keep", true)).icon(R.drawable.gb_i_monitor);
-                only.action("Voltar", null, null).icon(R.drawable.gb_i_back);
-                only.show();
-                return;
+        String game = getIntent().getStringExtra(EXTRA_APP_NAME), pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+        String q = GbProfiles.quality(gp, pcUuid, game, gp.getString(GB_QUALITY, "auto"));
+        GbSheet s = new GbSheet(this, game, "Jogando no PC");
+        s.action("Continuar", null, null).icon(R.drawable.gb_i_play);
+        // the values in use (this game's profile and mobile data included), not the general settings
+        s.sub("Qualidade", prefConfig.height + "p · " + prefConfig.fps + " FPS · " + gbQualityLabel(q), this::gbQualityMenu).icon(R.drawable.gb_i_signal);
+        s.toggle("Som", !AndroidAudioRenderer.gbMuted, "Ligado", "Mudo no celular", on -> {
+            AndroidAudioRenderer.gbMuted = !on;
+            getIntent().putExtra(GB_MUTE, !on);
+        }).icon(R.drawable.gb_i_sound);
+        s.sub("Controle na tela", GbSettingsActivity.padMode(gp), () -> {
+            String mode = gp.getString(GbSettingsActivity.PAD_MODE, "auto");
+            GbSheet c = new GbSheet(this, "Controle na tela", "Automático: aparece quando não há controle ligado e some quando você usa um.");
+            for (int i = 0; i < GbSettingsActivity.PAD_MODES.length; i++) {
+                final String m = GbSettingsActivity.PAD_MODES[i];
+                c.action(GbSettingsActivity.PAD_MODE_LABEL[i], m.equals(mode) ? "Em uso" : null,
+                        () -> gp.edit().putString(GbSettingsActivity.PAD_MODE, m).apply()).icon(R.drawable.gb_i_pad);
             }
-            String[] screens = new String[n >= 2 ? Math.min(n, 12) : 3];
-            for (int i = 0; i < screens.length; i++) screens[i] = "Tela " + (i + 1);
-            GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",
-                    screens, Math.max(0, gbScreen), this::gbSwitchScreen);
-        }).icon(R.drawable.gb_i_swap);
-        Boolean keep = gbHud == null ? null : gbHud.pcSetting("keep"), night = gbHud == null ? null : gbHud.pcSetting("night");
-        if (keep != null) s.toggle("Manter monitor ligado", keep, "Ligado", "Desliga no jogo", on -> gbSetPc("keep", on)).icon(R.drawable.gb_i_monitor);
-        if (night != null) s.toggle("Luzes do PC", night, "Apagam no jogo", "Ficam acesas", on -> gbSetPc("night", on)).icon(R.drawable.gb_i_light);
-        s.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
-                GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
-                        new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
-                            gp.edit().putString(GB_TOUCH, i == 1 ? "trackpad" : "direct").apply();
-                            prefConfig.touchscreenTrackpad = i == 1;
-                            gbInitTouch();
-                        })).icon(R.drawable.gb_i_touch);
-        s.toggle("Barra no jogo", gp.getBoolean(GbHud.ON, true), "Ligada", "Desligada", on -> {
-            gp.edit().putBoolean(GbHud.ON, on).apply();
-            if (gbHud != null) gbHud.refreshVisibility();
-        }).icon(R.drawable.gb_i_bar);
-        s.sub("O que a barra mostra", null, () -> {
-            GbSheet t = new GbSheet(this, "Barra de desempenho", "O que aparece");
-            for (int i = 0; i < GbHud.KEYS.length; i++) {
-                final String key = GbHud.KEYS[i];
-                t.toggle(GbHud.LABELS[i], GbHud.shown(gp, key), on -> {
-                    gp.edit().putBoolean(key, on).apply();
-                    if (gbHud != null) gbHud.refreshVisibility();
-                });
-            }
+            c.sub("Toque na tela", prefConfig.touchscreenTrackpad ? "Touchpad" : "Direto", () ->
+                    GbSheet.choose(this, "Toque na tela", "Direto: o PC clica onde você toca (toque longo = botão direito). Touchpad: o dedo move a setinha, como no notebook.",
+                            new String[]{"Direto", "Touchpad"}, prefConfig.touchscreenTrackpad ? 1 : 0, i -> {
+                                gp.edit().putString(GB_TOUCH, i == 1 ? "trackpad" : "direct").apply();
+                                prefConfig.touchscreenTrackpad = i == 1;
+                                gbInitTouch();
+                            })).icon(R.drawable.gb_i_touch);
+            c.show();
+        }).icon(R.drawable.gb_i_pad);
+        s.sub("Tela do PC", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), () -> {
+            Boolean keep = gbHud == null ? null : gbHud.pcSetting("keep");
+            GbSheet t = new GbSheet(this, "Tela do PC", null);
+            t.sub("Trocar de tela", gbScreen < 0 ? "Atual" : "Tela " + (gbScreen + 1), this::gbPickScreen).icon(R.drawable.gb_i_swap);
+            if (keep != null) t.toggle("Manter monitor ligado", keep, "Ligado", "Desliga no jogo", on -> gbSetPc("keep", on)).icon(R.drawable.gb_i_monitor);
             t.show();
-        }).icon(R.drawable.gb_i_list);
-        s.sub("Resolução", res.startsWith("1280") ? "720p" : "1080p", () ->
-                GbSheet.choose(this, "Resolução", "A imagem reconecta em instantes; o jogo continua aberto.", GB_RES_LABEL, res.startsWith("1280") ? 0 : 1,
-                        i -> { if (!GB_RES[i].equals(res)) { GbSettingsActivity.applyVideo(gp, GB_RES[i], null); gbReconnect(); } })).icon(R.drawable.gb_i_image);
-        s.sub("Taxa de quadros", fps + " FPS", () -> {
-            String[] labels = {"60 FPS", "90 FPS", "120 FPS (mais suave)"};
-            GbSheet.choose(this, "Taxa de quadros", "A imagem reconecta em instantes; o jogo continua aberto.", labels, java.util.Arrays.asList(GB_FPS).indexOf(fps),
-                    i -> { if (!GB_FPS[i].equals(fps)) { GbSettingsActivity.applyVideo(gp, null, GB_FPS[i]); gbReconnect(); } });
-        }).icon(R.drawable.gb_i_speed);
-        s.sub("Qualidade", GB_Q_LABEL[qi].replaceAll(" \\(.*", ""), () ->
-                GbSheet.choose(this, "Qualidade da transmissão", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
-                        GB_Q_LABEL, qi, i -> { if (i != qi) { gp.edit().putString(GB_QUALITY, GB_Q[i]).apply(); gbReconnect(); } })).icon(R.drawable.gb_i_signal);
-        if (q.equals("auto")) s.toggle("Ajuste automático", gp.getBoolean(GB_ADAPT, true), "Baixa se a rede piorar", "Desligado", on -> {
-            gp.edit().putBoolean(GB_ADAPT, on).apply();
-            gbAdapt = on ? new GbAdapt(gbAdaptTarget, prefConfig.bitrate) : null;
-        }).icon(R.drawable.gb_i_signal);
+        }).icon(R.drawable.gb_i_monitor);
+        // the stream pauses while Configurações is open and comes back with what changed there
+        s.action("Mais…", "Barra, histórico e o resto", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
+                getIntent().getStringExtra(EXTRA_HOST), GbSettingsActivity.PLAY))).icon(R.drawable.gb_i_cog);
         Integer away = gbHud != null ? gbHud.pcInt("awayMin") : null; // the PC mutes its sound and closes a game nobody plays
         s.action("Voltar aos jogos", away == null || away == 0 ? "Este fica aberto" : away < 0 ? "Fica aberto, sem som no PC"
                 : "Fecha sozinho em " + (away >= 60 ? away / 60 + " h" : away + " min") + " se ninguém jogar", this::finish).icon(R.drawable.gb_i_back);
         s.danger("Fechar o jogo", this::gbQuitGame).icon(R.drawable.gb_i_close);
-        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) s.danger("Sair e desligar o PC", this::gbQuitAndShutdown).icon(R.drawable.gb_i_power);
         s.show();
+    }
+
+    private static String gbQualityLabel(String q) {
+        return GB_Q_LABEL[Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q))].replaceAll(" \\(.*", "");
+    }
+
+    // Qualidade, resolução e FPS in use; a game with its own profile is asked "Só neste jogo / Em todos os jogos".
+    private void gbQualityMenu() {
+        android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        String game = getIntent().getStringExtra(EXTRA_APP_NAME), pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+        String q = GbProfiles.quality(gp, pcUuid, game, gp.getString(GB_QUALITY, "auto"));
+        String[] v = GbProfiles.video(GbProfiles.get(gp, pcUuid, game), gp.getString("list_resolution", "1920x1080"), gp.getString("list_fps", "120"));
+        boolean own = GbProfiles.has(gp, pcUuid, game);
+        GbSheet m = new GbSheet(this, "Qualidade", own ? "Este jogo usa o próprio perfil. A imagem reconecta em instantes; o jogo continua aberto."
+                : "A imagem reconecta em instantes; o jogo continua aberto.");
+        int qi = Math.max(0, java.util.Arrays.asList(GB_Q).indexOf(q));
+        m.sub("Qualidade", gbQualityLabel(q), () -> GbSheet.choose(this, "Qualidade", "Mais leve: menos travadas e menos atraso em conexão fraca, imagem um pouco menos nítida.",
+                GB_Q_LABEL, qi, i -> gbChange(2, GB_Q[i], q))).icon(R.drawable.gb_i_signal);
+        m.sub("Resolução", GbSettingsActivity.resLabel(v[0]), () -> GbSheet.choose(this, "Resolução", "720p usa menos Wi-Fi; 1080p é mais nítida.",
+                GB_RES_LABEL, java.util.Arrays.asList(GB_RES).indexOf(v[0]), i -> gbChange(0, GB_RES[i], v[0]))).icon(R.drawable.gb_i_image);
+        m.sub("Taxa de quadros", v[1] + " FPS", () -> GbSheet.choose(this, "Taxa de quadros", "Quantas imagens por segundo.",
+                new String[]{"60 FPS", "90 FPS", "120 FPS (mais suave)"}, java.util.Arrays.asList(GB_FPS).indexOf(v[1]),
+                i -> gbChange(1, GB_FPS[i], v[1]))).icon(R.drawable.gb_i_speed);
+        m.show();
+    }
+
+    // field: 0 resolution, 1 FPS, 2 quality. Makes the change count for this game, then reconnects.
+    private void gbChange(int field, String value, String was) {
+        if (value.equals(was)) return;
+        android.content.SharedPreferences gp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        String game = getIntent().getStringExtra(EXTRA_APP_NAME), pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+        Runnable all = () -> {
+            if (field == 2) gp.edit().putString(GB_QUALITY, value).apply();
+            else GbSettingsActivity.applyVideo(gp, field == 0 ? value : null, field == 1 ? value : null);
+            GbProfiles.set(gp, pcUuid, game, field, ""); // else this game's profile would keep the old value
+            gbReconnect();
+        };
+        if (!GbProfiles.has(gp, pcUuid, game)) {
+            all.run();
+            return;
+        }
+        new GbSheet(this, "Mudar onde?", "Este jogo tem perfil próprio.")
+                .action("Só neste jogo", null, () -> { GbProfiles.set(gp, pcUuid, game, field, value); gbReconnect(); })
+                .action("Em todos os jogos", null, all)
+                .show();
+    }
+
+    private void gbPickScreen() {
+        int n = gbHud == null ? 0 : gbHud.displays(); // from PRO2SIR on the PC; unknown -> offer 3
+        if (n == 1) { // the PC keeps only the phone's screen on while streaming (its default)
+            GbSheet only = new GbSheet(this, "Trocar de tela", "Só a tela do celular está ligada");
+            only.note("Durante o jogo o PC deixa só a tela do celular ligada, para todo jogo abrir aqui. Com o monitor ligado, você pode ver a tela dele pelo celular.");
+            only.action("Ligar o monitor agora", null, () -> gbSetPc("keep", true)).icon(R.drawable.gb_i_monitor);
+            only.action("Voltar", null, null).icon(R.drawable.gb_i_back);
+            only.show();
+            return;
+        }
+        String[] screens = new String[n >= 2 ? Math.min(n, 12) : 3];
+        for (int i = 0; i < screens.length; i++) screens[i] = "Tela " + (i + 1);
+        GbSheet.choose(this, "Trocar de tela", "Mostra outra tela do PC aqui no celular. Se ficar preta, escolha outra.",
+                screens, Math.max(0, gbScreen), this::gbSwitchScreen);
     }
 
     private void gbSetPc(String what, boolean on) {
@@ -2969,28 +3064,30 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return GbHud.set(GbHud.url(gp, getIntent().getStringExtra(EXTRA_HOST), uuid), GbHud.token(gp, uuid), what, on);
     }
 
-    // Asks the PC to close the game (like "Fechar" on the games screen), then leaves.
+    // Asks the PC to close the game (like "Fechar" on the games screen), then leaves. The PC's owner can also shut it down.
     private void gbQuitGame() {
-        GbSheet.confirm(this, "Fechar o jogo?", "O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.", "Fechar o jogo", () -> {
+        GbSheet c = new GbSheet(this, "Fechar o jogo?", "O jogo é fechado no PC. O que não foi salvo dentro do jogo se perde.");
+        c.action("Cancelar", null, null);
+        c.danger("Fechar", () -> {
             Toast.makeText(this, "Fechando o jogo…", Toast.LENGTH_SHORT).show();
             new Thread(this::gbQuitOnPc).start();
             finish();
         });
+        if (gbHud != null && Boolean.TRUE.equals(gbHud.pcSetting("canShutdown"))) c.danger("Fechar e desligar o PC", this::gbQuitAndShutdown);
+        c.show();
     }
 
     // Closes the game, then asks PRO2SIR on the PC to shut Windows down (it waits 20 s, so the game closes first).
     private void gbQuitAndShutdown() {
         android.content.Context app = getApplicationContext();
-        GbSheet.confirm(this, "Desligar o PC?", "O jogo é fechado e o Windows desliga em 20 segundos. O que não foi salvo dentro do jogo se perde.", "Sair e desligar", () -> {
-            Toast.makeText(this, "Fechando o jogo e desligando o PC…", Toast.LENGTH_SHORT).show();
-            new Thread(() -> {
-                gbQuitOnPc();
-                boolean ok = gbSetPcNow("shutdown", true);
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app,
-                        ok ? "O PC desliga em 20 segundos." : "O jogo fechou, mas o PC não aceitou desligar. Desligue por lá.", Toast.LENGTH_LONG).show());
-            }).start();
-            finish();
-        });
+        Toast.makeText(this, "Fechando o jogo e desligando o PC…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            gbQuitOnPc();
+            boolean ok = gbSetPcNow("shutdown", true);
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app,
+                    ok ? "O PC desliga em 20 segundos." : "O jogo fechou, mas o PC não aceitou desligar. Desligue por lá.", Toast.LENGTH_LONG).show());
+        }).start();
+        finish();
     }
 
     private void gbQuitOnPc() {
