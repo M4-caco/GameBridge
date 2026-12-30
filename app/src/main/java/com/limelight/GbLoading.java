@@ -64,7 +64,7 @@ final class GbLoading {
     /**
      * Stream is up: keep covering the screen until a game is in front on the PC (PRO2SIR there reports
      * when the focused window is still the desktop), so the PC's desktop/wallpaper is never seen.
-     * Gives up after 60 s or if the PC doesn't answer; Back closes the cover without leaving the game, and after 15 s
+     * Gives up after 60 s or if the PC doesn't answer; Back closes the cover without leaving the game, and after 8 s
      * a tap or A does too. A Windows dialog in front (a game asking something first) counts as the game.
      */
     void waitForGame(String metricsUrl, String token, boolean showDesktop) {
@@ -78,34 +78,25 @@ final class GbLoading {
             long start = System.currentTimeMillis(), until = start + 60_000;
             int inFront = 0, failures = 0;
             boolean offered = false;
-            String asking = "";
             while (dialog.isShowing() && System.currentTimeMillis() < until && inFront < 2 && failures < 3) {
                 org.json.JSONObject m = GbHud.fetch(metricsUrl, token);
                 if (m == null) failures++;
-                else {
-                    inFront = m.optBoolean("desktop", false) ? 0 : inFront + 1;
-                    asking = m.optString("dialog", "");
-                }
-                if (!offered && System.currentTimeMillis() - start > 15_000) { // a game waiting on a window on the PC
+                else inFront = m.optBoolean("desktop", false) ? 0 : inFront + 1; // a window asking something counts: the bar in the game explains it
+                if (!offered && System.currentTimeMillis() - start > 8_000) { // a game may be waiting on a window on the PC
                     offered = true;
                     root.post(() -> {
-                        setStatus("Demorando? Pode haver uma janela esperando no PC.\nToque ou aperte A para ver a tela do PC.");
+                        setStatus("Demorando? O PC pode estar esperando sua resposta numa janela.\nToque ou aperte A para ver a tela do PC.");
                         root.setOnClickListener(v -> hide());
                         dialog.setOnKeyListener((d, k, e) -> {
-                            if (k != android.view.KeyEvent.KEYCODE_BUTTON_A || e.getAction() != android.view.KeyEvent.ACTION_UP) return false;
-                            hide();
-                            return true;
+                            if (k != android.view.KeyEvent.KEYCODE_BUTTON_A) return false;
+                            if (e.getAction() == android.view.KeyEvent.ACTION_UP) hide();
+                            return true; // down too, so nothing else reacts to this A
                         });
                     });
                 }
                 try { Thread.sleep(600); } catch (InterruptedException e) { break; }
             }
-            final String q = asking;
-            root.post(() -> {
-                if (!q.isEmpty()) android.widget.Toast.makeText(root.getContext(), "O PC está mostrando a janela \"" + q + "\". Responda nela pela tela.",
-                        android.widget.Toast.LENGTH_LONG).show();
-                hide();
-            });
+            root.post(this::hide);
         }, "gb-wait-game").start();
     }
 

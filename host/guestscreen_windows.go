@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"os"
 	"runtime"
 	"slices"
@@ -33,6 +34,8 @@ var (
 	setForeground       = user32.NewProc("SetForegroundWindow")
 	bringToTop          = user32.NewProc("BringWindowToTop")
 	attachInput         = user32.NewProc("AttachThreadInput")
+	isHungApp           = user32.NewProc("IsHungAppWindow")
+	getLastInput        = user32.NewProc("GetLastInputInfo")
 
 	// The list is a global on purpose: Windows calls back while Go may be moving this goroutine's stack, so a pointer
 	// to a local list would go stale and the windows would be lost.
@@ -315,20 +318,32 @@ func foregroundPID() (pid uint32) {
 // focusWindow brings the window to the front with the keyboard focus. Windows only lets the program that has the focus
 // give it away, so this joins that program's input queue for the moment of the switch.
 func focusWindow(h uintptr) error {
-	var from uint32
-	if fg, _, _ := getFgWindow.Call(); fg != 0 {
-		from, _ = windows.GetWindowThreadProcessId(windows.HWND(fg), nil)
-	}
-	runtime.LockOSThread() // the queue is joined by this thread: the calls after it must run on it too
+	runtime.LockOSThread() // the queue is joined by this thread: every call below must run on it
 	defer runtime.UnlockOSThread()
 	me := windows.GetCurrentThreadId()
-	if from != 0 && from != me {
-		attachInput.Call(uintptr(me), uintptr(from), 1)
-		defer attachInput.Call(uintptr(me), uintptr(from), 0)
+	if fg, _, _ := getFgWindow.Call(); fg != 0 {
+		if hung, _, _ := isHungApp.Call(fg); hung == 0 { // joining a frozen program's queue would freeze this one
+			if from, _ := windows.GetWindowThreadProcessId(windows.HWND(fg), nil); from != 0 && from != me {
+				if ok, _, err := attachInput.Call(uintptr(me), uintptr(from), 1); ok == 0 {
+					log.Printf("jogo: não deu para juntar a fila de entrada: %v", err)
+				} else {
+					defer attachInput.Call(uintptr(me), uintptr(from), 0)
+				}
+			}
+		}
 	}
 	bringToTop.Call(h)
 	if ok, _, err := setForeground.Call(h); ok == 0 {
 		return err
 	}
 	return nil
+}
+
+// userIdle is how long since someone last used the PC's own keyboard or mouse (the phone's touches count too).
+func userIdle() time.Duration {
+	info := struct{ size, time uint32 }{size: 8}
+	if ok, _, _ := getLastInput.Call(uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return 0
+	}
+	return time.Duration(uint32(windows.DurationSinceBoot()/time.Millisecond)-info.time) * time.Millisecond // 32-bit ticks wrap together
 }

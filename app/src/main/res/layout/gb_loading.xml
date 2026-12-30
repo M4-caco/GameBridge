@@ -64,6 +64,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:maxWidth="520dp"
             android:textColor="@color/gb_text_dim"
             android:textSize="14sp"
             android:text="Conectando ao PC…" />

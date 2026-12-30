@@ -258,6 +258,9 @@ func (g *openGame) focus(stop <-chan struct{}) {
 				tries[w.ID] = 4
 				break
 			}
+			if userIdle() < 3*time.Second && !isShell(foregroundExe()) { // someone is typing or clicking in another program
+				break
+			}
 			tries[w.ID]++
 			log.Printf("jogo: dando o foco a %s (%d): %v", exeName(w.Exe), tries[w.ID], focusWindow(w.ID))
 		}

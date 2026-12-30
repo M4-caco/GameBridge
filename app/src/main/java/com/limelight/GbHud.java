@@ -45,6 +45,7 @@ final class GbHud {
     private final SharedPreferences prefs;
     private final TextView bar;
     private final GbFrameGraph graph;
+    private final TextView ask; // a Windows window on the PC is asking something: says so until it goes away
     private final String metricsUrl, token;
     private volatile JSONObject pc;
     private volatile boolean running = true;
@@ -76,6 +77,20 @@ final class GbHud {
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Math.round(200 * dp), Math.round(44 * dp), Gravity.TOP | Gravity.START);
         gp.setMargins(Math.round(14 * dp), Math.round(36 * dp), 0, 0);
         root.addView(graph, gp);
+        ask = new TextView(a);
+        ask.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        ask.setTextColor(GbSheet.TEXT);
+        ask.setGravity(Gravity.CENTER);
+        ask.setPadding(Math.round(16 * dp), Math.round(8 * dp), Math.round(16 * dp), Math.round(8 * dp));
+        GradientDrawable abg = new GradientDrawable();
+        abg.setColor(0xCC181818);
+        abg.setStroke(Math.max(1, Math.round(dp)), 0x24FFFFFF);
+        abg.setCornerRadius(18 * dp);
+        ask.setBackground(abg);
+        ask.setVisibility(android.view.View.GONE);
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        alp.topMargin = Math.round(12 * dp);
+        root.addView(ask, alp);
         refreshVisibility();
 
         new Thread(this::pollPc, "gb-hud").start();
@@ -181,6 +196,7 @@ final class GbHud {
         while (running) {
             if (token != null && metricsUrl != null) { // also when the bar is off: "Trocar de tela" uses it
                 pc = fetch(metricsUrl, token);
+                act.runOnUiThread(this::renderAsk);
             }
             try {
                 Thread.sleep(2000);
@@ -212,6 +228,13 @@ final class GbHud {
         bar.setText(sb);
         bar.setVisibility(sb.length() == 0 ? android.view.View.GONE : android.view.View.VISIBLE);
         graph.setVisibility(shown(prefs, GRAPH) ? android.view.View.VISIBLE : android.view.View.GONE);
+    }
+
+    private void renderAsk() {
+        JSONObject p = pc;
+        String d = p == null ? "" : p.optString("dialog", "");
+        if (!d.isEmpty()) ask.setText("O PC está perguntando: \"" + d + "\"\nA confirma, B cancela, ou toque nos botões da janela.");
+        ask.setVisibility(d.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
     }
 
     private static String num(JSONObject p, String key, String unit) {

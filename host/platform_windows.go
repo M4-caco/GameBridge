@@ -60,7 +60,6 @@ func inject(o Output) {
 	}
 }
 
-// foregroundExe returns the executable name of the focused window, e.g. "game.exe".
 // foregroundDialog is the title of the focused window when it is a standard Windows message box or dialog
 // (a game's "run this?" question, a launcher's warning); "" otherwise.
 func foregroundDialog() string {
@@ -73,6 +72,13 @@ func foregroundDialog() string {
 	if windows.UTF16ToString(class) != "#32770" {
 		return ""
 	}
+	r, onGame := frame(h), false
+	for _, d := range displays() { // only on the game screen: a window on the owner's own monitor is his
+		onGame = onGame || d.Virtual && r.overlap(d.Rect)*2 > r.area()
+	}
+	if !onGame {
+		return ""
+	}
 	title := make([]uint16, 256)
 	n, _, _ := getWindowText.Call(h, uintptr(unsafe.Pointer(&title[0])), 256)
 	if t := windows.UTF16ToString(title[:n]); t != "" {
@@ -81,6 +87,28 @@ func foregroundDialog() string {
 	return "janela sem título"
 }
 
+// runDialogPad answers a Windows window on the game screen with the controller (A Enter, B Esc, D-pad arrows), so a game
+// that asks something before starting doesn't need a mouse or a finger.
+func runDialogPad() {
+	m := NewMapper()
+	on, checked := false, time.Time{}
+	t := time.NewTicker(10 * time.Millisecond)
+	defer t.Stop()
+	for range t.C {
+		if time.Since(checked) > 300*time.Millisecond {
+			checked = time.Now()
+			if now := foregroundDialog() != ""; now != on {
+				inject(Output{Up: m.ReleaseAll()})
+				on = now
+			}
+		}
+		if p, _, ok := readPad(); on && ok {
+			inject(m.Step(p, dialogProfile))
+		}
+	}
+}
+
+// foregroundExe returns the executable name of the focused window, e.g. "game.exe".
 func foregroundExe() string {
 	h, _, _ := getFgWindow.Call()
 	if h == 0 {

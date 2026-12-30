@@ -28,8 +28,9 @@ public class GbPadsActivity extends Activity {
     private GbPadView pad;
     private TextView list, last;
     private long bDownAt;
-    private static final String WRONG_MODE = "Controle no modo errado? Muitos têm um modo para Android. No BSP-D3: desligue (segure HOME 3 s), "
-            + "segure RB e aperte HOME, e pareie \"Xbox Wireless Controller\" no Bluetooth do celular.";
+    private static final String WRONG_MODE = "Controle não aparece aqui? Ele pode estar no modo errado. No BSP-D3:\n"
+            + "1. Desligue: segure HOME por 3 segundos.\n2. Segure RB e aperte HOME.\n"
+            + "3. No Bluetooth do celular, esqueça o controle antigo e conecte o \"Xbox Wireless Controller\".";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,7 +54,7 @@ public class GbPadsActivity extends Activity {
         top.addView(b);
         top.addView(text("   Controles conectados", 18, true, GbSheet.DIM));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView back = text("Segure B  Voltar", 12, true, 0x99FFFFFF);
+        TextView back = text("Segure B (1 s)  Voltar", 12, true, 0x99FFFFFF);
         back.setPadding(px(12), px(8), px(4), px(8));
         back.setOnClickListener(v -> finish());
         top.addView(back);
@@ -69,7 +70,9 @@ public class GbPadsActivity extends Activity {
         side.setPadding(px(18), px(14), px(18), px(14));
         side.setBackground(glass(px(20)));
         list = text("", 13, false, GbSheet.TEXT);
-        side.addView(list);
+        android.widget.ScrollView listScroll = new android.widget.ScrollView(this); // the help text is long on small phones
+        listScroll.addView(list);
+        side.addView(listScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         last = text("Aperte qualquer botão do controle.", 13, true, GbSheet.ORANGE);
         last.setPadding(0, px(14), 0, 0);
         side.addView(last);
@@ -108,9 +111,11 @@ public class GbPadsActivity extends Activity {
             sb.append(d.getVibrator().hasVibrator() ? "\nVibra" : "\nSem vibração").append(d.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null
                     || d.getMotionRange(MotionEvent.AXIS_BRAKE) != null ? " · gatilhos analógicos" : " · gatilhos como botão");
         }
-        if (sb.length() == 0) sb.append("Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão.");
-        if (other.length() > 0) sb.append("\n\nChegou como teclado ou mouse, não como controle:").append(other);
-        if (sb.indexOf("Nenhum") == 0 || other.length() > 0) sb.append("\n\n").append(WRONG_MODE);
+        boolean found = sb.length() > 0;
+        if (!found) sb.append("Nenhum controle encontrado. Conecte por USB ou Bluetooth e aperte um botão.");
+        // only without a controller: a good one also lists extra parts (touchpad, media keys) as keyboard or mouse
+        if (!found && other.length() > 0) sb.append("\n\nChegou como teclado ou mouse, não como controle:").append(other);
+        if (!found) sb.append("\n\n").append(WRONG_MODE);
         list.setText(sb);
     }
 
@@ -119,7 +124,8 @@ public class GbPadsActivity extends Activity {
         if (e.getDevice() == null || !ControllerHandler.isGameControllerDevice(e.getDevice())) { // phone's own back, or a controller in keyboard mode
             if (e.getDevice() != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e.getDevice().isExternal()
                     && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                last.setText("Chegou como teclado: " + KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "") + " · " + e.getDevice().getName());
+                last.setText("Botão chegou como teclado (" + KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "") + ") · " + e.getDevice().getName());
+                last.setTextColor(GbSheet.DIM);
                 listDevices();
             }
             return super.dispatchKeyEvent(e);
@@ -130,6 +136,7 @@ public class GbPadsActivity extends Activity {
             if (e.getRepeatCount() == 0) {
                 pad.down.add(k);
                 if (b) bDownAt = e.getEventTime();
+                last.setTextColor(GbSheet.ORANGE);
                 last.setText("Último: " + KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "") + (e.getDevice() != null ? " · " + e.getDevice().getName() : ""));
             }
         } else if (e.getAction() == KeyEvent.ACTION_UP) {

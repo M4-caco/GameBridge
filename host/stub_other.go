@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"os/exec"
+	"time"
 )
 
 // Non-Windows stubs so the platform-neutral logic builds and tests anywhere.
@@ -23,6 +24,8 @@ func readPads() (Pad, int)                                               { retur
 func foregroundExe() string                                              { return "" }
 func foregroundDialog() string                                           { return "" }
 func foregroundPID() uint32                                              { return 0 }
+func runDialogPad()                                                      {}
+func userIdle() time.Duration                                            { return time.Hour }
 func focusWindow(uintptr) error                                          { return errWinOnly }
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
