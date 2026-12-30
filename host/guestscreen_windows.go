@@ -315,9 +315,14 @@ func foregroundPID() (pid uint32) {
 	return pid
 }
 
+func minimized(h uintptr) bool { r, _, _ := isIconic.Call(h); return r != 0 }
+
 // focusWindow brings the window to the front with the keyboard focus. Windows only lets the program that has the focus
 // give it away, so this joins that program's input queue for the moment of the switch.
 func focusWindow(h uintptr) error {
+	if minimized(h) {
+		showWindowAsync.Call(h, 9) // SW_RESTORE
+	}
 	runtime.LockOSThread() // the queue is joined by this thread: every call below must run on it
 	defer runtime.UnlockOSThread()
 	me := windows.GetCurrentThreadId()

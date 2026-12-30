@@ -113,6 +113,7 @@ class Connection {
     if (m.t === "ended") return onEnded(m.msg);
     if (m.t === "hold") return onHold(m.on);
     if (m.t === "dialog") return pcAsks(m.text);
+    if (m.t === "focus") return onFocus(m.on, m.asked);
     if (m.t === "art") return artNews().catch(() => {});
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
@@ -511,6 +512,7 @@ function overlay() {
   $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fecha sozinho em ${m >= 60 ? Math.floor(m / 60) + " h" : m + " min"} se ninguém jogar` // the Android app's words
     : m < 0 ? "Fica aberto, sem som no PC" : "Este fica aberto";
   $("#hud").hidden = !(game?.live && bar());
+  showAway();
 }
 // Once a second, what this device measures: for the bar, the history and the automatic quality.
 let framesAt = null;
@@ -613,7 +615,7 @@ async function leave(quiet, back) { // back: going back to it after the connecti
   if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
   if (document.fullscreenElement && fullForGame && !back) document.exitFullscreen().catch(() => {}); // entered from the list, it stays
   menu = false; fullForGame &&= !!back;
-  stage.hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
+  stage.hidden = true; $("#away").hidden = true; sound.pause(); lock?.release().catch(() => {}); lock = null;
   sendPads(true);
   if (!conn || conn.closed) return;
   if (!quiet) conn.send({ t: "stop" });
@@ -642,11 +644,27 @@ async function turnOff(c) {
 }
 async function onHold(on) { // for a moment there is something else than the game on the PC's screen
   const mine = game, c = conn; if (!mine) return;
-  mine.held = on;
+  mine.held = on; showAway();
   if (!on) return whenPicture(c);
   mine.live = false; showCard("Voltando ao jogo…"); overlay();
   c.before = await decoded(c);
 }
+function onFocus(on, asked) { // someone at the PC clicked another window: many games then ignore the controller
+  if (!game) return;
+  game.away = !on;
+  const pad = pads().some(p => used.includes(p.index)) && !padOnScreen(); // a real controller in the hands
+  $("#awayTitle").textContent = (pad ? "Aperte A" : touch ? "Toque" : "Clique") + " para voltar ao jogo";
+  $("#awaySub").textContent = asked && !on ? "Não deu. Clique no jogo no PC." : "Alguém está usando o PC";
+  showAway();
+  if (!on && !game.noted) { game.noted = true; note("jogo sem foco no PC"); }
+}
+const showAway = () => $("#away").hidden = !(game?.away && game.live && !game.held && stage.classList.contains("live"));
+let askedAt = 0;
+function askFocus() { // also from the controller's A: on the iPhone's own full screen nothing of the page shows
+  if (!game?.away || performance.now() - askedAt < 1500) return; // the PC takes one a second, after the last one ended
+  askedAt = performance.now(); $("#awaySub").textContent = "Voltando…"; conn?.send({ t: "focus" });
+}
+$("#away").onclick = askFocus;
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 // As the Android app: a game that was playing comes back by itself, up to 3 tries in a row (a minute of play starts over).
 function onLost() {
@@ -833,6 +851,7 @@ function padTick() {
     return;
   }
   if (game && live) {
+    if (game.away && p?.buttons[0]?.pressed) askFocus();
     sendPads(false, list); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
     const out = p !== drawn && p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p !== drawn && p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
     if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = now; else if (now - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }

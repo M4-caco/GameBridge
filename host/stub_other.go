@@ -27,6 +27,7 @@ func foregroundPID() uint32                                              { retur
 func runDialogPad()                                                      {}
 func userIdle() time.Duration                                            { return time.Hour }
 func focusWindow(uintptr) error                                          { return errWinOnly }
+func minimized(uintptr) bool                                             { return false }
 func physicalPixels() func()                                             { return func() {} }
 func displays() []display                                                { return nil }
 func windowsOpen() []window                                              { return nil }
