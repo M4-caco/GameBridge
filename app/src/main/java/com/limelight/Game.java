@@ -132,6 +132,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         gbSelectMenuOpened = true;
         gbShowGameMenu();
     };
+    private KeyEvent gbGuideDown;      // Guide held: a short press opens the game menu, held over 500 ms it goes to the PC (as the Link)
+    private boolean gbGuideSent;
+    private final Runnable gbGuideLong = () -> {
+        gbGuideSent = true;
+        if (controllerHandler != null && gbGuideDown != null) controllerHandler.handleButtonDown(gbGuideDown);
+    };
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     private boolean connected = false;
@@ -1406,9 +1412,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public boolean handleKeyDown(KeyEvent event) {
         if (gbPad != null) gbPad.physicalKey(event.getDevice()); // auto: a controller button hides the screen one
-        // PRO2SIR: the Guide/home button opens the game menu instead of going to the PC
+        // PRO2SIR: the Guide/home button opens the game menu when tapped; held, it goes to the PC (see handleKeyUp)
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (event.getRepeatCount() == 0) gbShowGameMenu();
+            if (event.getRepeatCount() == 0) {
+                gbGuideDown = event;
+                gbGuideSent = false;
+                gbHandler.postDelayed(gbGuideLong, 500);
+            }
             return true;
         }
         // PRO2SIR: hold Select (the button with two squares) to open the game menu
@@ -1507,6 +1517,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     public boolean handleKeyUp(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
+            gbHandler.removeCallbacks(gbGuideLong);
+            if (gbGuideDown == null) return true; // its press came before this screen
+            gbGuideDown = null;
+            if (!gbGuideSent) gbShowGameMenu();
+            else if (controllerHandler != null) controllerHandler.handleButtonUp(event);
             return true;
         }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_SELECT && gbSelectDown != null) {
