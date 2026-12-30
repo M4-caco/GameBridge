@@ -469,6 +469,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 	defer late.Stop()
 	check := time.NewTicker(time.Second)
 	defer check.Stop()
+	asking := "" // the PC's window on the game screen that asks something, as last told to the page
 	for {
 		var raw []byte
 		select {
@@ -480,10 +481,19 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			continue
 		case <-check.C:
 			s.mu.Lock()
-			closed := s.closed
+			closed, playing := s.closed, s.stream != nil
 			s.mu.Unlock()
 			if closed {
 				return
+			}
+			if now := ""; playing || asking != "" {
+				if playing {
+					now = foregroundDialog()
+				}
+				if now != asking {
+					asking = now
+					s.send(map[string]any{"t": "dialog", "text": now})
+				}
 			}
 			continue
 		}
@@ -557,8 +567,10 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			}
 			if err == nil {
 				keep, night := s.web.app.phoneState()
-				s.send(map[string]any{"t": "pc", "keep": keep, "night": night})
+				s.send(map[string]any{"t": "pc", "keep": keep, "night": night, "canShutdown": canShutdown})
 			}
+		case "forget": // "Esquecer este PC" on the phone: the same as removing it here, and only itself
+			_, err = s.web.ForgetDevice(d.ID)
 		case "note": // how the page is doing: the only way to see what goes on in somebody else's phone
 			if notes++; notes <= 50 {
 				log.Printf("site: %s: %.600q", d.Name, r.Note)
@@ -608,7 +620,7 @@ func (s *webSession) play(d WebDevice, p playRequest) error {
 		return nil
 	}
 	id, _ := strconv.Atoi(p.Game)
-	s.send(map[string]any{"t": "playing", "w": p.W, "h": p.H, "close": !p.Watch && s.web.mayClose(d, id)})
+	s.send(map[string]any{"t": "playing", "w": p.W, "h": p.H, "close": !p.Watch && s.web.mayClose(d, id), "awayMin": int(awayMinutes.Load())})
 	return nil
 }
 
