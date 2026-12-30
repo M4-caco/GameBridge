@@ -2372,11 +2372,17 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                 MoonBridge.stringifyPortFlags(portFlags, "\n");
                     }
 
-                    if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0)  {
+                    boolean blocked = portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0;
+                    if (blocked)  {
                         dialogText += "\n\n" + getResources().getString(R.string.nettest_text_blocked);
                     }
 
-                    Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_error_title), dialogText, true);
+                    if (blocked) gbFailBlocked(dialogText);
+                    else gbFail("Não consegui começar o jogo", "O PC não terminou de abrir a transmissão.", new String[]{
+                            "O PC precisa estar ligado, com o PRO2SIR aberto.",
+                            "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
+                            "Fora de casa, a internet dos dois lados precisa deixar os aparelhos se falarem. Teste com outra rede, por exemplo os dados móveis.",
+                            "Se o jogo acabou de fechar, espere uns segundos e tente de novo."}, dialogText);
                 }
             }
         });
@@ -2460,8 +2466,31 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                                     MoonBridge.stringifyPortFlags(portFlags, "\n");
                         }
 
-                        Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_terminated_title),
-                                message, true);
+                        boolean blocked = portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0;
+                        String code = getResources().getString(R.string.error_code_prefix);
+                        String details = message.contains(code) ? message : message + "\n\n" + code + " " + errorCode;
+                        if (blocked) gbFailBlocked(details);
+                        else if (errorCode == MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC) gbFail("A imagem não chegou",
+                                "O PC começou a mandar o jogo, mas a imagem não chegou ao celular.", new String[]{
+                                "Desligue a VPN, se tiver uma.",
+                                "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi.",
+                                "No PC, o firewall precisa deixar o PRO2SIR usar a rede. Abra o PRO2SIR no PC e confira."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_NO_VIDEO_FRAME) gbFail("A imagem parou de chegar",
+                                "A conexão ficou fraca demais para a imagem.", new String[]{
+                                "Chegue mais perto do roteador, ou use o Wi-Fi de 5 GHz.",
+                                "Baixe a Qualidade para Leve no menu do jogo.",
+                                "Feche downloads e vídeos em outros aparelhos da casa."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_UNEXPECTED_EARLY_TERMINATION || errorCode == MoonBridge.ML_ERROR_PROTECTED_CONTENT)
+                            gbFail("O PC fechou a transmissão", "O PC parou de mandar a imagem logo no começo.", new String[]{
+                                "Alguns jogos e programas não deixam a tela ser transmitida. Tente de novo depois que o jogo abrir de vez.",
+                                "Se não voltar, feche e abra o PRO2SIR no PC."}, details);
+                        else if (errorCode == MoonBridge.ML_ERROR_FRAME_CONVERSION) gbFail("O PC não conseguiu preparar a imagem", "", new String[]{
+                                "Atualize o driver da placa de vídeo do PC.",
+                                "Baixe a resolução para 720p nas Configurações › Imagem e internet."}, details);
+                        else gbFail("A conexão com o PC caiu", "", new String[]{
+                                "O PC precisa estar ligado, com o PRO2SIR aberto.",
+                                "Em casa, o celular precisa estar no mesmo Wi-Fi do PC, com a VPN desligada.",
+                                "Fora de casa, teste com outra rede, por exemplo os dados móveis."}, details);
                     }
                     else {
                         finish();
@@ -2469,6 +2498,27 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
             }
         });
+    }
+
+    // The same words as the Link's help screen: what happened, what to do, "Tentar de novo"; Moonlight's text only in "Detalhes".
+    private void gbFailBlocked(String details) {
+        gbFail("A internet não deixou conectar", "O PC respondeu, mas a rede não deixa o celular falar direto com ele.", new String[]{
+                "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi.",
+                "Desligue a VPN, se tiver uma.",
+                "Na mesma rede do PC sempre funciona."}, details);
+    }
+
+    private void gbFail(String title, String what, String[] tips, String details) {
+        if (isFinishing()) return;
+        if (gbLoading != null) gbLoading.dismiss();
+        GbSheet s = new GbSheet(this, title, what.isEmpty() ? null : what);
+        for (String t : tips) s.note("•  " + t);
+        final boolean[] again = {false};
+        s.action("Tentar de novo", null, () -> { again[0] = true; gbReopen(0, 0, 0); }).icon(R.drawable.gb_i_again);
+        s.sub("Detalhes", null, () -> new GbSheet(this, "Detalhes", "Para quem for ajudar a resolver.").note(details).show()).icon(R.drawable.gb_i_about);
+        s.action("Voltar aos jogos", null, null).icon(R.drawable.gb_i_back);
+        s.onClose(() -> { if (!again[0]) finish(); });
+        s.show();
     }
 
     @Override

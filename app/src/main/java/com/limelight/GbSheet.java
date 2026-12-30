@@ -235,6 +235,12 @@ public final class GbSheet {
         return this;
     }
 
+    /** Runs when this menu goes away for good (a pick, B or a tap outside), not while a submenu covers it. */
+    GbSheet onClose(Runnable r) {
+        dialog.setOnDismissListener(d -> r.run());
+        return this;
+    }
+
     void show() {
         if (act.isFinishing()) return;
         int n = rows.size(), screen = act.getResources().getDisplayMetrics().widthPixels;
