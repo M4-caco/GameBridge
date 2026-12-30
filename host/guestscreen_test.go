@@ -115,7 +115,7 @@ func TestProgram(t *testing.T) {
 }
 
 func TestWatchFocusTellsOnlyChanges(t *testing.T) {
-	steps := [][2]bool{{false, false}, {true, true}, {true, false}, {true, false}, {true, true}, {false, false}}
+	steps := [][2]bool{{false, false}, {true, false}, {true, true}, {true, false}, {true, false}, {true, false}, {true, true}, {false, false}}
 	stop, got, i := make(chan struct{}), []bool{}, 0
 	watchFocus(stop, time.Millisecond, func() (bool, bool) {
 		if i == len(steps) {
@@ -126,7 +126,7 @@ func TestWatchFocusTellsOnlyChanges(t *testing.T) {
 		i++
 		return s[0], s[1]
 	}, func(on bool) { got = append(got, on) })
-	if want := []bool{false, true}; !slices.Equal(got, want) { // nothing before the game shows up; lost once, back once
+	if want := []bool{false, true}; !slices.Equal(got, want) { // one look without the focus isn't enough; then lost once, back once
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }

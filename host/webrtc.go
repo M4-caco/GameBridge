@@ -542,7 +542,11 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			st, _ := s.stream.(*gameStream)
 			s.mu.Unlock()
 			if st != nil && st.game != nil {
-				go st.game.giveFocus()
+				go func() {
+					if asked, on := st.game.giveFocus(); asked {
+						s.send(map[string]any{"t": "focus", "on": on, "asked": true})
+					}
+				}()
 			}
 		case "stop":
 			s.stop()

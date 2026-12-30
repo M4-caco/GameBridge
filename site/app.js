@@ -110,7 +110,7 @@ class Connection {
     const m = JSON.parse(data), t = m.t === "refused" ? "welcome" : m.t === "error" ? ({ play: "playing", icon: "icon" })[m.for] || m.for : m.t;
     if (m.t === "ended") return onEnded(m.msg);
     if (m.t === "hold") return onHold(m.on);
-    if (m.t === "focus") return onFocus(m.on);
+    if (m.t === "focus") return onFocus(m.on, m.asked);
     if (m.t === "art") return artNews().catch(() => {});
     if (m.t === "cover" && m.size) { this.cover = { left: m.size, parts: [] }; return; }
     const w = this.waiting.get(t); this.waiting.delete(t);
@@ -488,6 +488,7 @@ function overlay() {
   $("#ovKeep").hidden = $("#ovNight").hidden = !pcSays;
   if (pcSays) for (const [id, on, yes, no] of [["#ovKeep", pcSays.keep, "Ligado", "Desliga no jogo"], ["#ovNight", pcSays.night, "Apagam no jogo", "Ficam acesas"]]) { $(id).classList.toggle("on", on); $(id + " span").textContent = on ? yes : no; }
   $("#hud").hidden = !(game?.live && bar());
+  showAway();
 }
 let framesAt = null;
 setInterval(async () => { // the bar: what this device measures
@@ -601,17 +602,27 @@ async function endGame(name) { // closes it on the PC; leaving only stops the pi
 }
 async function onHold(on) { // for a moment there is something else than the game on the PC's screen
   const mine = game, c = conn; if (!mine) return;
-  mine.held = on;
+  mine.held = on; showAway();
   if (!on) return whenPicture(c);
   mine.live = false; showCard("Voltando ao jogo…"); overlay();
   c.before = await decoded(c);
 }
-function onFocus(on) { // someone at the PC clicked another window: many games then ignore the controller
+function onFocus(on, asked) { // someone at the PC clicked another window: many games then ignore the controller
   if (!game) return;
-  $("#away").hidden = on;
-  if (!on) note("jogo sem foco no PC");
+  game.away = !on;
+  const pad = pads().some(p => used.includes(p.index)) && !padOnScreen(); // a real controller in the hands
+  $("#awayTitle").textContent = (pad ? "Aperte A" : touch ? "Toque" : "Clique") + " para voltar ao jogo";
+  $("#awaySub").textContent = asked && !on ? "Não deu. Clique no jogo no PC." : "Alguém está usando o PC";
+  showAway();
+  if (!on && !game.noted) { game.noted = true; note("jogo sem foco no PC"); }
 }
-$("#away").onclick = () => conn?.send({ t: "focus" });
+const showAway = () => $("#away").hidden = !(game?.away && game.live && !game.held && stage.classList.contains("live"));
+let askedAt = 0;
+function askFocus() { // also from the controller's A: on the iPhone's own full screen nothing of the page shows
+  if (!game?.away || performance.now() - askedAt < 1000) return;
+  askedAt = performance.now(); $("#awaySub").textContent = "Voltando…"; conn?.send({ t: "focus" });
+}
+$("#away").onclick = askFocus;
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
@@ -689,6 +700,7 @@ setInterval(() => {
     return;
   }
   if (game && live) {
+    if (game.away && p?.buttons[0]?.pressed) askFocus();
     sendPads(); nav = held(); // what is pressed for the game means nothing to the menu until it is let go
     const out = p && [4, 5, 8, 9].every(n => p.buttons[n]?.pressed), only = p?.buttons.every((b, n) => b.pressed === (n === 8)); // LB + RB + Select + Start leaves; Select alone, held, opens the menu
     if (!out && !only) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > (out ? 900 : 600)) { exitAt = 0; if (out) leave(); else { sendPads(true); openMenu(); } }
