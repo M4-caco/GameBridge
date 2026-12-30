@@ -109,7 +109,7 @@ final class GbUpdater {
             try {
                 apk.getParentFile().mkdirs();
                 HttpURLConnection c = open(BASE + "PRO2SIR.apk");
-                long total = c.getContentLengthLong(), got = 0, shown = 0;
+                long total = c.getContentLength(), got = 0, shown = 0; // getContentLengthLong needs Android 7
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
                     byte[] buf = new byte[64 * 1024];
                     for (int n; (n = in.read(buf)) > 0; ) {
