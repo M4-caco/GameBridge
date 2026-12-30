@@ -43,7 +43,7 @@ func newPIN() string {
 	return fmt.Sprintf("%04d", n.Int64())
 }
 
-// pairLink is what the QR code holds; the GameBridge Android app opens it (PairLinkActivity).
+// pairLink is what the QR code holds; the PRO2SIR Android app opens it (PairLinkActivity). The gamebridge:// scheme stays: phones already know it.
 func pairLink(ip, pin, metricsToken string) string {
 	q := url.Values{"host": {ip}, "port": {"47989"}, "pin": {pin}, "mtok": {metricsToken}, "mport": {metricsPort}}
 	return "gamebridge://pair?" + q.Encode()
@@ -55,17 +55,18 @@ func writePairingPage(link, pin, ip string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	page := fmt.Sprintf(`<!doctype html><meta charset="utf-8"><title>GameBridge - Conectar celular</title>
-<style>body{font-family:Segoe UI,sans-serif;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0}
-main{background:#1e293b;padding:32px 40px;border-radius:16px;text-align:center;max-width:440px}
-img{background:#fff;padding:12px;border-radius:12px}h1{margin:0 0 8px;font-size:22px}p{color:#94a3b8;line-height:1.5}
-b{color:#4ade80;font-size:20px;letter-spacing:4px}</style>
+	// Same tokens as ui/setup.html (chão, folha, texto, marca).
+	page := fmt.Sprintf(`<!doctype html><meta charset="utf-8"><title>PRO2SIR · Conectar celular</title>
+<style>body{font:14px/20px "Segoe UI Variable","Segoe UI",system-ui,sans-serif;background:#0E0F11;color:#F4F4F5;display:grid;place-items:center;min-height:100vh;margin:0}
+main{background:#17181C;border:1px solid rgba(255,255,255,.08);padding:32px 40px;border-radius:28px;text-align:center;max-width:440px}
+img{background:#fff;padding:12px;border-radius:14px}h1{margin:0 0 8px;font-size:22px;line-height:28px}p{color:#A1A1AA;font-size:15px;line-height:22px}
+b{color:#F4F4F5}.pin{color:#FF6A00;font-size:20px;letter-spacing:4px}</style>
 <main><h1>Conectar celular ao PRO2SIR</h1>
 <img src="data:image/png;base64,%s" width="360" height="360" alt="QR code de pareamento">
-<p>No app <b style="font-size:inherit;letter-spacing:0">PRO2SIR</b>, toque no botão de QR code (laranja) e aponte para este código.<br>A câmera do celular também funciona: toque no link que aparecer.</p>
-<p>PC: %s · PIN <b>%s</b><br>Este código vale por 2 minutos.</p></main>`,
+<p>No app <b>PRO2SIR</b>, toque no botão de QR code e aponte para este código.<br>A câmera do celular também funciona: toque no link que aparecer.</p>
+<p>PC: %s · PIN <b class="pin">%s</b><br>Este código vale por 2 minutos.</p></main>`,
 		base64.StdEncoding.EncodeToString(png), html.EscapeString(ip), pin)
-	p := filepath.Join(os.TempDir(), "gamebridge-pareamento.html")
+	p := filepath.Join(os.TempDir(), "pro2sir-pareamento.html")
 	return p, os.WriteFile(p, []byte(page), 0o600)
 }
 
