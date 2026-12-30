@@ -113,6 +113,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
     private VirtualController virtualController;
+    private GbTouchPad gbPad; // PRO2SIR on-screen controller (replaces Moonlight's while it is on)
 
     private PreferenceConfiguration prefConfig;
     private SharedPreferences tombstonePrefs;
@@ -455,7 +456,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             // of gamepads removed and replugged at runtime.
             gamepadMask = 1;
         }
-        if (prefConfig.onscreenController) {
+        if (prefConfig.onscreenController || prefConfig.gbTouchpad) {
             // If we're using OSC, always set at least gamepad 1.
             gamepadMask |= 1;
         }
@@ -522,7 +523,15 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         gbInitTouch();
 
-        if (prefConfig.onscreenController) {
+        // PRO2SIR on-screen controller; in "Desligado" it is only a small PRO2SIR button that opens the game menu
+        FrameLayout padRoot = (FrameLayout) streamView.getParent();
+        gbPad = new GbTouchPad(this, controllerHandler, prefConfig, getIntent().getBooleanExtra(EXTRA_GB_WATCH, false), this::gbShowGameMenu);
+        padRoot.addView(gbPad, padRoot.indexOfChild(streamView) + 1, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // shortcut: Moonlight's controller is only kept when ours starts "Desligado"; switching ours on mid-game
+        // doesn't hide it (it is an old advanced option, off by default)
+        if (prefConfig.onscreenController && !prefConfig.gbTouchpad) {
             // create virtual onscreen controller
             virtualController = new VirtualController(controllerHandler,
                     (FrameLayout)streamView.getParent(),
@@ -680,6 +689,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             if (virtualController != null) {
                 virtualController.hide();
             }
+            if (gbPad != null) {
+                gbPad.setVisibility(View.GONE);
+            }
 
             performanceOverlayView.setVisibility(View.GONE);
             notificationOverlayView.setVisibility(View.GONE);
@@ -699,6 +711,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
             if (virtualController != null) {
                 virtualController.show();
+            }
+            if (gbPad != null) {
+                gbPad.setVisibility(View.VISIBLE);
             }
 
             if (prefConfig.enablePerfOverlay) {
@@ -1368,6 +1383,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyDown(KeyEvent event) {
+        if (gbPad != null) gbPad.physicalKey(event.getDevice()); // auto: a controller button hides the screen one
         // PRO2SIR: the Guide/home button opens the game menu instead of going to the PC
         if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (event.getRepeatCount() == 0) gbShowGameMenu();
@@ -1869,6 +1885,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         int eventSource = event.getSource();
         int deviceSources = event.getDevice() != null ? event.getDevice().getSources() : 0;
         if ((eventSource & InputDevice.SOURCE_CLASS_JOYSTICK) != 0) {
+            if (gbPad != null) gbPad.physicalMotion(event);
             if (controllerHandler.handleMotionEvent(event)) {
                 return true;
             }
