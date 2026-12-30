@@ -972,7 +972,7 @@ const copyText = async (text, ok) => {
 };
 $("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
   const name = $("#inviteName").value.trim(), { url } = await api("/api/web/link", { Owner: false, Name: name });
-  inviteMsg = "Vem jogar no meu PC! Ligue um controle e toque aqui:\n" + url + "\n\nNo iPhone, abra no Safari. O convite é só seu: vale 24 horas e entra uma vez.";
+  inviteMsg = "Bora jogar no meu PC? É só tocar no link, de preferência com um controle ligado.\n\n" + url + "\n\nO convite é só seu: vale 24 horas e entra uma vez. No iPhone, abra no Safari.";
   $("#inviteState").textContent = "Convite copiado. Cole na conversa com " + (name || "a pessoa") + ".";
   $("#inviteBox").hidden = false;
   copyText(inviteMsg, "Convite copiado");
