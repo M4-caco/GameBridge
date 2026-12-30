@@ -1060,6 +1060,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        gbIdle.removeCallbacks(gbIdleEnd); // closed while away (e.g. a shortcut cleared the task): no late "inatividade"
         GbHistory.end(gbHistId);
         if (gbLoading != null) {
             gbLoading.dismiss();
@@ -1195,6 +1196,23 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         gbIdle.removeCallbacks(gbIdleEnd);
         gbAwaySince = 0;
         gbReopen(-1, 0, 0);
+    }
+
+    // Game is singleTask: a game picked while this one waits in the background (Configurações › Trocar de PC, or PiP)
+    // is handed to this one. Open that one instead (finish first, so a new Game starts).
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        gbAwaySince = 0;
+        gbIdle.removeCallbacks(gbIdleEnd);
+        displayedFailureDialog = true;
+        Runnable next = () -> gbIdle.post(() -> {
+            finish();
+            startActivity(intent);
+            overridePendingTransition(0, 0);
+        });
+        if (connecting || connected) stopConnection(next);
+        else next.run();
     }
 
     static final long GB_IDLE_MS = 10 * 60_000; // away longer than this: back to the games list (the game stays open on the PC)
@@ -2944,10 +2962,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         if (retry > 0) again.putExtra(GB_RETRY, retry);
         else again.removeExtra(GB_RETRY);
         displayedFailureDialog = true; // a planned stop: no "connection ended" message
+        // finish first: Game is singleTask, so starting it while this one still runs would only hand this one the intent
         Runnable reopen = () -> new Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            finish();
             startActivity(again);
             overridePendingTransition(0, 0);
-            finish();
         }, delayMs);
         if (connecting || connected) stopConnection(reopen);
         else reopen.run();
@@ -2996,7 +3015,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             if (keep != null) t.toggle("Manter monitor ligado", keep, "Ligado", "Desliga no jogo", on -> gbSetPc("keep", on)).icon(R.drawable.gb_i_monitor);
             t.show();
         }).icon(R.drawable.gb_i_monitor);
-        // the stream pauses while Configurações is open and comes back with what changed there
+        // the stream pauses while Configurações is open and comes back with what changed there (onStop keeps the
+        // session and onRestart reopens it; Game has no noHistory, which would end it as soon as a screen covers it)
         s.action("Mais…", "Barra, histórico e o resto", () -> startActivity(GbSettingsActivity.group(this, pcUuid,
                 getIntent().getStringExtra(EXTRA_HOST), GbSettingsActivity.PLAY))).icon(R.drawable.gb_i_cog);
         Integer away = gbHud != null ? gbHud.pcInt("awayMin") : null; // the PC mutes its sound and closes a game nobody plays
