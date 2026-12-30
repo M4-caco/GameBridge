@@ -100,7 +100,7 @@ jobs:
         run: go test .
 
       - name: Sintaxe do site
-        run: for f in ../site/*.js; do node --check "$f"; done && node ../site/test/adapt.test.mjs
+        run: for f in ../site/*.js; do node --input-type=module --check < "$f" || exit 1; done && node ../site/test/adapt.test.mjs # as a module: plain --check misses errors in files with import
 
       - name: Controle na tela do site (contas e toques num Chrome de verdade)
         run: |

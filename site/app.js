@@ -503,7 +503,7 @@ function overlay() {
   if (game && !live && pads().length && !$("#over").contains(document.activeElement)) $("#full").focus();
   $("#full b").textContent = game?.watch ? "Ver em tela cheia" : seen ? "Continuar jogando" : "Continuar em tela cheia";
   $("#ovQuality span").textContent = QUAL[using(game?.g, "q")] + " · " + using(game?.g, "fps") + " FPS"; $("#ovSound span").textContent = muted() ? "Mudo" : "Ligado";
-  $("#ovPad").hidden = !touch; $("#ovPad span").textContent = PADMODE[padMode()];
+  $("#ovPad").hidden = !touch; $("#ovPad span").textContent = PADMODE[readMode()];
   const m = game?.awayMin; // from the PC: the minutes a game nobody plays stays open (-1 = always); unknown on an old PC
   $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fica aberto, fecha sozinho em ${m} min` : m < 0 ? "Fica aberto no PC" : "Fica aberto no PC, sem som";
   $("#hud").hidden = !(game?.live && bar());
@@ -904,8 +904,7 @@ sound.muted = muted();
 // the controller on the screen reads these (gbPadMode, gbPadSize, gbPadAlpha = opacity of its pieces, in %)
 const PADMODE = { auto: "Automático", always: "Sempre", off: "Desligado" }, PADSIZE = { s: "Pequeno", m: "Médio", l: "Grande" };
 const PADALPHA = [["80", "Pouca"], ["60", "Média"], ["45", "Muita"], ["30", "Máxima"]];
-const padMode = () => valid("gbPadMode", PADMODE, localStorage.getItem("vpad") === "0" ? "off" : "auto");
-const setPadMode = m => { localStorage.setItem("gbPadMode", m); localStorage.setItem("vpad", m === "off" ? "0" : "1"); overlay(); }; // "vpad": the older name
+const setPadMode = m => { localStorage.setItem("gbPadMode", m); localStorage.setItem("vpad", m === "off" ? "0" : "1"); padPrefs(); overlay(); }; // "vpad": the older name
 // the real controller's own settings: dead zone and A with B swapped (the one on the screen has its own)
 let deadZone = +localStorage.getItem("gbDead") / 100 || 0, swapAB = localStorage.getItem("gbSwapAB") === "1";
 const fixed = [];
@@ -952,7 +951,7 @@ async function again(say = "Ajustando a imagem…") { // the picture, asked for 
 }
 const pickFormat = () => { localStorage.setItem("format", wide() ? "" : "wide"); return again(); };
 async function pickPadMode() {
-  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", Object.entries(PADMODE), padMode());
+  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", Object.entries(PADMODE), readMode());
   if (m) setPadMode(m);
 }
 $("#ovQuality").onclick = menuQuality; $("#ovSound").onclick = () => flip("mute", !muted()); $("#ovPad").onclick = pickPadMode;
@@ -1085,10 +1084,10 @@ const GROUPS = {
     row("image", "Ajuste automático", () => { localStorage.setItem("gbAdapt", localStorage.getItem("gbAdapt") === "0" ? "1" : "0"); if (game) game.adapt = null; }, { on: localStorage.getItem("gbAdapt") !== "0", sub: "Na Automática, baixa e volta a subir com a internet" }),
     row("full", "Formato", pickFormat, { value: FORMAT() })]],
   sound: ["sound", "Som", () => muted() ? "Mudo" : "Ligado", () => [row("sound", "Mudo", () => flip("mute", !muted()), { on: muted(), sub: "Só neste " + thing + "; o jogo segue com som" })]],
-  pad: ["pad", "Controles e toque", () => touch ? "Controle na tela " + PADMODE[padMode()].toLowerCase() : pads().length ? "Controle conectado" : "Sem controle", () => [
-    touch && row("pad", "Controle na tela", pickPadMode, { value: PADMODE[padMode()] }),
-    touch && row("pad", "Tamanho", async () => { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), valid("gbPadSize", PADSIZE, "m")); if (v) localStorage.setItem("gbPadSize", v); }, { value: PADSIZE[valid("gbPadSize", PADSIZE, "m")] }),
-    touch && row("pad", "Transparência", async () => { const v = await pick("Transparência do controle na tela", "", PADALPHA, localStorage.getItem("gbPadAlpha") || "60"); if (v) localStorage.setItem("gbPadAlpha", v); }, { value: (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1])[1] }),
+  pad: ["pad", "Controles e toque", () => touch ? "Controle na tela " + PADMODE[readMode()].toLowerCase() : pads().length ? "Controle conectado" : "Sem controle", () => [
+    touch && row("pad", "Controle na tela", pickPadMode, { value: PADMODE[readMode()] }),
+    touch && row("pad", "Tamanho", async () => { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), valid("gbPadSize", PADSIZE, "m")); if (v) { localStorage.setItem("gbPadSize", v); padPrefs(); } }, { value: PADSIZE[valid("gbPadSize", PADSIZE, "m")] }),
+    touch && row("pad", "Transparência", async () => { const v = await pick("Transparência do controle na tela", "", PADALPHA, localStorage.getItem("gbPadAlpha") || "60"); if (v) { localStorage.setItem("gbPadAlpha", v); padPrefs(); } }, { value: (PADALPHA.find(([k]) => k === localStorage.getItem("gbPadAlpha")) || PADALPHA[1])[1] }),
     row("pad", "Testar controle", () => $("#padTest").showModal(), { value: pads().length ? "Conectado" : "Não encontrado" }),
     row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
     row("pad", "Inverter A e B", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B trocados de lugar" }),
