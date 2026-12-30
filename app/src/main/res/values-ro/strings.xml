@@ -7,8 +7,6 @@
     <string name="scut_invalid_uuid">PC-ul este invalid</string>
     <string name="scut_invalid_app_id">Aplicația este invalidă</string>
     <!-- Help strings -->
-    <string name="help_loading_title">Ajutor</string>
-    <string name="help_loading_msg">Se încarcă pagina de ajutor…</string>
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Vezi lista de jocuri</string>
     <string name="pcview_menu_pair_pc">Împerechează PC-ul</string>

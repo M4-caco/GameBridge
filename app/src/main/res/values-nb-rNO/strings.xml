@@ -121,8 +121,6 @@
     <string name="pcview_menu_header_unknown">Oppdaterer</string>
     <string name="pcview_menu_header_offline">Frakoblet</string>
     <string name="pcview_menu_header_online">Tilkoblet</string>
-    <string name="help_loading_msg">Laster inn hjelpeside …</string>
-    <string name="help_loading_title">Hjelpeviser</string>
     <string name="scut_invalid_app_id">Angitt program er ikke gyldig</string>
     <string name="scut_invalid_uuid">Angitt PC er ikke gyldig</string>
     <string name="scut_pc_not_found">PC ikke funnet</string>

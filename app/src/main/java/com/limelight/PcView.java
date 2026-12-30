@@ -163,7 +163,6 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         // Setup the list view
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
-        ImageButton helpButton = findViewById(R.id.helpButton);
 
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
@@ -195,7 +194,6 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
         android.text.SpannableString brand = new android.text.SpannableString("PRO2SIR");
         brand.setSpan(new android.text.style.ForegroundColorSpan(GbSheet.ORANGE), 3, 4, 0);
         ((android.widget.TextView) findViewById(R.id.brandTitle)).setText(brand);
-        helpButton.setVisibility(View.GONE);
 
         getFragmentManager().beginTransaction()
             .replace(R.id.pcFragmentContainer, new AdapterFragment())

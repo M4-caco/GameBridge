@@ -5,8 +5,6 @@
     <string name="scut_pc_not_found">PC inte hittad</string>
     <string name="scut_invalid_uuid">Den angivna PC:n är inte giltig</string>
     <string name="scut_invalid_app_id">Angiven App är inte giltlig</string>
-    <string name="help_loading_title">Hjälpvisare</string>
-    <string name="help_loading_msg">Laddar hjälpsida…</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="pcview_menu_header_offline">Offline</string>
     <string name="pcview_menu_header_unknown">Uppdaterar</string>
@@ -168,12 +166,6 @@
     <string name="title_enable_perf_overlay">Visa prestandastatistik under ströming</string>
     <string name="summary_enable_perf_overlay">Visa information om strömningens duglighet i nutid medans du strömmar</string>
     <string name="summary_enable_post_stream_toast">Visa ett meddelande med information om latens när strömmen avslutas</string>
-    <string name="category_help">Hjälp</string>
-    <string name="title_setup_guide">Installationsguide</string>
-    <string name="title_troubleshooting">Vägledning för felsökning</string>
-    <string name="summary_troubleshooting">Visa gissningar för att utvärdera och åtgärda vanliga strömningsbeskymmer</string>
-    <string name="title_privacy_policy">Integritetspolicy</string>
-    <string name="summary_privacy_policy">Visa PRO2SIRs integritetspolicy</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
@@ -243,7 +235,6 @@
     <string name="summary_full_range">Detta kan leda till förlust av detalj i ljusa och mörka områden om enheten inte visar videoinnehåll med fullt omfång på rätt sätt.</string>
     <string name="fps_120">120 FPS</string>
     <string name="title_enable_post_stream_toast">Visa meddelande om latenstid efter strömning</string>
-    <string name="summary_setup_guide">Visa instruktioner om hur du utformar din speldator för strömning</string>
     <string name="resolution_1080p">1080p</string>
     <string name="fps_60">60 FPS</string>
     <string name="summary_frame_pacing">Ange hur du ska balansera videofördröjning och jämnhet</string>

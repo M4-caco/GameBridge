@@ -120,9 +120,6 @@
     <string name="title_enable_post_stream_toast">Wyświetlanie komunikatu o opóźnieniu po przesyłaniu strumieniowym</string>
     <string name="summary_full_range">Spowoduje to utratę szczegółów w jasnych i ciemnych obszarach, jeśli urządzenie nie wyświetla prawidłowo treści wideo w pełnym zakresie.</string>
     <string name="summary_enable_post_stream_toast">Wyświetlanie komunikatu informującego o opóźnieniu po zakończeniu strumienia</string>
-    <string name="title_setup_guide">Instrukcja konfiguracji</string>
-    <string name="title_privacy_policy">Polityka prywatności</string>
-    <string name="summary_privacy_policy">Zobacz politykę prywatności PRO2SIR</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_720p">720p</string>
     <string name="toast_controller_type_changed">Typ gamepada może zostać zmieniony z powodu emulacji czujnika ruchu</string>
@@ -184,7 +181,6 @@
     <string name="applist_menu_quit">Zakończenie sesji</string>
     <string name="title_seekbar_bitrate">Szybkość transmisji wideo</string>
     <string name="summary_checkbox_flip_face_buttons">Przełącza przyciski A/B i X/Y dla gamepadów i elementów sterujących na ekranie</string>
-    <string name="category_help">Pomoc</string>
     <string name="resolution_480p">480p</string>
     <string name="pair_pairing_msg">Wprowadź następujący kod PIN na komputerze docelowym:</string>
     <string name="pair_pairing_help">Jeśli na komputerze hosta działa PRO2SIR, przejdź do interfejsu użytkownika PRO2SIR aby wprowadzić kod PIN.</string>
@@ -203,7 +199,6 @@
     <string name="summary_checkbox_enable_pip">Umożliwia wyświetlanie strumienia (ale nie sterowanie nim) podczas pracy wielozadaniowej</string>
     <string name="title_checkbox_small_icon_mode">Używaj małe ramki</string>
     <string name="title_enable_perf_overlay">Wyświetlanie statystyk wydajności podczas przesyłania strumieniowego</string>
-    <string name="summary_troubleshooting">Zobacz wskazówki dotyczące diagnozowania i naprawiania typowych problemów z transmisją strumieniową</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
     <string name="audioconf_71surround">7.1 Surround Sound</string>
     <string name="videoformat_hevcalways">Preferowany HEVC</string>
@@ -220,11 +215,9 @@
     <string name="resolution_prefix_native_fullscreen">Natywny pełny ekran</string>
     <string name="resolution_prefix_native_portrait">(Portretowy)</string>
     <string name="resolution_1080p">1080p</string>
-    <string name="help_loading_msg">Ładowanie strony pomocy…</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="pcview_menu_header_offline">Offline</string>
     <string name="pcview_menu_app_list">Wyświetl wszystkie aplikacje</string>
-    <string name="help_loading_title">Przeglądarka pomocy</string>
     <string name="pcview_menu_pair_pc">Sparuj z PC</string>
     <string name="pcview_menu_unpair_pc">Rozparuj</string>
     <string name="pcview_menu_send_wol">Wyślij żądanie Wake-On-LAN</string>
@@ -266,10 +259,8 @@
     <string name="summary_checkbox_gamepad_motion_fallback">Używa wbudowanych czujników ruchu urządzenia, jeśli czujniki gamepada nie są obsługiwane przez podłączony gamepad lub wersję systemu Android.
 \nUwaga: Włączenie tej opcji może spowodować, że gamepad będzie wyświetlany na hoście jako kontroler PlayStation.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Może to sprawić, że akceleracja myszy będzie zachowywać się bardziej naturalnie podczas korzystania ze zdalnego pulpitu, ale jest niekompatybilna z wieloma grami.</string>
-    <string name="title_troubleshooting">Przewodnik rozwiązywania problemów</string>
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
     <string name="videoformat_auto">Automatycznie (zalecane)</string>
     <string name="videoformat_av1always">Preferowany AV1 (eksperymentalny)</string>
-    <string name="summary_setup_guide">Wyświetl instrukcje, jak skonfigurować komputer do gier do streamowania</string>
 </resources>

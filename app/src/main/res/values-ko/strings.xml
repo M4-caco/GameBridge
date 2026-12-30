@@ -4,8 +4,6 @@
     <string name="scut_deleted_pc">PC 삭제됨</string>
     <string name="scut_not_paired">PC와 페어링되지 않음</string>
     <!-- Help strings -->
-    <string name="help_loading_title">도움말 뷰어</string>
-    <string name="help_loading_msg">도움말 페이지 로딩중…</string>
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">모든 게임 보기</string>
     <string name="pcview_menu_pair_pc">PC와 페어링</string>
@@ -233,12 +231,6 @@
     <string name="fps_90">90 FPS</string>
     <string name="fps_120">120 FPS</string>
     <string name="audioconf_stereo">스트레오</string>
-    <string name="title_setup_guide">시작 가이드</string>
-    <string name="summary_setup_guide">스트리밍을 위해 게임 PC를 설정하는 방법 보기</string>
-    <string name="title_troubleshooting">문제 해결 가이드</string>
-    <string name="summary_troubleshooting">일반적인 스트리밍 문제 진단 및 해결을 위한 팁 보기</string>
-    <string name="title_privacy_policy">개인 정보 정책</string>
-    <string name="summary_privacy_policy">PRO2SIR의 개인 정보 보호 정책 보기</string>
     <string name="summary_frame_pacing">비디오 지연 시간과 부드러움의 균형을 맞추는 방법 설정</string>
     <string name="pacing_latency">최저 지연 시간 선호</string>
     <string name="pacing_balanced">균형</string>
@@ -252,7 +244,6 @@
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
     <string name="title_frame_pacing">비디오 프레임 처리방식</string>
     <string name="pacing_smoothness">가장 부드러운 비디오 선호(대기 시간이 크게 증가할 수 있음)</string>
-    <string name="category_help">도움말</string>
     <string name="resolution_prefix_native_landscape">(가로)</string>
     <string name="resolution_prefix_native_portrait">(세로)</string>
     <string name="title_checkbox_reduce_refresh_rate">주사율 감소 허용</string>

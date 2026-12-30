@@ -111,7 +111,6 @@
     <string name="scut_pc_not_found">PC niet gevonden</string>
     <string name="scut_invalid_uuid">Opgegeven PC is niet geldig</string>
     <string name="scut_invalid_app_id">Opgegeven App is niet geldig</string>
-    <string name="help_loading_msg">Hulppagina laden…</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="pcview_menu_header_offline">Offline</string>
     <string name="pcview_menu_header_unknown">Vernieuwen</string>
@@ -201,7 +200,6 @@
     <string name="title_checkbox_flip_face_buttons">Face-knoppen omdraaien</string>
     <string name="title_enable_post_stream_toast">Vertragingsbericht tonen na het streamen</string>
     <string name="summary_enable_post_stream_toast">Toon een informatiebericht van de vertraging na de stream beëindigd is</string>
-    <string name="help_loading_title">Hulpwijzer</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
     <string name="perf_overlay_renderingfps">Rendering framesnelheid: %1$.2f FPS</string>
     <string name="perf_overlay_netdrops">Frames overgeslagen door uw netwerkverbinding: %1$.2f%%</string>
@@ -213,8 +211,6 @@
     <string name="error_code_prefix">Fout­code:</string>
     <string name="resolution_prefix_native_portrait">(portret)</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
-    <string name="title_troubleshooting">Handleiding voor probleemoplossing</string>
-    <string name="title_privacy_policy">Privacybeleid</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_720p">720p</string>
     <string name="resolution_1080p">1080p</string>
@@ -229,8 +225,6 @@
     <string name="pacing_balanced">Gebalanceerd</string>
     <string name="resolution_480p">480p</string>
     <string name="audioconf_stereo">Stereo</string>
-    <string name="title_setup_guide">Installatiehandleiding</string>
-    <string name="category_help">Hulp</string>
     <string name="fps_60">60 FPS</string>
     <string name="resolution_prefix_native_landscape">(landschap)</string>
     <string name="fps_suffix_fps">FPS</string>
@@ -245,7 +239,6 @@
     <string name="pcview_menu_eol">NVIDIA GameStream - Beëindiging van service</string>
     <string name="title_native_fps_dialog">Oorspronkelijke FPS-waarschuwing</string>
     <string name="title_frame_pacing">Video­frame­tempo</string>
-    <string name="summary_privacy_policy">Bekijk het privacybeleid van PRO2SIR</string>
     <string name="frame_conversion_error">De host-PC meldde een fatale videocoderingsfout.\n\nProbeer de HDR-modus uit te schakelen, de streamingresolutie te wijzigen of de schermresolutie van uw host-PC te wijzigen.</string>
     <string name="perf_overlay_hostprocessinglatency">Hostverwerkingsvertraging min/max/gemiddeld: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="title_checkbox_enable_audiofx">Systeem-equalizerondersteuning inschakelen</string>
@@ -264,8 +257,6 @@
     <string name="summary_checkbox_reduce_refresh_rate">Lagere vernieuwingsfrequenties van het scherm kunnen energie besparen, maar dit kan wel wat extra videovertraging opleveren</string>
     <string name="title_full_range">Video met volledig bereik forceren (Experimenteel)</string>
     <string name="summary_full_range">Dit leidt tot verlies van details in lichte en donkere gebieden als uw apparaat het volledige bereik van de video-inhoud niet goed weergeeft.</string>
-    <string name="summary_setup_guide">Bekijk instructies over hoe u uw gaming-PC instelt voor streaming</string>
-    <string name="summary_troubleshooting">Bekijk tips voor het diagnosticeren en oplossen van veelvoorkomende streamingproblemen</string>
     <string name="toast_controller_type_changed">Het type gamepad kan worden gewijzigd vanwege de emulatie van bewegingssensoren</string>
     <string name="summary_frame_pacing">Geef aan hoe u de videovertraging en vloeiend beeld wil balanceren</string>
     <string name="pacing_smoothness">Geef de voorkeur aan het meest vloeiende beeld (kan de vertraging aanzienlijk verhogen)</string>

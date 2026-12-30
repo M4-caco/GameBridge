@@ -7,8 +7,6 @@
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC fornecido não é válido</string>
     <string name="scut_invalid_app_id">A aplicação fornecida não é válida</string>
-    <string name="help_loading_title">Vizualizador da Ajuda</string>
-    <string name="help_loading_msg">Carregando a página de ajuda…</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="pcview_menu_header_offline">Offline</string>
     <string name="pcview_menu_app_list">Veja todas as aplicações</string>
@@ -117,8 +115,6 @@
     <string name="title_disable_frame_drop">Nunca dropar quadros</string>
     <string name="summary_enable_perf_overlay">Exibe informações de performance em tempo real durante a transmissão</string>
     <string name="title_enable_post_stream_toast">Mostrar aviso de latência após terminar a transmissão</string>
-    <string name="title_troubleshooting">Guia de solução de problemas</string>
-    <string name="summary_troubleshooting">Veja dicas para diagnosticar e corrigir problemas comuns de streaming</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_1080p">1080p</string>
     <string name="fps_60">60 FPS</string>
@@ -223,7 +219,6 @@
     <string name="error_pc_offline">Esse computador está indisponível</string>
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie a app..</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>
-    <string name="title_setup_guide">Guia de configuração</string>
     <string name="title_full_range">Forçar vídeo de gama completa de cores (Experimental)</string>
     <string name="conn_establishing_title">Estabelecendo Conexão</string>
     <string name="conn_establishing_msg">Iniciando a conexão</string>
@@ -233,8 +228,6 @@
     <string name="title_checkbox_xb1_driver">Driver de gamepad USB Xbox 360/One</string>
     <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
-    <string name="category_help">Ajuda</string>
-    <string name="summary_setup_guide">Veja instruções sobre como configurar o seu PC para streaming</string>
     <string name="resolution_1440p">1440p</string>
     <string name="resolution_4k">4K</string>
     <string name="fps_30">30 FPS</string>
@@ -242,8 +235,6 @@
     <string name="title_checkbox_mouse_nav_buttons">Ativar os botões de voltar e avançar do rato</string>
     <string name="summary_checkbox_mouse_nav_buttons">Ativar esta opção pode bugar o clique com o botão direito em alguns aparelhos com bugs</string>
     <string name="title_checkbox_flip_face_buttons">Inverter botões</string>
-    <string name="title_privacy_policy">Política de privacidade</string>
-    <string name="summary_privacy_policy">Veja a política de privacidade do PRO2SIR</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
     <string name="summary_frame_pacing">Especifique o equilíbrio entre latência e suavidade do vídeo</string>

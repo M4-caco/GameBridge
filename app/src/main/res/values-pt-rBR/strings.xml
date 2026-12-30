@@ -56,8 +56,6 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="fps_90">90 FPS</string>
     <string name="scut_deleted_pc">PC deletado</string>
     <string name="scut_not_paired">PC não pareado</string>
-    <string name="help_loading_title">Ver Ajuda</string>
-    <string name="help_loading_msg">Carregando página de ajuda…</string>
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC informado não é válido</string>
     <string name="scut_invalid_app_id">O aplicativo informado não é válido</string>
@@ -218,14 +216,7 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="title_enable_post_stream_toast">Mostrar aviso de latência após terminar a transmissão</string>
     <string name="summary_enable_perf_overlay">Exibe informações de performance em tempo real durante a transmissão</string>
     <string name="title_enable_perf_overlay">Mostrar status de performance durante a transmissão</string>
-    <string name="category_help">Ajuda</string>
-    <string name="title_troubleshooting">Guia de solução de problemas</string>
-    <string name="title_setup_guide">Guia de configuração</string>
-    <string name="summary_setup_guide">Veja instruções sobre como configurar seu PC para streaming</string>
-    <string name="summary_troubleshooting">Veja dicas para diagnosticar e corrigir problemas comuns de streaming</string>
-    <string name="title_privacy_policy">Política de privacidade</string>
     <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do mouse para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
-    <string name="summary_privacy_policy">Veja a política de privacidade do PRO2SIR</string>
     <string name="pacing_balanced_alt">Equilibrado com limite de FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alguns jogos podem impor uma zona morta maior do que o PRO2SIR está configurado para usar.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de mouse para área de trabalho remota</string>

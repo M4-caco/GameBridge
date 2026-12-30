@@ -3,8 +3,6 @@
     <string name="scut_not_paired">Komputer tidak terpasang</string>
     <string name="scut_pc_not_found">Komputer tidak ditemukan</string>
     <string name="scut_invalid_uuid">Komputer yang diberikan tidak valid</string>
-    <string name="help_loading_title">Lihat bantuan</string>
-    <string name="help_loading_msg">Memuat laman bantuan…</string>
     <string name="pcview_menu_header_online">Tersedia</string>
     <string name="pcview_menu_header_offline">Tidak tersedia</string>
     <string name="pcview_menu_header_unknown">Memuat ulang</string>

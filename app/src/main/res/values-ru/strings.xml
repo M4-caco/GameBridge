@@ -122,8 +122,6 @@
     <string name="dialog_title_osc_opacity">Изменить прозрачность</string>
     <string name="scut_deleted_pc">ПК удалён</string>
     <string name="scut_not_paired">ПК не сопряжён</string>
-    <string name="help_loading_title">Просмотр помощи</string>
-    <string name="help_loading_msg">Загрузка страницы помощи…</string>
     <string name="pair_already_in_progress">Сопряжение уже в процессе</string>
     <string name="help">Помощь</string>
     <string name="applist_connect_msg">Подключение к ПК…</string>
@@ -231,17 +229,10 @@
 \n
 \nПопробуйте выключить HDR, изменить разрешение стрима или разрешение экрана на хост-ПК.</string>
     <string name="summary_checkbox_enable_audiofx">Позволяет работать аудио эффектам во время стрима, но может увеличить задержку звука</string>
-    <string name="title_setup_guide">Инструкция по настройке</string>
-    <string name="summary_setup_guide">Посмотреть инструкцию о том как настроить ваш ПК для стриминга</string>
-    <string name="title_troubleshooting">Руководство по устранению неполадок</string>
     <string name="summary_frame_pacing">Укажите, как сбалансировать задержку и плавность видеосигнала</string>
-    <string name="summary_privacy_policy">Посмотреть политику конфиденциальности PRO2SIR</string>
-    <string name="title_privacy_policy">Политика конфиденциальности</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_1080p">1080p</string>
     <string name="resolution_1440p">1440p</string>
-    <string name="summary_troubleshooting">Посмотрите советы по обнаружению и устранению проблем</string>
-    <string name="category_help">Помощь</string>
     <string name="resolution_720p">720p</string>
     <string name="resolution_prefix_native_portrait">(Портретный)</string>
     <string name="summary_seekbar_deadzone">Некоторые игры могут принудительно увеличить мёртвую зону вместо указанной в PRO2SIR.</string>

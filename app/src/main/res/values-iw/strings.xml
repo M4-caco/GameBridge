@@ -2,7 +2,6 @@
 <resources>
     <string name="scut_deleted_pc">מחשב נמחק</string>
     <string name="scut_not_paired">מחשב לא מצורף</string>
-    <string name="help_loading_msg">טוען עמוד עזרה…</string>
     <string name="pcview_menu_header_online">פעיל</string>
     <string name="pcview_menu_unpair_pc">הסר אימות</string>
     <string name="pcview_menu_details">הראה פרטים</string>
@@ -11,7 +10,6 @@
 \nהמתן כמה שניות…</string>
     <string name="wol_no_mac">לא מצליח להעיר את המחשב, אין כתובת MAC</string>
     <string name="scut_pc_not_found">מחשב לא נמצא</string>
-    <string name="help_loading_title">עזרה</string>
     <string name="scut_invalid_uuid">המחשב אינו תואם</string>
     <string name="scut_invalid_app_id">האפליקציה אינה מתאימה</string>
     <string name="pcview_menu_header_offline">כבוי</string>

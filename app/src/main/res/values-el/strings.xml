@@ -7,8 +7,6 @@
 \nΕάν προσπαθείτε να κάνετε streaming μέσω του Διαδικτύου, εγκαταστήστε το PRO2SIR Internet Hosting Tool στον υπολογιστή σας και εκτελέστε το συμπεριλαμβανόμενο Internet Streaming Tester για να ελέγξετε τη σύνδεση του υπολογιστή σας στο Διαδίκτυο.</string>
     <string name="error_manager_not_running">Η υπηρεσία ComputerManager δεν εκτελείται. Περιμένετε μερικά δευτερόλεπτα ή επανεκκινήστε την εφαρμογή.</string>
     <string name="message_decoding_error">Το PRO2SIR κατέρρευσε λόγω ασυμβατότητας με τον αποκωδικοποιητή βίντεο αυτής της συσκευής. Βεβαιωθείτε ότι το GeForce Experience έχει ενημερωθεί στην τελευταία έκδοση στον υπολογιστή σας. Δοκιμάστε να προσαρμόσετε τις ρυθμίσεις ροής, εάν οι καταρρεύσεις συνεχίζονται.</string>
-    <string name="help_loading_title">Πρόγραμμα προβολής βοήθειας</string>
-    <string name="help_loading_msg">Φόρτωση σελίδας βοήθειας…</string>
     <string name="pcview_menu_header_online">Σε σύνδεση</string>
     <string name="pcview_menu_header_unknown">Ανανέωση</string>
     <string name="pcview_menu_app_list">Προβολή όλων των εφαρμογών</string>

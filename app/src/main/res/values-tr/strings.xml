@@ -34,8 +34,6 @@
     <string name="scut_pc_not_found">PC bulunamadı</string>
     <string name="scut_not_paired">PC eşleştirilmedi</string>
     <string name="scut_deleted_pc">PC silindi</string>
-    <string name="help_loading_msg">Yardım sayfası yükleniyor…</string>
-    <string name="help_loading_title">Yardım</string>
     <string name="scut_invalid_app_id">Tanımlanmış uygulama geçerli değil</string>
     <string name="scut_invalid_uuid">Tanımlanmış bilgisayar geçerli değil</string>
     <string name="nettest_text_waiting">PRO2SIR, gerekli bağlantı noktalarının engellenmediğini belirlemek için ağ bağlantınızı test ediyor.
@@ -221,17 +219,10 @@
     <string name="title_enable_hdr">HDR etkinleştir (Deneysel)</string>
     <string name="title_full_range">Tam aralıklı videoyu zorla (Deneysel)</string>
     <string name="summary_full_range">Cihazınız tam kapsamlı video içeriğini düzgün şekilde görüntülemiyorsa, bu durum aydınlık ve karanlık alanlarda ayrıntı kaybına neden olacaktır.</string>
-    <string name="title_setup_guide">Kurulum rehberi</string>
     <string name="title_enable_post_stream_toast">Akıştan sonra gecikme mesajını göster</string>
-    <string name="category_help">Yardım</string>
     <string name="summary_enable_post_stream_toast">Akış sona erdikten sonra bir gecikme bilgi mesajı görüntüle</string>
-    <string name="summary_setup_guide">Oyun bilgisayarınızı akış için nasıl ayarlayacağınıza ilişkin talimatları görüntüleyin</string>
-    <string name="title_troubleshooting">Sorun giderme kılavuzu</string>
-    <string name="title_privacy_policy">Gizlilik politikası</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_1080p">1080p</string>
-    <string name="summary_troubleshooting">Yaygın akış sorunlarını teşhis etmeye ve düzeltmeye yönelik ipuçlarını görüntüle</string>
-    <string name="summary_privacy_policy">PRO2SIR gizlilik politikasını görüntüleyin</string>
     <string name="toast_controller_type_changed">Hareket sensörü taklidi nedeniyle oyun kumandası türü değiştirilebilir</string>
     <string name="audioconf_51surround">5.1 Surround Ses</string>
     <string name="audioconf_71surround">7.1 Surround Ses</string>

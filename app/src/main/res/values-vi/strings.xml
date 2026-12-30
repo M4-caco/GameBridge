@@ -197,8 +197,6 @@
     <string name="pcview_menu_header_unknown">Đang làm mới</string>
     <string name="pcview_menu_header_offline">Ngoại tuyến</string>
     <string name="pcview_menu_header_online">Trực tuyến</string>
-    <string name="help_loading_msg">Đang tải trang trợ giúp…</string>
-    <string name="help_loading_title">Trình xem trợ giúp</string>
     <string name="scut_invalid_app_id">Ứng dụng được cung cấp không hợp lệ</string>
     <string name="scut_invalid_uuid">PC được cung cấp không hợp lệ</string>
     <string name="scut_pc_not_found">Không tìm thấy PC</string>
