@@ -340,7 +340,7 @@ public class GbSettingsActivity extends Activity {
                 choice("Formato", "16:9: a imagem inteira, com faixas pretas nos lados. Tela inteira: estica para ocupar a tela toda.",
                         new String[]{"16:9", "Tela inteira"}, new String[]{"0", "1"}, prefs.getBoolean(STRETCH, false) ? 1 : 0,
                         v -> prefs.edit().putBoolean(STRETCH, v.equals("1")).apply());
-                note("Vale a partir do próximo jogo que você abrir. Durante o jogo, o menu do jogo (Voltar, Guide ou segure Select) muda a Qualidade na hora. Um jogo com perfil próprio (Y no jogo → Perfil deste jogo) usa o perfil no lugar destas.");
+                note("Vale a partir do próximo jogo que você abrir. Durante o jogo, o menu do jogo (o botão PRO2SIR da tela, Voltar, Guide ou segure Select) muda a Qualidade na hora. Um jogo com perfil próprio (Y no jogo → Perfil deste jogo) usa o perfil no lugar destas.");
                 break;
             }
             case SOUND: {
@@ -358,7 +358,7 @@ public class GbSettingsActivity extends Activity {
                         v -> prefs.edit().putString(Game.GB_TOUCH, v).apply());
                 info("Teclado", "Toque com 3 dedos");
                 section("Controle na tela");
-                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. Também muda no menu do jogo.",
+                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. O botão PRO2SIR, embaixo no meio, abre o menu do jogo (também com o controle na tela desligado), e lá isto também muda.",
                         PAD_MODE_LABEL, PAD_MODES, java.util.Arrays.asList(PAD_MODES).indexOf(prefs.getString(PAD_MODE, "auto")),
                         v -> prefs.edit().putString(PAD_MODE, v).apply());
                 choice("Tamanho", null, PAD_SIZE_LABEL, PAD_SIZES,
@@ -386,7 +386,8 @@ public class GbSettingsActivity extends Activity {
                 info("Configurações", "Start (☰) ou engrenagem");
                 info("Área de trabalho do PC", "X");
                 info("Fechar o jogo aberto", "Select (View)");
-                info("Menu durante o jogo", "Voltar, Guide ou segure Select");
+                info("Menu durante o jogo", "Botão PRO2SIR da tela, Voltar, Guide ou segure Select");
+                info("Botão Xbox no PC", "Segure o Guide");
                 info("Teclado durante o jogo", "Toque com 3 dedos");
                 break;
             }
@@ -418,7 +419,7 @@ public class GbSettingsActivity extends Activity {
                             }));
                 }
                 section("Fora de casa");
-                note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, na página Celular → Jogar fora de casa.");
+                note("Fora de casa o app procura o PC pela internet sozinho, usando o endereço que aprende quando você abre o PRO2SIR em casa. Se ainda não deu tempo de aprender, digite aqui o endereço que aparece no PRO2SIR do PC, em Aparelhos e convidados → Jogar fora de casa.");
                 field("Endereço da sua casa", "ex.: 189.45.10.22", prefs.getString(REMOTE_ADDR, ""),
                         v -> prefs.edit().putString(REMOTE_ADDR, v).apply());
                 note("Depois de salvar, volte para a tela inicial: o app tenta esse endereço quando não acha o PC na rede.");

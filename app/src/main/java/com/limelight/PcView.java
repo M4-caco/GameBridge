@@ -167,7 +167,7 @@ public class PcView extends Activity implements AdapterFragmentCallbacks {
             public void onClick(View v) {
                 new IntentIntegrator(PcView.this)
                         .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                        .setPrompt("No PC: PRO2SIR › Início › Gerar QR code")
+                        .setPrompt("No PC: PRO2SIR › Início › Conectar um aparelho › Android")
                         .setBeepEnabled(false)
                         .setOrientationLocked(false)
                         .initiateScan();
