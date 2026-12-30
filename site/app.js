@@ -619,14 +619,14 @@ function onFocus(on, asked) { // someone at the PC clicked another window: many 
 const showAway = () => $("#away").hidden = !(game?.away && game.live && !game.held && stage.classList.contains("live"));
 let askedAt = 0;
 function askFocus() { // also from the controller's A: on the iPhone's own full screen nothing of the page shows
-  if (!game?.away || performance.now() - askedAt < 1000) return;
+  if (!game?.away || performance.now() - askedAt < 1500) return; // the PC takes one a second, after the last one ended
   askedAt = performance.now(); $("#awaySub").textContent = "Voltando…"; conn?.send({ t: "focus" });
 }
 $("#away").onclick = askFocus;
 function onEnded(msg) { if (game) { leave(); if (msg) toast(msg); } }
 function onLost() { const was = game; if (was) leave(true); toast("A conexão com o PC caiu."); start(); }
 
-video.onclick = () => { sound.play().catch(() => {}); if (!padOnScreen()) openMenu(); }; // sound may need a click first
+video.onclick = () => { sound.play().catch(() => {}); if (!padOnScreen() || game?.away) openMenu(); }; // away: the warning covers the screen's controller, the strip above it still opens the menu // sound may need a click first
 $("#over").onclick = e => { if (e.target.id === "over" && (inFull() || app || game?.watch || game?.inline)) { menu = false; overlay(); } };
 $("#full").onclick = goFull; $("#leave").onclick = () => leave(); $("#end").onclick = () => endGame(game.name);
 video.addEventListener("pause", () => { if (game) video.play().catch(() => {}); }); // the iPhone's player has a pause button; a game doesn't stop
