@@ -529,7 +529,7 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 		t.Errorf("she must be able to change games, open now: %q", n)
 	}
 	o = run("http://localhost:8099/", "bia", "end:Jogo Teste")
-	if n := open(); !strings.Contains(o, "OPEN Encerrar Jogo Teste") || !strings.Contains(o, "ENDED 0") || n != "" {
+	if n := open(); !strings.Contains(o, "OPEN Fechar Jogo Teste") || !strings.Contains(o, "ENDED 0") || n != "" {
 		t.Errorf("the game must close on the PC, open now: %q", n)
 	}
 	// a launcher that opens the game from somewhere else, with another name, on the owner's screen
