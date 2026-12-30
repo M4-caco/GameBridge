@@ -567,6 +567,17 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			}
 		case "play":
 			err = s.play(d, r.Play)
+		case "focus": // a tap on the phone: the game gets the focus back from whatever was clicked on the PC
+			s.mu.Lock()
+			st, _ := s.stream.(*gameStream)
+			s.mu.Unlock()
+			if st != nil && st.game != nil {
+				go func() {
+					if asked, on := st.game.giveFocus(); asked {
+						s.send(map[string]any{"t": "focus", "on": on, "asked": true})
+					}
+				}()
+			}
 		case "stop":
 			s.stop()
 		case "close":

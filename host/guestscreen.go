@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gamebridge/host/gamestream"
@@ -63,6 +64,9 @@ type openGame struct {
 	mu   sync.Mutex
 	pids map[uint32]bool
 	seen time.Time // last time one of them was running
+	last uintptr   // its window last seen on the game screen
+
+	asking atomic.Bool // the phone's last tap is still being done
 }
 
 var browsers = []string{"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
@@ -263,6 +267,77 @@ func (g *openGame) focus(stop <-chan struct{}) {
 			}
 			tries[w.ID]++
 			log.Printf("jogo: dando o foco a %s (%d): %v", exeName(w.Exe), tries[w.ID], focusWindow(w.ID))
+		}
+	}
+}
+
+// front is the game's window on the game screen and whether it has the focus now; nil before it shows up.
+func (g *openGame) front() (w *window, focused bool) {
+	fg := foregroundPID() // 0: the lock screen or a permission prompt, which nothing can take the focus from
+	for _, d := range displays() {
+		if !d.Virtual {
+			continue
+		}
+		l := g.look(d.Rect, windowsOpen())
+		if w = l.Top; w == nil {
+			w = l.Fit
+		}
+		if w != nil {
+			g.mu.Lock()
+			g.last, focused = w.ID, fg == 0 || g.pids[fg]
+			g.mu.Unlock()
+			return w, focused
+		}
+	}
+	g.mu.Lock()
+	last := g.last
+	g.mu.Unlock()
+	if last != 0 && minimized(last) { // a full-screen game often minimizes when it loses the focus
+		return &window{ID: last}, fg == 0
+	}
+	return nil, false
+}
+
+// giveFocus is the phone asking for the focus back, after someone at the PC clicked another window. asked is false
+// for a tap while the one before is still being done; focused is how it ended.
+func (g *openGame) giveFocus() (asked, focused bool) {
+	if !g.asking.CompareAndSwap(false, true) {
+		return false, false
+	}
+	defer time.AfterFunc(time.Second, func() { g.asking.Store(false) }) // at most one a second, however fast the taps
+	w, focused := g.front()
+	if w == nil || focused {
+		return true, true
+	}
+	log.Printf("jogo: o celular pediu o foco para %s: %v", exeName(w.Exe), focusWindow(w.ID))
+	time.Sleep(300 * time.Millisecond)
+	_, focused = g.front()
+	return true, focused
+}
+
+// watchFocus tells the phone when the game loses the focus and when it gets it back, so it can offer a tap to give it
+// back. Lost only counts on the second look in a row (an Alt+Tab or the game's own first moments aren't worth a
+// warning), and is told again every 10 looks, in case the phone missed it.
+func watchFocus(stop <-chan struct{}, every time.Duration, look func() (seen, focused bool), tell func(focused bool)) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	last, off := true, 0
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		}
+		seen, focused := look()
+		if !seen || focused { // before the game shows up there is nothing to give the focus to
+			off = 0
+			if !last {
+				last = true
+				tell(true)
+			}
+		} else if off++; off%10 == 2 {
+			last = false
+			tell(false)
 		}
 	}
 }
