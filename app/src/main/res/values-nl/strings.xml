@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Alle apps bekijken</string>
-    <string name="pcview_menu_pair_pc">Koppelen met PC</string>
     <string name="pcview_menu_unpair_pc">Ontkoppelen</string>
-    <string name="pcview_menu_send_wol">Wake-on-LAN-verzoek sturen</string>
-    <string name="pcview_menu_delete_pc">PC verwijderen</string>
     <!-- Pair messages -->
     <string name="pairing">Koppelen…</string>
     <string name="pair_pc_offline">Computer is onbereikbaar</string>
@@ -23,10 +19,6 @@
   </string>
     <string name="wol_fail">Wake-On-LAN packets versturen mislukt</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Ontkoppelen…</string>
-    <string name="unpair_success">Ontkoppeling succesvol</string>
-    <string name="unpair_fail">Ontkoppeling mislukt</string>
-    <string name="unpair_error">Apparaat niet gekoppeld</string>
     <!-- Errors -->
     <string name="error_pc_offline">Computer is offline</string>
     <string name="error_manager_not_running">De ComputerManager service is niet gestart. Wacht een ogenblik of herstart de app.</string>
@@ -111,11 +103,6 @@
     <string name="scut_pc_not_found">PC niet gevonden</string>
     <string name="scut_invalid_uuid">Opgegeven PC is niet geldig</string>
     <string name="scut_invalid_app_id">Opgegeven App is niet geldig</string>
-    <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_header_unknown">Vernieuwen</string>
-    <string name="pcview_menu_test_network">Test netwerkverbinding</string>
-    <string name="pcview_menu_details">Details bekijken</string>
     <string name="nettest_title_waiting">Netwerk­verbinding testen</string>
     <string name="nettest_text_waiting">PRO2SIR test uw netwerkverbinding om te bepalen of er vereiste poorten geblokkeerd zijn.\n\nDit kan enkele seconden duren…</string>
     <string name="nettest_title_done">Netwerktest voltooid</string>
@@ -236,7 +223,6 @@
     <string name="analogscroll_right">Rechter analoge stick</string>
     <string name="analogscroll_left">Linker analoge stick</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream - Beëindiging van service</string>
     <string name="title_native_fps_dialog">Oorspronkelijke FPS-waarschuwing</string>
     <string name="title_frame_pacing">Video­frame­tempo</string>
     <string name="frame_conversion_error">De host-PC meldde een fatale videocoderingsfout.\n\nProbeer de HDR-modus uit te schakelen, de streamingresolutie te wijzigen of de schermresolutie van uw host-PC te wijzigen.</string>

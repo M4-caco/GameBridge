@@ -14,23 +14,13 @@
     <string name="title_checkbox_host_audio">Sesleri bilgisayarda oynat</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="error_pc_offline">Bilgisayar çevrimdışı</string>
-    <string name="unpair_success">Eşleştirme başarıyla kaldırıldı</string>
-    <string name="unpairing">Eşleştirme kaldırılıyor…</string>
     <string name="pair_fail">Eşleştirme başarısız</string>
     <string name="pair_incorrect_pin">Yanlış PIN</string>
     <string name="pair_pairing_title">Eşleştiriliyor</string>
     <string name="pair_pc_offline">Bilgisayar çevrimdışı</string>
     <string name="pairing">Eşleştiriliyor…</string>
     <string name="nettest_title_waiting">Ağ Bağlantısı Test Ediliyor</string>
-    <string name="pcview_menu_details">Ayrıntıları Görüntüle</string>
-    <string name="pcview_menu_test_network">Ağ Bağlantısını Test Et</string>
-    <string name="pcview_menu_delete_pc">PC\'yi sil</string>
     <string name="pcview_menu_unpair_pc">Eşleşmeyi kaldır</string>
-    <string name="pcview_menu_pair_pc">PC ile eşle</string>
-    <string name="pcview_menu_app_list">Bütün Uygulamaları Göster</string>
-    <string name="pcview_menu_header_unknown">Yenileniyor</string>
-    <string name="pcview_menu_header_offline">Çevrimdışı</string>
-    <string name="pcview_menu_header_online">Çevrimiçi</string>
     <string name="scut_pc_not_found">PC bulunamadı</string>
     <string name="scut_not_paired">PC eşleştirilmedi</string>
     <string name="scut_deleted_pc">PC silindi</string>
@@ -54,8 +44,6 @@
     <string name="wol_waking_pc">Bilgisayar uyandırılıyor…</string>
     <string name="wol_fail">Yerel Ağda Uyandırma paketleri gönderilemedi</string>
     <string name="wol_waking_msg">Bilgisayarınızın uyanması birkaç saniye sürebilir. Eğer uyanmazsa, Yerel Ağda Uyandırma için doğru şekilde yapılandırıldığından emin olun.</string>
-    <string name="unpair_fail">Eşleşme kaldırılamadı</string>
-    <string name="unpair_error">Cihaz eşleştirilmedi</string>
     <string name="nettest_text_success">Ağınız PRO2SIR\'ı engelliyor gibi görünmüyor. Bağlanmakta hala sorun yaşıyorsanız, bilgisayarınızın güvenlik duvarı ayarlarını kontrol edin.
 \n
 \nİnternet üzerinden yayın yapmaya çalışıyorsanız, PRO2SIR İnternet Barındırma Aracını bilgisayarınıza yükleyin ve bilgisayarınızın internet bağlantısını kontrol etmek için birlikte verilen İnternet Akış Test Cihazını çalıştırın.</string>
@@ -127,7 +115,6 @@
     <string name="conn_metered">Uyarı: Aktif ağ bağlantınız ölçülüdür!</string>
     <string name="conn_client_latency">Ortalama kare kod çözme gecikmesi:</string>
     <string name="conn_client_latency_hw">donanım kod çözücü gecikmesi:</string>
-    <string name="pcview_menu_send_wol">Yerel ağdan uyandırma isteği gönder</string>
     <string name="applist_refresh_msg">Uygulamalar yenileniyor…</string>
     <string name="applist_refresh_error_title">Hata</string>
     <string name="title_add_pc">Bilgisayarı manuel olarak Ekle</string>
@@ -254,7 +241,6 @@
     <string name="resolution_prefix_native_portrait">(Portre)</string>
     <string name="summary_disable_frame_drop">Bazı cihazlarda mikro kekemeliği azaltabilir ancak gecikmeyi artırabilir</string>
     <string name="resolution_360p">360p</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream Hizmet Şartları</string>
     <string name="resolution_720p">720p</string>
     <string name="fps_30">30 FPS</string>
     <string name="summary_checkbox_enable_audiofx">Ses efektlerinin akış sırasında çalışmasına izin verir ancak ses gecikmesini artırabilir</string>

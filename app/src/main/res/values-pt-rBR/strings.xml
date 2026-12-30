@@ -7,8 +7,6 @@
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
     <string name="summary_unlock_fps">Transmitir a 90 ou 120 FPS pode reduzir a latência em dispositivos de última geração, mas pode causar atraso ou instabilidade em dispositivos que não suportam</string>
     <string name="summary_checkbox_vibrate_osc">Vibra seu dispositivo para emular rumble nos controles de tela</string>
-    <string name="pcview_menu_header_offline">Indisponível</string>
-    <string name="pcview_menu_header_unknown">Atualizando</string>
     <string name="pacing_smoothness">Preferir vídeo mais suave (pode aumentar significativamente a latência)</string>
     <string name="summary_frame_pacing">Especifique o equilíbrio entre latência e suavidade do vídeo</string>
     <string name="title_checkbox_disable_warnings">Desabilitar mensagens de alerta</string>
@@ -59,16 +57,9 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC informado não é válido</string>
     <string name="scut_invalid_app_id">O aplicativo informado não é válido</string>
-    <string name="pcview_menu_header_online">Disponível</string>
-    <string name="pcview_menu_app_list">Ver Todos os Jogos</string>
     <string name="pcview_menu_unpair_pc">Desparear</string>
-    <string name="pcview_menu_delete_pc">Deletar PC</string>
-    <string name="pcview_menu_test_network">Testar Conexão com a Internet</string>
-    <string name="pcview_menu_details">Ver Detalhes</string>
     <string name="nettest_title_waiting">Testando a Conexão com a Internet</string>
     <string name="nettest_title_done">Teste de Internet Completo</string>
-    <string name="pcview_menu_pair_pc">Parear com o PC</string>
-    <string name="pcview_menu_send_wol">Enviar Wake-On-LAN</string>
     <string name="nettest_text_waiting">O PRO2SIR está testando a sua conexão de internet para determinar se alguma das portas requeridas estão bloqueadas.\n\nIsso pode levar alguns segundos…</string>
     <string name="nettest_text_inconclusive">O teste de rede não pôde ser executado porque nenhum dos servidores de teste de conexão do PRO2SIR estava acessível. Verifique sua conexão com a Internet ou tente novamente mais tarde.</string>
     <string name="nettest_text_failure">A conexão de rede atual do seu dispositivo parece estar bloqueando o PRO2SIR. A transmissão pela Internet pode não funcionar enquanto estiver conectado a esta rede.
@@ -87,10 +78,6 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="wol_pc_online">Esse computador está disponível</string>
     <string name="wol_waking_pc">Acordando o PC…</string>
     <string name="wol_fail">Falha ao enviar pacotes Wake-On-LAN</string>
-    <string name="unpairing">Despareando…</string>
-    <string name="unpair_success">Despareado com sucesso</string>
-    <string name="unpair_fail">Falha ao desparear</string>
-    <string name="unpair_error">Dispositivo não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie o aplicativo.</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>
@@ -232,7 +219,6 @@ Deixe o PRO2SIR aberto no computador e o celular no mesmo Wi-Fi.</string>
     <string name="summary_analog_scrolling">Selecciona um stick analógico para fazer scroll quando a emulação de rato está ativada</string>
     <string name="error_code_prefix">Código de erro:</string>
     <string name="fps_suffix_fps">FPS</string>
-    <string name="pcview_menu_eol">Fim do serviço NVIDIA GameStream</string>
     <!-- Textos que caíam no inglês (sem tradução pt-BR) -->
     <string name="perf_overlay_hostprocessinglatency">Tempo de processamento no PC mín./máx./média: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="title_native_fps_dialog">Aviso de FPS nativo</string>

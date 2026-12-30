@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pcview_menu_delete_pc">Dzēst datoru</string>
     <string name="error_pc_offline">Dators ir izslēgts vai nav tiešsaistē</string>
-    <string name="pcview_menu_header_online">Tiešsaistē</string>
     <string name="scut_deleted_pc">Dators izdzēsts</string>
-    <string name="pcview_menu_test_network">Pārbaudīt tīkla savienojumu</string>
     <string name="nettest_title_done">Tīkla pārbaude pabeigta</string>
     <string name="pair_incorrect_pin">Nepareizs PIN kods</string>
     <string name="wol_pc_online">Dators ir tiešsaistē</string>
     <string name="wol_waking_pc">Pamodina datoru…</string>
-    <string name="pcview_menu_app_list">Skatīt visas programmas</string>
     <string name="nettest_title_waiting">Notiek tīkla savienojuma pārbaude</string>
     <string name="pair_pairing_help">Ja jūsu datorā ir uzstādīta PRO2SIR, dodieties uz PRO2SIR tīmekļa lietotāja saskarni un ievadiet PIN kodu tur.</string>
     <string name="pair_pc_offline">Dators ir izslēgts vai nav tiešsaistē</string>

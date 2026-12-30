@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Посмотреть список игр</string>
-    <string name="pcview_menu_pair_pc">Создать пару с ПК</string>
     <string name="pcview_menu_unpair_pc">Разорвать пару</string>
-    <string name="pcview_menu_send_wol">Отправить Wake-On-LAN запрос</string>
-    <string name="pcview_menu_delete_pc">Удалить ПК</string>
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Тестирование сетевого подключения</string>
     <string name="nettest_text_waiting">PRO2SIR тестирует ваше сетевое подключение, чтобы определить, заблокированы ли нужные порты.
@@ -30,10 +26,6 @@
     <string name="wol_waking_msg">Пробуждение ПК может занять несколько секунд. Если этого не происходит, удостоверьтесь что Wake-On-LAN настроен правильно.</string>
     <string name="wol_fail">Ошибка при отправке Wake-On-LAN пакетов</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Разрыв пары…</string>
-    <string name="unpair_success">Разрыв пары закончился успешно</string>
-    <string name="unpair_fail">Разрыв пары не удался</string>
-    <string name="unpair_error">Устройство не было спарено</string>
     <!-- Errors -->
     <string name="error_pc_offline">Компьютер выключен или находится не в сети</string>
     <string name="error_manager_not_running">Сервис ComputerManager не запущен. Пожалуйста, подождите несколько секунд или перезапустите приложение.</string>
@@ -156,7 +148,6 @@
     <string name="title_checkbox_touchscreen_trackpad">Использовать сенсор как тачпад</string>
     <string name="summary_checkbox_touchscreen_trackpad">Если включено, сенсор выступает в роли тачпада. Если отключено, сенсор напрямую контролирует курсор мыши.</string>
     <string name="delete_pc_msg">Вы уверены что хотите удалить этот ПК?</string>
-    <string name="pcview_menu_details">Посмотреть детали</string>
     <string name="poor_connection_msg">Слабое соединение с ПК</string>
     <string name="title_details">Детали</string>
     <string name="title_enable_perf_overlay">Включить отображение статистики</string>
@@ -184,10 +175,6 @@
     <string name="suffix_osc_opacity">%</string>
     <string name="suffix_seekbar_bitrate_mbps">Мбит/с</string>
     <string name="applist_menu_hide_app">Скрыть приложение</string>
-    <string name="pcview_menu_test_network">Тестовое подключение к сети</string>
-    <string name="pcview_menu_header_unknown">Обновление</string>
-    <string name="pcview_menu_header_offline">Не в сети</string>
-    <string name="pcview_menu_header_online">В сети</string>
     <string name="title_osc_opacity">Изменить прозрачность экранных элементов управления</string>
     <string name="check_ports_msg">Проверьте свой брандмауэр и правила переадресации портов для порта(ов):</string>
     <string name="early_termination_error">При запуске потока на вашем хост-компьютере что-то пошло не так.
@@ -269,5 +256,4 @@
     <string name="summary_analog_scrolling">Выбрать аналоговый джойстик для прокрутки в режиме эмуляции мыши</string>
     <string name="analogscroll_none">Нет (оба джойстика перемещают мышь)</string>
     <string name="analogscroll_left">Левый аналоговый джойстик</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream обслуживание окончено</string>
 </resources>

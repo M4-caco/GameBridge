@@ -8,12 +8,7 @@
     <string name="scut_invalid_app_id">提供的應用程式無效</string>
     <!-- Help strings -->
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">檢視遊戲清單</string>
-    <string name="pcview_menu_pair_pc"> 和電腦配對 </string>
     <string name="pcview_menu_unpair_pc"> 取消配對 </string>
-    <string name="pcview_menu_send_wol">傳送 Wake-On-LAN 要求</string>
-    <string name="pcview_menu_delete_pc"> 刪除電腦 </string>
-    <string name="pcview_menu_details">檢視詳細資料</string>
     <!-- Pair messages -->
     <string name="pairing">正在配對…</string>
     <string name="pair_pc_offline">電腦已離線</string>
@@ -30,10 +25,6 @@
     <string name="wol_waking_msg">喚醒電腦需要一些時間。如果電腦沒有喚醒，請確保 Wake-On-LAN 設定無誤。</string>
     <string name="wol_fail">無法傳送 Wake-On-LAN 資料包</string>
     <!-- Unpair messages -->
-    <string name="unpairing">正在取消配對…</string>
-    <string name="unpair_success"> 成功取消配對 </string>
-    <string name="unpair_fail"> 無法配對 </string>
-    <string name="unpair_error">裝置尚未配對</string>
     <!-- Errors -->
     <string name="error_pc_offline">電腦已離線</string>
     <string name="error_manager_not_running">ComputerManager 服務未在執行。請稍等幾秒或重啟應用程式。</string>
@@ -208,10 +199,6 @@
 \n
 \n可能需要等待一些時間…</string>
     <string name="nettest_title_waiting">正在測試網路連線</string>
-    <string name="pcview_menu_test_network">測試網路連線</string>
-    <string name="pcview_menu_header_unknown">正在重新整理</string>
-    <string name="pcview_menu_header_offline">離線</string>
-    <string name="pcview_menu_header_online">線上</string>
     <string name="perf_overlay_netlatency">平均網路延時：%1$d ms (抖動：%2$d ms)</string>
     <string name="perf_overlay_streamdetails">視訊串流：%1$s %2$.2f FPS</string>
     <string name="resolution_prefix_native_fullscreen">原生全螢幕</string>
@@ -252,7 +239,6 @@
     <string name="title_full_range">強制全範圍視訊 (實驗性)</string>
     <string name="summary_full_range">若您的裝置無法正確地顯示全範圍視訊內容，將會導致淺色區域和深色區域的細節遺失。</string>
     <string name="pair_pairing_help">若您的主機電腦正在執行 PRO2SIR，請導覽至 PRO2SIR 網頁 UI 並輸入 PIN 碼。</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream 終止服務</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="title_native_fps_dialog">原生 FPS 警告</string>
     <string name="category_gamepad_settings">手把設定</string>

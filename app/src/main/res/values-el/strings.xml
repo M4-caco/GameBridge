@@ -1,18 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="unable_to_pin_shortcut">Η τρέχουσα εφαρμογή εκκίνησης δεν επιτρέπει τη δημιουργία καρφιτσωμένων συντομεύσεων.</string>
-    <string name="pcview_menu_delete_pc">Διαγραφή υπολογιστή</string>
     <string name="nettest_text_success">Το δίκτυό σας δεν φαίνεται να μπλοκάρει το PRO2SIR. Αν εξακολουθείτε να έχετε πρόβλημα σύνδεσης, ελέγξτε τις ρυθμίσεις του τείχους προστασίας του υπολογιστή σας.
 \n
 \nΕάν προσπαθείτε να κάνετε streaming μέσω του Διαδικτύου, εγκαταστήστε το PRO2SIR Internet Hosting Tool στον υπολογιστή σας και εκτελέστε το συμπεριλαμβανόμενο Internet Streaming Tester για να ελέγξετε τη σύνδεση του υπολογιστή σας στο Διαδίκτυο.</string>
     <string name="error_manager_not_running">Η υπηρεσία ComputerManager δεν εκτελείται. Περιμένετε μερικά δευτερόλεπτα ή επανεκκινήστε την εφαρμογή.</string>
     <string name="message_decoding_error">Το PRO2SIR κατέρρευσε λόγω ασυμβατότητας με τον αποκωδικοποιητή βίντεο αυτής της συσκευής. Βεβαιωθείτε ότι το GeForce Experience έχει ενημερωθεί στην τελευταία έκδοση στον υπολογιστή σας. Δοκιμάστε να προσαρμόσετε τις ρυθμίσεις ροής, εάν οι καταρρεύσεις συνεχίζονται.</string>
-    <string name="pcview_menu_header_online">Σε σύνδεση</string>
-    <string name="pcview_menu_header_unknown">Ανανέωση</string>
-    <string name="pcview_menu_app_list">Προβολή όλων των εφαρμογών</string>
-    <string name="pcview_menu_pair_pc">Σύζευξη με υπολογιστή</string>
     <string name="pcview_menu_unpair_pc">Κατάργηση ζεύξης</string>
-    <string name="pcview_menu_send_wol">Αποστολή αιτήματος Wake-On-LAN</string>
     <string name="nettest_title_waiting">Δοκιμή σύνδεσης δικτύου</string>
     <string name="nettest_title_done">Ολοκληρώθηκε η δοκιμή δικτύου</string>
     <string name="nettest_text_inconclusive">Η δοκιμή δικτύου δεν μπορούσε να πραγματοποιηθεί επειδή κανένας από τους διακομιστές δοκιμής σύνδεσης της PRO2SIR δεν ήταν προσβάσιμος. Ελέγξτε τη σύνδεσή σας στο Internet ή δοκιμάστε ξανά αργότερα.</string>
@@ -29,7 +23,6 @@
     <string name="wol_waking_msg">Μπορεί να χρειαστούν μερικά δευτερόλεπτα για να αφυπνισθεί ο υπολογιστής σας. Αν δεν το κάνει, βεβαιωθείτε ότι έχει ρυθμιστεί σωστά για Wake-On-LAN.</string>
     <string name="scut_invalid_app_id">Η παρεχόμενη εφαρμογή δεν είναι έγκυρη</string>
     <string name="scut_invalid_uuid">Ο παρεχόμενος υπολογιστής δεν είναι έγκυρος</string>
-    <string name="pcview_menu_details">Προβολή λεπτομερειών</string>
     <string name="nettest_text_failure">Η τρέχουσα σύνδεση δικτύου της συσκευής σας φαίνεται να εμποδίζει το PRO2SIR. Η ροή μέσω του Internet ενδέχεται να μην λειτουργεί ενώ είστε συνδεδεμένοι σε αυτό το δίκτυο.
 \n
 \nΟι ακόλουθες θύρες δικτύου αποκλείστηκαν:
@@ -43,7 +36,6 @@
     <string name="applist_quit_confirmation">Είστε σίγουροι ότι θέλετε να τερματίσετε την τρέχουσα εφαρμογή; Όλα τα μη αποθηκευμένα δεδομένα θα χαθούν.</string>
     <string name="dialog_text_reset_osc">Είστε βέβαιοι ότι θέλετε να διαγράψετε την αποθηκευμένη διάταξη στοιχείων ελέγχου στην οθόνη;</string>
     <string name="title_enable_perf_overlay">Εμφάνιση στατιστικών στοιχείων απόδοσης κατά τη ροή</string>
-    <string name="unpair_error">Η συσκευή δεν είχε συζευξηθεί</string>
     <string name="error_pc_offline">Ο υπολογιστής είναι εκτός σύνδεσης</string>
     <string name="error_unknown_host">Αποτυχία επίλυσης ονόματος κεντρικού υπολογιστή</string>
     <string name="title_decoding_error">Ο αποκωδικοποιητής βίντεο κατέρρευσε</string>
@@ -108,8 +100,6 @@
     <string name="summary_language_list">Γλώσσα που χρησιμοποιείται για το PRO2SIR</string>
     <string name="title_checkbox_small_icon_mode">Χρησιμοποιήστε μικρά κουτιά</string>
     <string name="scut_not_paired">Ο υπολογιστής δεν έχει συζευχθεί</string>
-    <string name="pcview_menu_header_offline">Εκτός σύνδεσης</string>
-    <string name="pcview_menu_test_network">Δοκιμή σύνδεσης δικτύου</string>
     <string name="nettest_text_waiting">Το PRO2SIR δοκιμάζει τη σύνδεση δικτύου σας για να διαπιστώσει εάν κάποια θύρα είναι αποκλεισμένη.
 \n
 \n
@@ -117,9 +107,6 @@
     <string name="pair_fail">Η σύζευξη απέτυχε</string>
     <string name="wol_no_mac">Δεν είναι δυνατή η αφύπνιση του υπολογιστή επειδή το GFE δεν έστειλε διεύθυνση MAC</string>
     <string name="wol_fail">Απέτυχε η αποστολή πακέτων Wake-On-LAN</string>
-    <string name="unpairing">Κατάργηση σύζευξης…</string>
-    <string name="unpair_success">Καταργήθηκε η σύζευξη με επιτυχία</string>
-    <string name="unpair_fail">Αποτυχία κατάργησης σύζευξης</string>
     <string name="summary_checkbox_small_icon_mode">Το μικρότερο box art στο πλέγμα εφαρμογών επιτρέπει σε περισσότερες εφαρμογές να είναι ορατές στην οθόνη</string>
     <string name="category_host_settings">Ρυθμίσεις κεντρικού υπολογιστή</string>
     <string name="title_checkbox_host_audio">Αναπαραγωγή ήχου στον υπολογιστή</string>
@@ -208,6 +195,5 @@
     <string name="frame_conversion_error">Ο υπολογιστής φιλοξενίας ανέφερε ένα σφάλμα κωδικοποίησης βίντεο.
 \n
 \nΔοκιμάστε να απενεργοποιήσετε τη λειτουργία HDR, να αλλάξετε την ανάλυση ροής ή να αλλάξετε την ανάλυση οθόνης του υπολογιστή φιλοξενίας.</string>
-    <string name="pcview_menu_eol">Λήξη Υποστήριξης NVIDA GameStream</string>
     <string name="pair_pairing_help">Εάν ο υπολογιστής οικοδεσπότης χρησιμοποιεί το PRO2SIR, πλοηγηθείτε στην διαδικτυακή διεπαφή χρήστη του PRO2SIR για να εισάγετε το PIN.</string>
 </resources>

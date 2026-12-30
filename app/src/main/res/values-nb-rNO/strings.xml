@@ -31,10 +31,6 @@
     <string name="unable_to_pin_shortcut">Din nåværende oppstarter tillater ikke opprettelse av festede snarveier.</string>
     <string name="title_decoding_error">Videodekoderen krasjet</string>
     <string name="error_unknown_host">Klarte ikke å utlede vertsadresse</string>
-    <string name="unpair_error">Enheten ble ikke parret</string>
-    <string name="unpair_fail">Klarte ikke å oppheve parring</string>
-    <string name="unpair_success">Parring opphevet</string>
-    <string name="unpairing">Opphever parring …</string>
     <string name="wol_fail">Klarte ikke å sende Wake-On-LAN-pakker</string>
     <string name="wol_waking_msg">Det kan ta et par sekunder før PC-en din våkner. Hvis den ikke gjør det må du sjekke at den er satt opp riktig for Wake-On-LAN.</string>
     <string name="wol_no_mac">Kunne ikke vekke opp PC fordi GFE ikke sendte en MAC-adresse</string>
@@ -113,14 +109,6 @@
     <string name="pair_incorrect_pin">Feil PIN</string>
     <string name="pair_pc_offline">Datamaskinen er frakoblet</string>
     <string name="nettest_title_waiting">Testing av nettverkstilkobling</string>
-    <string name="pcview_menu_details">Vis detaljer</string>
-    <string name="pcview_menu_test_network">Test nettverkstilkobling</string>
-    <string name="pcview_menu_delete_pc">Slett PC</string>
-    <string name="pcview_menu_send_wol">Send Wake-On-LAN-forespørsel</string>
-    <string name="pcview_menu_app_list">Vis alle programmer</string>
-    <string name="pcview_menu_header_unknown">Oppdaterer</string>
-    <string name="pcview_menu_header_offline">Frakoblet</string>
-    <string name="pcview_menu_header_online">Tilkoblet</string>
     <string name="scut_invalid_app_id">Angitt program er ikke gyldig</string>
     <string name="scut_invalid_uuid">Angitt PC er ikke gyldig</string>
     <string name="scut_pc_not_found">PC ikke funnet</string>
@@ -188,7 +176,6 @@
 \n
 \nDette kan ta noen sekunder …</string>
     <string name="pcview_menu_unpair_pc">Opphev parring</string>
-    <string name="pcview_menu_pair_pc">Parr med PC</string>
     <string name="scut_not_paired">PC ikke parret</string>
     <string name="summary_checkbox_flip_face_buttons">Veksler A/B og X/Y-knapper for spillkontrollere, og innstillingskontroller som vises på skjermen</string>
     <string name="text_native_res_dialog">Innebygd oppløsningsmodus støttes ikke offisielt av GeForce Experience, så det vil ikke sette skjermoppløsning for verten på egenhånd. Du vil måtte sette det manuelt inne i spillet.

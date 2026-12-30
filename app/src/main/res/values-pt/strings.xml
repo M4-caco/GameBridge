@@ -1,23 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pcview_menu_header_unknown">Recarregando</string>
     <string name="pcview_menu_unpair_pc">Desincronizar</string>
     <string name="scut_deleted_pc">PC apagado</string>
     <string name="scut_not_paired">PC desemparelhado</string>
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC fornecido não é válido</string>
     <string name="scut_invalid_app_id">A aplicação fornecida não é válida</string>
-    <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_app_list">Veja todas as aplicações</string>
-    <string name="pcview_menu_pair_pc">Emparelhar com o PC</string>
-    <string name="pcview_menu_details">Ver Detalhes</string>
     <string name="pair_pairing_title">Pareando</string>
     <string name="pair_fail">Falha no pareamento</string>
     <string name="nettest_title_waiting">Testar Conexão com a Internet</string>
-    <string name="pcview_menu_send_wol">Enviar pedido Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Apagar PC</string>
-    <string name="pcview_menu_test_network">Testar conexão com a Internet</string>
     <string name="nettest_text_waiting">PRO2SIR está testando sua conexão com a rede para determinar se o NVIDIA GameStream está bloqueado.
 \n
 \nEste processo pode demorar alguns segundos…</string>
@@ -30,8 +21,6 @@
     <string name="nettest_text_blocked">A conexão de rede atual do seu aparelho está a bloquear o PRO2SIR. A transmissão pela Internet pode não funcionar enquanto estiver conectado a esta rede.</string>
     <string name="wol_waking_msg">Pode levar alguns segundos até o seu PC acordar. Se isso não acontecer, verifique se ele está configurado corretamente para Wake-On-LAN.</string>
     <string name="wol_fail">Falha ao enviar pacotes Wake-On-LAN</string>
-    <string name="unpair_success">Despareado com sucesso</string>
-    <string name="unpair_fail">Falha ao desparear</string>
     <string name="title_decoding_error">Decodificador de Vídeo Crashou</string>
     <string name="title_decoding_reset">Resetar Configurações de Vídeo</string>
     <string name="message_decoding_error">PRO2SIR crashou devido a uma incompatibilidade com o decodificador de vídeo deste aparelho. Certifique-se de que o GeForce Experience esteja atualizado à versão mais recente no seu PC. Tente ajustar as configurações de transmissão se as falhas continuarem.</string>
@@ -214,8 +203,6 @@
     <string name="wol_pc_online">Esse computador está disponível</string>
     <string name="wol_no_mac">Não foi possível acordar o PC porque o GFE não enviou um endereço MAC</string>
     <string name="wol_waking_pc">Acordando o PC…</string>
-    <string name="unpairing">Despareando…</string>
-    <string name="unpair_error">Aparelho não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie a app..</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>

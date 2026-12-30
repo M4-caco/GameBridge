@@ -8,12 +8,7 @@
     <string name="scut_invalid_app_id">L\'application fournie n\'est pas valide</string>
     <!-- Help strings -->
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">Afficher toutes les applis</string>
-    <string name="pcview_menu_pair_pc">Appairer avec ce PC</string>
     <string name="pcview_menu_unpair_pc">Désappairer</string>
-    <string name="pcview_menu_send_wol">Envoyer une requête Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Supprimer le PC</string>
-    <string name="pcview_menu_details">Voir les détails</string>
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Test de la connexion réseau</string>
     <string name="nettest_text_waiting">PRO2SIR teste votre connexion réseau pour déterminer si les ports requis sont bloqués.
@@ -45,10 +40,6 @@
     <string name="wol_waking_msg">Votre PC peut prendre quelques secondes pour démarrer. S\'il ne démarre toujours pas, assurez-vous qu\'il est correctement configuré pour le Wake-On-LAN.</string>
     <string name="wol_fail">Échec de l\'envoi des paquets Wake-On-LAN</string>
     <!-- Unpair messages -->
-    <string name="unpairing">Désappariage…</string>
-    <string name="unpair_success">Désapparié avec succès</string>
-    <string name="unpair_fail">Échec du désappairage</string>
-    <string name="unpair_error">Le périphérique n\'est appareillé</string>
     <!-- Errors -->
     <string name="error_pc_offline">L\'ordinateur est hors ligne</string>
     <string name="error_manager_not_running">Le service ComputerManager n\'est pas en cours d\'exécution. Veuillez attendre quelques secondes ou redémarrez l\'application.</string>
@@ -192,10 +183,6 @@
     <string name="summary_enable_post_stream_toast">Affiche un message d’information sur la latence après la fin du stream</string>
     <string name="no_video_received_error">Aucune vidéo reçue de l\'hôte.</string>
     <string name="video_decoder_init_failed">Le décodeur vidéo n\'a pas pu démarrer. Vérifiez que votre appareil supporte la résolution ou la fréquence d\'images choisie.</string>
-    <string name="pcview_menu_test_network">Tester la connection réseau</string>
-    <string name="pcview_menu_header_unknown">Actualisation</string>
-    <string name="pcview_menu_header_offline">Hors ligne</string>
-    <string name="pcview_menu_header_online">En ligne</string>
     <string name="resolution_prefix_native">Native</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="text_native_res_dialog">La résolution native et/ou le FPS peuvent ne pas être pris en charge par le serveur de streaming. Vous devrez probablement configurer manuellement un mode d\'affichage personnalisé correspondant pour le PC hôte.
@@ -251,7 +238,6 @@
 \nEssayez de désactiver le mode HDR, de changer la résolution du stream ou la résolution de votre PC hôte.</string>
     <string name="title_full_range">Forcer la vidéo en gamme complète (expérimental)</string>
     <string name="summary_full_range">Cela causera une perte de détails dans les zones claires et sombres si votre appareil n\'affiche pas correctement la vidéo avec une gamme de couleurs complète.</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream : fin de service</string>
     <string name="pair_pairing_help">Si votre PC hôte utilise PRO2SIR, accédez à l\'interface web de PRO2SIR pour saisir le code PIN.</string>
     <string name="category_gamepad_settings">Paramètres manette</string>
     <string name="perf_overlay_hostprocessinglatency">Latence de traitement de l\'hôte min/max/moyenne : %1$.1f/%2$.1f/%3$.1f ms</string>

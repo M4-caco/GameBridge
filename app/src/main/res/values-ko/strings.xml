@@ -5,11 +5,7 @@
     <string name="scut_not_paired">PC와 페어링되지 않음</string>
     <!-- Help strings -->
     <!-- PC view menu entries -->
-    <string name="pcview_menu_app_list">모든 게임 보기</string>
-    <string name="pcview_menu_pair_pc">PC와 페어링</string>
     <string name="pcview_menu_unpair_pc">페어링 해제</string>
-    <string name="pcview_menu_send_wol">Wake-On-LAN request 보내기</string>
-    <string name="pcview_menu_delete_pc">PC 삭제</string>
     <!-- Pair messages -->
     <string name="pairing">페어링 중…</string>
     <string name="pair_pc_offline">컴퓨터가 오프라인입니다</string>
@@ -26,10 +22,6 @@
     <string name="wol_waking_msg">PC를 켜는 데에 약간의 시간이 걸립니다. PC가 켜지지 않으면, Wake-On-Lan이 설정되어있는지 확인하세요.</string>
     <string name="wol_fail">Wake-On-LAN 패킷을 보내는 데에 실패했습니다</string>
     <!-- Unpair messages -->
-    <string name="unpairing">페어링 해제중…</string>
-    <string name="unpair_success">페어링 해제 완료</string>
-    <string name="unpair_fail">페어링 해제 실패</string>
-    <string name="unpair_error">장치가 페어링되지 않음</string>
     <!-- Errors -->
     <string name="error_pc_offline">컴퓨터가 오프라인 상태입니다</string>
     <string name="error_manager_not_running">ComputerManager 서비스가 실행되지 않고 있습니다. 잠시 기다리거나 앱을 다시 시작하세요.</string>
@@ -172,12 +164,7 @@
     <string name="nettest_text_waiting">PRO2SIR는 필요한 포트가 차단되었는지 확인하기 위해 네트워크 연결을 테스트하고 있습니다.
 \n
 \n잠시 기다려 주세요…</string>
-    <string name="pcview_menu_header_unknown">상태 확인중</string>
-    <string name="pcview_menu_test_network">네트워크 연결 테스트</string>
-    <string name="pcview_menu_header_offline">오프라인</string>
-    <string name="pcview_menu_header_online">온라인</string>
     <string name="nettest_title_waiting">네트워크 연결을 테스트하는 중</string>
-    <string name="pcview_menu_details">PC 세부정보</string>
     <string name="scut_pc_not_found">PC를 찾을 수 없음</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="applist_menu_tv_channel">채널 추가하기</string>
@@ -256,7 +243,6 @@
     <string name="title_checkbox_gamepad_motion_sensors">컨트롤러 모션 센서 사용 허용</string>
     <string name="summary_checkbox_gamepad_motion_sensors">모션 센서가 있는 컨트롤러를 에뮬레이션할 때 지원되는 호스트가 모션 센서 데이터를 요청할 수 있습니다. 비활성화하면 게임에서 동작 센서를 사용하지 않는 경우 전원 및 네트워크 사용량이 약간 줄어들 수 있습니다.</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">터치패드로 컨트롤러를 에뮬레이션하는 경우에도 호스트 마우스를 제어하기 위해 컨트롤러 터치패드 입력을 강제합니다.</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream 지원 종료</string>
     <string name="pair_pairing_help">호스트 PC에서 PRO2SIR을 실행 중인 경우 PRO2SIR 웹 UI로 이동하여 PIN을 입력합니다.</string>
     <string name="perf_overlay_hostprocessinglatency">호스트 처리 대기 시간 최소/최대/평균: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="fps_suffix_fps">FPS</string>

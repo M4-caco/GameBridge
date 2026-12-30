@@ -5,17 +5,7 @@
     <string name="scut_pc_not_found">PC inte hittad</string>
     <string name="scut_invalid_uuid">Den angivna PC:n är inte giltig</string>
     <string name="scut_invalid_app_id">Angiven App är inte giltlig</string>
-    <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
-    <string name="pcview_menu_header_unknown">Uppdaterar</string>
-    <string name="pcview_menu_app_list">Visa alla appar</string>
-    <string name="pcview_menu_pair_pc">Para ihop med PC</string>
     <string name="pcview_menu_unpair_pc">Koppla bort</string>
-    <string name="pcview_menu_send_wol">Skicka begäran om Wake-On-LAN</string>
-    <string name="pcview_menu_delete_pc">Radera PC</string>
-    <string name="pcview_menu_test_network">Testa nätverksanslutning</string>
-    <string name="pcview_menu_details">Visa detaljer</string>
-    <string name="pcview_menu_eol">NVIDIA GameStream upphör att fungera</string>
     <string name="nettest_title_waiting">Testning av nätverksanslutning</string>
     <string name="nettest_text_waiting">PRO2SIR testar din nätverksanslutning för att avgöra om några nödvändiga portar är blockerade.
 \n
@@ -33,10 +23,6 @@
     <string name="wol_waking_pc">Väcker dator…</string>
     <string name="wol_waking_msg">Det kan ta några sekunder innan datorn vaknar upp. Om den inte gör det, kontrollera att den är korrekt konfigurerad för Wake-On-LAN.</string>
     <string name="wol_fail">Misslyckades med att skicka Wake-On-LAN-paket</string>
-    <string name="unpairing">Bortkopplar…</string>
-    <string name="unpair_success">Bortkoppling framgångsrik</string>
-    <string name="unpair_fail">Misslyckad bortkoppling</string>
-    <string name="unpair_error">Enheten blev inte fogad</string>
     <string name="error_pc_offline">Dator är offline</string>
     <string name="error_unknown_host">Misslyckades med att lösa värd</string>
     <string name="title_decoding_error">Videoavkodare brakade</string>

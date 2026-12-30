@@ -26,7 +26,7 @@ import java.util.Scanner;
 /**
  * PRO2SIR in-game performance bar: FPS and 1% low measured on the phone, GPU/CPU/RAM from the PC
  * (PRO2SIR on the PC serves them on the LAN; the token came with the pairing QR).
- * Holding Select opens a menu to choose what is shown.
+ * What it shows is chosen in Settings › Barra and in the in-game menu.
  */
 final class GbHud {
     static final String ON = "gb_hud", FPS = "gb_hud_fps", LOW = "gb_hud_low", GPU = "gb_hud_gpu", CPU = "gb_hud_cpu", RAM = "gb_hud_ram",
@@ -253,16 +253,5 @@ final class GbHud {
         bar.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
         if (!on) graph.setVisibility(android.view.View.GONE);
         render();
-    }
-
-    /** Choose what the bar shows (from Settings-like panel). */
-    void showMenu() {
-        GbSheet s = new GbSheet(act, "Barra de desempenho", token == null ? "Para ver GPU, CPU e memória do PC, pareie de novo pelo QR code." : null);
-        s.toggle("Mostrar a barra", prefs.getBoolean(ON, true), on -> { prefs.edit().putBoolean(ON, on).apply(); refreshVisibility(); });
-        for (int i = 0; i < KEYS.length; i++) {
-            final String key = KEYS[i];
-            s.toggle(LABELS[i], shown(prefs, key), on -> { prefs.edit().putBoolean(key, on).apply(); refreshVisibility(); });
-        }
-        s.show();
     }
 }
