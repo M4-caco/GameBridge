@@ -143,7 +143,7 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
                 || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
     }
 
-    private static boolean anyPad() {
+    static boolean anyPad() {
         for (int id : InputDevice.getDeviceIds()) if (isPad(InputDevice.getDevice(id))) return true;
         return false;
     }

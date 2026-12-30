@@ -95,7 +95,7 @@ public class GbSettingsActivity extends Activity {
         where = text("", 18, true, GbSheet.DIM);
         top.addView(where);
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM));
+        if (GbTouchPad.anyPad()) top.addView(text("A  Escolher      B  Voltar", 12, true, GbSheet.DIM)); // only with a controller
         all.addView(top);
 
         FrameLayout body = new FrameLayout(this);
