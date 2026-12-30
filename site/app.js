@@ -509,7 +509,7 @@ function overlay() {
   $("#ovPad").hidden = !touch; $("#ovPad span").textContent = PADMODE[readMode()];
   const m = game?.awayMin; // from the PC: the minutes a game nobody plays stays open (-1 = never closes, sound off); 0 or none: not known yet
   $("#leave span").textContent = game?.watch ? "O jogo segue no PC" : m > 0 ? `Fecha sozinho em ${m >= 60 ? Math.floor(m / 60) + " h" : m + " min"} se ninguém jogar` // the Android app's words
-    : m < 0 ? "Sem som no PC, fica aberto até você fechar" : "Este fica aberto";
+    : m < 0 ? "Fica aberto, sem som no PC" : "Este fica aberto";
   $("#hud").hidden = !(game?.live && bar());
 }
 // Once a second, what this device measures: for the bar, the history and the automatic quality.
@@ -1109,7 +1109,7 @@ const GROUPS = {
     touch && row("pad", "Transparência", pickPadAlpha, { value: padAlpha()[1] }),
     touch && row("pad", "Botão Xbox na tela", () => { localStorage.setItem("gbPadGuide", localStorage.getItem("gbPadGuide") === "1" ? "0" : "1"); padPrefs(); }, { on: localStorage.getItem("gbPadGuide") === "1", sub: "Acima do botão PRO2SIR, vai para o PC (Xbox Game Bar, menu do Steam)" }),
     row("pad", "Testar controle", () => $("#padTest").showModal(), { value: pads().length ? "Conectado" : "Não encontrado" }),
-    row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
+    row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["7", "7%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
     row("pad", "Inverter A/B e X/Y", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B (e X e Y) trocados de lugar" }),
     row("list", "Botões", () => ask("Botões", "Nos jogos: A joga · Y opções do jogo · ☰ Configurações · X assiste quem está jogando · View fecha o jogo aberto · LB e RB trocam de jogo.\nJogando: botão Xbox abre o menu (segure para o do PC) · segure View para o menu · LB + RB + View + ☰ volta aos jogos." + (touch ? "\nNo controle na tela: o botão PRO2SIR, embaixo no meio, abre o menu; os analógicos aparecem onde você encostar o dedo." : "") + "\nNos menus: A escolhe · B volta.", "Entendi"))]],
   play: ["bar", "Durante o jogo", () => bar() ? "Barra ligada" : "Barra desligada", () => [
