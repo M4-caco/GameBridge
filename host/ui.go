@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -144,7 +145,7 @@ func (u *UI) Handler() http.Handler {
 		return map[string]any{
 			"sunshine": st, "sunshineMsg": msg, "user": c.SunshineUser,
 			"pad": pad, "padSlot": slot + 1, "foreground": foregroundExe(),
-			"playing": u.app.Playing(), "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
+			"playing": u.app.Playing(), "open": u.app.OpenGame(), "away": u.app.Away(), "awayMin": c.AwayCloseMin, "mapping": c.MappingEnabled, "mapStatus": u.app.MapStatus(), "pair": u.app.Pair(),
 			"profiles": c.Profiles, "emulators": c.Emulators, "emuPads": emuPads(c.Emulators), "autostart": isAutostart(),
 			"streamBlocked": sunshineStreamBlocked(), "audioMissing": audioMissing.Load(), "version": version, "cpuTempOK": currentMetrics().CPUTemp >= 0,
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
@@ -304,6 +305,12 @@ func (u *UI) Handler() http.Handler {
 		return done, err
 	})
 	api("POST /api/playing/end", act(func(struct{}) error { return u.app.EndPlaying() }))
+	api("POST /api/away", act(func(in struct{ Min int }) error {
+		if in.Min < -1 || in.Min > 240 {
+			return errors.New("tempo inválido")
+		}
+		return u.app.update(func(c *Config) { c.AwayCloseMin = in.Min })
+	}))
 	api("POST /api/web/cancel", act(func(in struct{ ID string }) error { return u.app.web.CancelLink(in.ID) }))
 	api("POST /api/web/remove", act(func(in struct{ ID string }) error {
 		_, err := u.app.web.ForgetDevice(in.ID)

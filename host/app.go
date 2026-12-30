@@ -39,6 +39,7 @@ type App struct {
 	tuneLater  atomic.Bool // settings wait for the game that is open to close
 	livePIN    string      // newest QR or code: the service can't tell whose request is waiting, so only this one is answered
 	poweredOff atomic.Bool // the phone asked to shut the PC down
+	away       awayWatch   // a game left open with nobody playing
 }
 
 // useOnlyPIN makes pin the only one being answered and returns the check for its approver.

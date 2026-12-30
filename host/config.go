@@ -31,6 +31,7 @@ type Config struct {
 	WebDevices       []WebDevice         `json:"web_devices,omitempty"`
 	WebHomeOnly      bool                `json:"web_home_only,omitempty"`  // no rendezvous: only direct connections
 	WebCert          string              `json:"web_cert_dpapi,omitempty"` // this PC's identity for the page (certificate and key)
+	AwayCloseMin     int                 `json:"away_close_min,omitempty"` // a game nobody plays closes after this many minutes (0 = 10, -1 = never)
 }
 
 // Night mode: while playing on the phone, switch the PC's RGB to a dark OpenRGB profile and turn the monitor off.

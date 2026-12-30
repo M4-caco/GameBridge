@@ -188,6 +188,11 @@ final class GbHud {
         return p == null || !p.has(what) ? null : (Boolean) p.optBoolean(what);
     }
 
+    Integer pcInt(String what) {
+        JSONObject p = pc;
+        return p == null || !p.has(what) ? null : p.optInt(what);
+    }
+
     void stop() {
         running = false;
     }

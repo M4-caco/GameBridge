@@ -846,6 +846,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 gbOptions();
             }
         });
+        findViewById(R.id.gb_closeHint).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                gbCloseRunning();
+            }
+        });
         registerForContextMenu(listView);
         listView.requestFocus();
     }
@@ -1000,6 +1006,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         GbSheet.beforePlaying(this, () -> startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true)));
     }
 
+    // View button or the "Fechar o jogo" hint: closes the selected game when it is the one open on the PC.
+    private void gbCloseRunning() {
+        int pos = gbSel();
+        if (appGridAdapter == null || pos < 0 || pos >= appGridAdapter.getCount()) return;
+        AppObject app = (AppObject) appGridAdapter.getItem(pos);
+        if (app.isRunning) gbAction(QUIT_ID, app, null);
+    }
+
     // Y / long press: PRO2SIR options panel for the selected game, grouped by what you want to do.
     private void gbOptions() {
         int pos = gbSel();
@@ -1050,11 +1064,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         boolean right = k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT || k == android.view.KeyEvent.KEYCODE_BUTTON_R1;
         boolean move = right || k == android.view.KeyEvent.KEYCODE_DPAD_LEFT || k == android.view.KeyEvent.KEYCODE_BUTTON_L1;
         boolean desk = k == android.view.KeyEvent.KEYCODE_BUTTON_X;
+        boolean close = k == android.view.KeyEvent.KEYCODE_BUTTON_SELECT;
         boolean play = k == android.view.KeyEvent.KEYCODE_BUTTON_A || k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER;
         boolean opts = k == android.view.KeyEvent.KEYCODE_BUTTON_Y || k == android.view.KeyEvent.KEYCODE_MENU;
-        if (gbList != null && (move || play || opts || desk)) {
+        if (gbList != null && (move || play || opts || desk || close)) {
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                if (move) {
+                if (close && e.getRepeatCount() == 0) {
+                    gbCloseRunning();
+                } else if (move) {
                     gbMove(right ? 1 : -1);
                 } else if (desk && e.getRepeatCount() == 0) {
                     if (gbGuest != null) gbWatchGuest(); else gbDesktop();
@@ -1212,6 +1229,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         final String name = app.app.getAppName();
         ((TextView) findViewById(R.id.gb_selTitle)).setText(name);
         ((TextView) findViewById(R.id.gb_desc)).setText(app.isRunning ? (gbGuest != null ? "● " + gbGuest + " está jogando" : "● Em execução no PC") : "Pronto para jogar no PC");
+        ((TextView) findViewById(R.id.gb_play)).setText(app.isRunning ? "Voltar ao jogo" : "Jogar");
+        findViewById(R.id.gb_closeHint).setVisibility(app.isRunning ? View.VISIBLE : View.GONE);
         gbFillCards();
         gbLayoutCarousel(animate);
         gbUpdateSys();
