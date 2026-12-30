@@ -311,12 +311,12 @@
 
     <div class="card alert live" id="playing" role="status" hidden>
       <div><div class="t state"><span class="dot ok"></span><span id="playingWho"></span></div><div class="d" id="playingText">Você pode ver a tela do jogo, sem atrapalhar.</div></div>
-      <button class="btn" id="watchBtn">Assistir</button><button class="btn ghost" id="endBtn">Encerrar jogo</button>
+      <button class="btn" id="watchBtn">Assistir</button><button class="btn ghost" id="endBtn">Fechar o jogo</button>
     </div>
 
     <div class="card alert" id="awayCard" role="status" hidden>
       <div><div class="t" id="awayTitle"></div><div class="d" id="awayText"></div></div>
-      <button class="btn" id="awayEnd">Fechar o jogo</button>
+      <button class="btn" id="awayEnd">Fechar o jogo</button><button class="btn ghost" id="awayKeep">Manter aberto</button>
     </div>
 
     <section class="page" id="home">
@@ -526,7 +526,7 @@
       <div class="panel" id="s-screen">
         <div class="card">
           <label class="row"><div><div class="t">Manter monitor ligado</div><div class="d"><b>Desligado:</b> durante o jogo só a tela do celular fica ligada, e todo jogo abre nela. <b>Ligado:</b> o monitor continua funcionando, mas alguns jogos podem abrir nele.</div></div><span class="switch"><input type="checkbox" id="keepMonToggle" aria-label="Manter monitor ligado"><span></span></span></label>
-          <label class="row"><div><div class="t">Fechar o jogo esquecido</div><div class="d">Quando o celular sai ou cai e o jogo continua aberto, o som do PC fica mudo na hora. Se ninguém voltar a jogar nesse tempo, o PRO2SIR fecha o jogo e a tela extra some.</div></div>
+          <label class="row"><div><div class="t">Fechar o jogo esquecido</div><div class="d">Se o celular sair e o jogo ficar aberto, o PC fica mudo na hora e o jogo fecha depois desse tempo. A segunda tela some junto.</div></div>
             <select class="in" id="awaySel" aria-label="Fechar o jogo esquecido" style="width:auto"><option value="2">2 min</option><option value="5">5 min</option><option value="0">10 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="-1">Nunca</option></select></label>
           <label class="row"><div><div class="t">Apagar as luzes durante o jogo</div><div class="d">Quando o jogo começa, o OpenRGB apaga as luzes do PC. Quando você sai, elas voltam.</div></div><span class="switch"><input type="checkbox" id="nightToggle" aria-label="Apagar as luzes durante o jogo"><span></span></span></label>
           <div class="row"><div>
@@ -686,14 +686,15 @@ async function refresh() {
   $("#playing").hidden = !live;
   $("#watchBtn").hidden = !s.playing;
   if (s.playing) $("#playingWho").textContent = s.playing.who + " está jogando" + (s.playing.game ? " " + s.playing.game : "");
-  else if (live) $("#playingWho").textContent = "Jogando " + s.open + " pelo celular";
-  $("#playingText").textContent = s.playing ? "Você pode ver a tela do jogo, sem atrapalhar." : "Para encerrar daqui, use Encerrar jogo. O ícone do PRO2SIR perto do relógio também fecha o jogo.";
+  else if (live) $("#playingWho").textContent = (/^desktop$/i.test(s.open) ? "Área de trabalho" : s.open) + " aberto no celular";
+  $("#playingText").textContent = s.playing ? "Você pode ver a tela do jogo, sem atrapalhar." : "Feche aqui ou pelo ícone do PRO2SIR perto do relógio.";
   $("#awayCard").hidden = !s.away;
   if (s.away) {
     const m = Math.ceil(s.away.closesIn / 60);
-    $("#awayTitle").textContent = s.away.game + " ficou aberto, sem ninguém jogando";
-    $("#awayText").textContent = (s.away.muted ? "O som do PC está mudo. " : "") + (s.away.closesIn < 0 ? "Ele fica aberto até você fechar."
-      : "Ele fecha sozinho em " + (m <= 1 ? "menos de 1 minuto" : m + " minutos") + ", se ninguém voltar a jogar.");
+    $("#awayKeep").hidden = s.away.closesIn < 0;
+    $("#awayTitle").textContent = (s.away.desktop ? "A área de trabalho do celular" : s.away.game) + " ficou aberto, sem ninguém jogando";
+    $("#awayText").textContent = (s.away.muted ? "O som do PC está mudo. " : "") + (s.away.closesIn < 0 ? "Fica aberto até você fechar."
+      : "Fecha sozinho em " + (m <= 1 ? "menos de 1 minuto" : m + " minutos") + ", se ninguém voltar a jogar.");
   }
   if (document.activeElement !== $("#awaySel")) $("#awaySel").value = String(s.awayMin || 0);
   $$("[data-hostoff]").forEach(x => x.hidden = !guestOnly);
@@ -945,8 +946,9 @@ $("#inviteBtn").onclick = busy("#inviteBtn", "Criando…", async () => {
 });
 $("#inviteCopy").onclick = () => copyText(inviteMsg, "Convite copiado");
 $("#inviteCode").onclick = busy("#inviteCode", "Criando…", async () => copyText((await api("/api/invite", { Name: $("#inviteName").value })).code, "Código copiado"));
-$("#endBtn").onclick = async () => await ask({ title: "Encerrar o jogo?", text: "Ele fecha neste PC. O que não foi salvo se perde.", ok: "Encerrar", danger: true }) && busy("#endBtn", "Encerrando…", () => api("/api/playing/end", {}))();
-$("#awayEnd").onclick = async () => await ask({ title: "Fechar o jogo?", text: "Ele fecha neste PC e a tela extra some. O que não foi salvo se perde.", ok: "Fechar", danger: true }) && busy("#awayEnd", "Fechando…", () => api("/api/playing/end", {}))();
+$("#endBtn").onclick = async () => await ask({ title: "Fechar o jogo?", text: "Ele fecha neste PC. O que não foi salvo dentro do jogo se perde.", ok: "Fechar", danger: true }) && busy("#endBtn", "Fechando…", () => api("/api/playing/end", {}))();
+$("#awayEnd").onclick = async () => await ask({ title: "Fechar o jogo?", text: "Ele fecha neste PC e a segunda tela some. O que não foi salvo dentro do jogo se perde.", ok: "Fechar", danger: true }) && busy("#awayEnd", "Fechando…", () => api("/api/playing/end", {}))();
+$("#awayKeep").onclick = busy("#awayKeep", "", () => api("/api/away/keep", {}));
 $("#awaySel").onchange = async e => { try { await api("/api/away", { Min: +e.target.value }); toast("Guardado"); } catch (err) { fail(err); } };
 $("#watchBtn").onclick = busy("#watchBtn", "Abrindo…", () => api("/api/web/watch", {}));
 

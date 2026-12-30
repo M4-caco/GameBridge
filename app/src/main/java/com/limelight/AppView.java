@@ -1006,12 +1006,19 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         GbSheet.beforePlaying(this, () -> startActivity(ServerHelper.createStartIntent(this, app.app, computer, managerBinder).putExtra(Game.EXTRA_GB_WATCH, true)));
     }
 
-    // View button or the "Fechar o jogo" hint: closes the selected game when it is the one open on the PC.
+    // The game open on the PC, or null.
+    private AppObject gbRunning() {
+        for (int i = 0; appGridAdapter != null && i < appGridAdapter.getCount(); i++) {
+            AppObject a = (AppObject) appGridAdapter.getItem(i);
+            if (a.isRunning) return a;
+        }
+        return null;
+    }
+
+    // View button or the "Fechar ..." hint: closes the game open on the PC, whichever cover is selected.
     private void gbCloseRunning() {
-        int pos = gbSel();
-        if (appGridAdapter == null || pos < 0 || pos >= appGridAdapter.getCount()) return;
-        AppObject app = (AppObject) appGridAdapter.getItem(pos);
-        if (app.isRunning) gbAction(QUIT_ID, app, null);
+        AppObject open = gbRunning();
+        if (open != null) gbAction(QUIT_ID, open, null);
     }
 
     // Y / long press: PRO2SIR options panel for the selected game, grouped by what you want to do.
@@ -1229,8 +1236,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         final String name = app.app.getAppName();
         ((TextView) findViewById(R.id.gb_selTitle)).setText(name);
         ((TextView) findViewById(R.id.gb_desc)).setText(app.isRunning ? (gbGuest != null ? "● " + gbGuest + " está jogando" : "● Em execução no PC") : "Pronto para jogar no PC");
-        ((TextView) findViewById(R.id.gb_play)).setText(app.isRunning ? "Voltar ao jogo" : "Jogar");
-        findViewById(R.id.gb_closeHint).setVisibility(app.isRunning ? View.VISIBLE : View.GONE);
+        ((TextView) findViewById(R.id.gb_play)).setText(app.isRunning && gbGuest == null ? "Voltar ao jogo" : "Jogar");
+        AppObject open = gbRunning(); // shown on every cover, so a game left open is never hidden behind another one
+        findViewById(R.id.gb_closeHint).setVisibility(open != null ? View.VISIBLE : View.GONE);
+        if (open != null) ((TextView) findViewById(R.id.gb_close)).setText("Fechar " + open.app.getAppName());
         gbFillCards();
         gbLayoutCarousel(animate);
         gbUpdateSys();

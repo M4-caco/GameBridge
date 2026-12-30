@@ -78,6 +78,9 @@ func runTray(path string, minimized bool) error {
 						mEnd.SetTitle("Nenhum jogo aberto")
 						mEnd.Disable()
 					} else {
+						if r := []rune(g); len(r) > 30 {
+							g = string(r[:29]) + "…"
+						}
 						mEnd.SetTitle("Fechar " + g)
 						mEnd.Enable()
 					}
@@ -91,6 +94,10 @@ func runTray(path string, minimized bool) error {
 					openAppWindow(ui.URL())
 				case <-mEnd.ClickedCh:
 					go func() {
+						g := app.OpenGame()
+						if g == "" || !messageBoxYesNo("Fechar "+g+"?", "O jogo fecha neste PC e a segunda tela some. O que não foi salvo dentro do jogo se perde.") {
+							return
+						}
 						if err := app.EndPlaying(); err != nil {
 							log.Printf("bandeja: não fechou o jogo: %v", err)
 						}
