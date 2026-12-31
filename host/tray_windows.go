@@ -23,7 +23,9 @@ func runTray(path string, minimized bool) error {
 		}
 		askToQuit(url) // an older version is still in the tray: ask it to close (v0.6+; older ones must be closed from the tray)
 	}
-	if f, err := os.OpenFile(filepath.Join(filepath.Dir(path), "gamebridge.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+	logPath := filepath.Join(filepath.Dir(path), "gamebridge.log")
+	os.Rename(logPath, filepath.Join(filepath.Dir(path), "gamebridge.old.log")) // an update restarts the program: the run before it stays readable
+	if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 		log.SetOutput(f) // one log per run, next to config.json
 		log.Printf("PRO2SIR %s iniciado", version)
 	}

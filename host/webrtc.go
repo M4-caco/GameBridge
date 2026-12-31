@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"github.com/pion/ice/v4"
+	"github.com/pion/interceptor"
+	"github.com/pion/interceptor/pkg/nack"
 	"github.com/pion/logging"
 	"github.com/pion/rtp"
 	"github.com/pion/stun/v4"
@@ -336,7 +338,15 @@ func (s *webSession) open(e webrtc.SettingEngine, conf webrtc.Configuration, off
 	if err != nil {
 		return "", err
 	}
-	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(e), webrtc.WithMediaEngine(m)).NewPeerConnection(conf)
+	// A packet lost on the way is sent again when the phone asks (NACK). Without it one lost packet ruins the whole
+	// picture, and a whole picture over Wi-Fi or the internet is hundreds of packets: the screen stayed loading.
+	resend, err := nack.NewResponderInterceptor(nack.ResponderSize(8192)) // about 3 s of picture at 25 Mb/s
+	if err != nil {
+		return "", err
+	}
+	ir := &interceptor.Registry{}
+	ir.Add(resend)
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(e), webrtc.WithMediaEngine(m), webrtc.WithInterceptorRegistry(ir)).NewPeerConnection(conf)
 	if err != nil {
 		return "", err
 	}
