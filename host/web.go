@@ -24,9 +24,9 @@ import (
 
 const (
 	siteURL      = "https://m4-caco.github.io/GameBridge/"
-	ownerLinkFor = 10 * time.Minute // the owner's own QR code: full permissions
-	guestLinkFor = 24 * time.Hour   // someone has to see the message first
-	iconLinkFor  = 10 * time.Minute // from the page to its Home Screen icon, which iOS gives separate storage
+	ownerLinkFor = 10 * time.Minute    // the owner's own QR code: full permissions
+	guestLinkFor = 24 * time.Hour      // someone has to see the message first
+	iconLinkFor  = 90 * 24 * time.Hour // from the page to its Home Screen icon, which iOS gives separate storage: the icon may be opened much later
 	linkTries    = 5
 )
 
@@ -86,6 +86,26 @@ func encodeLink(fp [32]byte, secret []byte, addrs []string) string {
 		}
 	}
 	return siteURL + "#" + base64.RawURLEncoding.EncodeToString(b)
+}
+
+// iconLink is the link in the address a Home Screen icon is made from. The same one until an icon uses it: a new one each
+// time would kill the one an icon just added still has to use.
+func (w *Web) iconLink(d WebDevice) (string, error) {
+	for _, l := range w.app.Cfg().WebLinks {
+		if l.Device == d.ID && l.Tries == 0 && time.Until(l.Until) > iconLinkFor/2 {
+			secret, err := unseal(l.Secret)
+			if err != nil {
+				break
+			}
+			fp, err := w.fingerprint()
+			if err != nil {
+				return "", err
+			}
+			return encodeLink(fp, []byte(secret), w.addrs()), w.listen()
+		}
+	}
+	_, url, err := w.openLink(WebLink{Guest: d.Guest, Name: d.Name, Device: d.ID}, iconLinkFor)
+	return url, err
 }
 
 // openLink creates a link. It replaces the previous one of the same kind and name, so a lost message can be sent again.
@@ -242,7 +262,8 @@ func (w *Web) enter(h hello, challenge []byte, pcFP, phoneFP [32]byte) (d WebDev
 			c.WebDevices = slices.Clone(c.WebDevices)
 			for i := range c.WebDevices {
 				if x := &c.WebDevices[i]; x.ID == link.Device {
-					x.Keys = []WebKey{x.Keys[0], k} // a new icon replaces the old one
+					// the browser's, and the last three icons': one added again must not cut off the one in use
+					x.Keys = append(slices.Clone(x.Keys[:1]), append(slices.Clone(x.Keys[max(1, len(x.Keys)-2):]), k)...)
 					d = *x
 				}
 			}

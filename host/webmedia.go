@@ -114,7 +114,10 @@ func (s *webSession) videoWriter() func(picture []byte, timestamp uint32) {
 	}
 	p := s.packets
 	return func(picture []byte, ts uint32) {
-		for _, k := range p.Packetize(picture, 0) {
+		for i, k := range p.Packetize(picture, 0) {
+			if i > 0 && i%32 == 0 { // a whole picture is hundreds of packets: all at once they overflow the Wi-Fi's queue and get lost
+				time.Sleep(time.Millisecond)
+			}
 			k.Timestamp = ts
 			if ext != 0 {
 				k.SetExtension(ext, []byte{0, 0, 0}) // min 0 ms, max 0 ms

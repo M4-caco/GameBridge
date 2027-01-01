@@ -495,6 +495,9 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 		t.Fatal(err)
 	}
 	defer exec.Command("taskkill", "/F", "/IM", "teimoso.exe").Run()
+	if o := run(link(true, "Lia"), "lia", "icon"); !strings.Contains(o, "ICON OK") {
+		t.Error("the iPhone's browser and its icon must both stay connected")
+	}
 	o := run("http://localhost:8099/", "bia", "play:A Teimoso")
 	for _, d := range displays() {
 		t.Logf("stubborn game: screen %+v", d)

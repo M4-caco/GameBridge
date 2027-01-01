@@ -131,7 +131,7 @@ func TestWebLinks(t *testing.T) {
 	}
 	refused("an unknown key", thief.again(ch, pc), thief)
 
-	// the Home Screen icon is the same device, with the same limits, and only one at a time
+	// the Home Screen icon is the same device, with the same limits
 	icon := newPhone(t, link(t, w, WebLink{Guest: true, Name: "Ana", Device: d.ID}, time.Hour))
 	if i, err := enter(icon.withLink(ch, pc), icon); err != nil || i.ID != d.ID {
 		t.Fatalf("icon: %+v %v", i, err)
@@ -140,7 +140,32 @@ func TestWebLinks(t *testing.T) {
 	if _, err := enter(icon2.withLink(ch, pc), icon2); err != nil {
 		t.Fatal(err)
 	}
-	refused("a replaced icon", icon.again(ch, pc), icon)
+	if _, err := enter(icon.again(ch, pc), icon); err != nil { // adding a second icon leaves the first one in
+		t.Fatal(err)
+	}
+	u1, err1 := w.iconLink(d)
+	u2, err2 := w.iconLink(d)
+	if err1 != nil || err2 != nil || u1 != u2 { // asking again must not kill the link an icon still has to use
+		t.Fatalf("icon link changed: %v %v", err1, err2)
+	}
+	for range 4 {
+		u, _ := w.iconLink(d)
+		p := newPhone(t, u)
+		if _, err := enter(p.withLink(ch, pc), p); err != nil {
+			t.Fatal(err)
+		}
+		icon2 = p
+	}
+	if u, _ := w.iconLink(d); u == u1 {
+		t.Fatal("a used icon link was given again")
+	}
+	if n := len(w.app.Cfg().WebDevices[0].Keys); n != 4 {
+		t.Fatalf("%d keys", n)
+	}
+	refused("the oldest icon", icon.again(ch, pc), icon)
+	if _, err := enter(ana.again(ch, pc), ana); err != nil {
+		t.Fatal("the browser lost its key", err)
+	}
 	if n := len(w.app.Cfg().WebDevices); n != 1 {
 		t.Fatalf("%d devices", n)
 	}

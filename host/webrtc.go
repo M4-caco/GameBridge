@@ -613,7 +613,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			}
 		case "icon":
 			var url string
-			if _, url, err = s.web.openLink(WebLink{Guest: d.Guest, Name: d.Name, Device: d.ID}, iconLinkFor); err == nil {
+			if url, err = s.web.iconLink(d); err == nil {
 				s.send(map[string]any{"t": "icon", "url": url})
 			}
 		}
