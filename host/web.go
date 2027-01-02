@@ -132,6 +132,9 @@ func (w *Web) openLink(l WebLink, valid time.Duration) (WebLink, string, error) 
 	return l, encodeLink(fp, secret, w.addrs()), w.listen()
 }
 
+// iconStep2: on an iPhone the page gives this link to the icon, which has storage of its own, instead of spending it in Safari.
+func iconStep2(link string) string { return strings.Replace(link, "#", "?colar#", 1) }
+
 // CreateWebLink makes the owner's link (full permissions) or a guest's (games and controller only).
 func (w *Web) CreateWebLink(guest bool, name string) (map[string]any, error) {
 	if _, err := w.app.client(); err != nil {
@@ -152,8 +155,8 @@ func (w *Web) CreateWebLink(guest bool, name string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !guest { // step 2: on an iPhone the page gives it to the icon, which has storage of its own, instead of spending it in Safari
-		url = strings.Replace(url, "#", "?colar#", 1)
+	if !guest {
+		url = iconStep2(url)
 	}
 	png, err := qrcode.Encode(url, qrcode.Medium, 512)
 	if err != nil {
