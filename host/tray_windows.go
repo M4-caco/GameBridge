@@ -51,6 +51,13 @@ func runTray(path string, minimized bool) error {
 			time.Sleep(10 * time.Minute)
 		}
 	}()
+	go func() { // the service may be installed, or show its icon for the first time, at any moment
+		for ; ; time.Sleep(time.Minute) {
+			if here, _ := sunshineService(); here {
+				muteService(true)
+			}
+		}
+	}()
 	go autoUpdate(ui.onQuit)
 	go serveMetrics(app)
 	go runDialogPad()

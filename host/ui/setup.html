@@ -84,7 +84,7 @@
 
   <section class="step" id="s2">
     <h1>Como você prefere?</h1>
-    <p class="lead">“Abrir com o Windows” dá para mudar depois em Configurações › Geral.<span id="uac"> O Windows vai pedir permissão uma vez para instalar o serviço de transmissão.</span></p>
+    <p class="lead">“Abrir com o Windows” dá para mudar depois em Configurações › Geral.<span id="uac"> O Windows vai pedir permissão uma vez.</span></p>
     <div class="opts">
       <button class="opt" role="switch" aria-checked="true" data-opt="autostart"><div><div class="t">Abrir com o Windows</div><div class="d">Inicia junto com o PC, minimizado na bandeja, pronto para os aparelhos conectarem.</div></div><div class="sw"></div></button>
       <button class="opt" role="switch" aria-checked="true" data-opt="desktop"><div><div class="t">Atalho na área de trabalho</div><div class="d">Além do atalho no menu Iniciar.</div></div><div class="sw"></div></button>
@@ -127,9 +127,9 @@ $("#install").onclick = async () => {
   try {
     const r = await post("/install", {autostart: opt("autostart"), desktop: opt("desktop"), guest: role === "guest"});
     if (r.warning) { $("#doneTitle").textContent = "Quase pronto"; $("#doneIcon").textContent = "!"; }
-    $("#doneText").textContent = r.warning ? "O PRO2SIR está instalado, mas uma parte não baixou agora (" + r.warning + "). " + (role === "guest" ? "Ele tenta de novo quando você conectar." : "Para tentar de novo, abra Configurações → Programas no PRO2SIR.")
+    $("#doneText").textContent = r.warning ? "O PRO2SIR está instalado, mas uma parte não foi instalada agora (" + r.warning + "). " + (role === "guest" ? "Ele tenta de novo quando você conectar." : "Para tentar de novo, abra Configurações → Componentes no PRO2SIR.")
       : role === "guest" ? "Abra o PRO2SIR e cole o convite que a outra pessoa mandou. Daqui em diante ele se atualiza sozinho."
-      : "Se a janela de instalação do serviço ainda estiver aberta, espere ela fechar. Depois é só parear o celular pelo QR code ou convidar alguém.";
+      : "Está tudo instalado. Agora é só conectar o celular pelo QR code ou convidar alguém. Para o som sair só no aparelho, reinicie o PC quando puder.";
     go("s4");
   } catch (e) { go("s2"); $("#err").textContent = e.message; }
   clearInterval(poll);

@@ -283,7 +283,7 @@
       <h1>Instalar o serviço de transmissão</h1>
       <p>É a parte do PRO2SIR que envia a imagem dos jogos para o celular. Ela ainda não está neste PC.</p>
       <button class="btn" data-act="install">Instalar</button>
-      <div class="help">Uma janela mostra o progresso e o Windows pede permissão. Esta tela avança sozinha quando terminar.<br>
+      <div class="help"><span id="installText" role="status">O Windows pede permissão uma vez. Esta tela avança sozinha quando terminar.</span><br>
         Não funcionou? <button type="button" class="link" data-open="sunshine-download">Baixar manualmente</button></div>
       <div class="help">Este PC só vai jogar nos jogos de outro PC? <button type="button" class="link" id="guestOnlyBtn">Jogar em outro PC</button> (não precisa instalar o serviço).</div>
     </div>
@@ -357,7 +357,7 @@
         <button class="btn" id="fwFix">Corrigir agora</button>
       </div>
       <div class="card alert" id="audioWarn" hidden>
-        <div><div class="t">O som do jogo também sai no PC</div><div class="d">Para sair só no aparelho, o Windows precisa de um alto-falante virtual (VB-Cable, gratuito). Instale e reinicie o PC: o PRO2SIR configura o resto sozinho.</div></div>
+        <div><div class="t">O som do jogo também sai no PC</div><div class="d" id="audioText">Para sair só no aparelho, o Windows precisa de um alto-falante virtual (VB-Cable, gratuito). Instale e reinicie o PC: o PRO2SIR configura o resto sozinho.</div></div>
         <button class="btn" id="audioFix">Instalar</button>
       </div>
       <div class="card alert" id="needsWarn" hidden>
@@ -459,7 +459,7 @@
           </div>
         </div></div>
         <div class="row"><div><div class="t">Testar as luzes</div><div class="d">Não mexe no monitor.</div></div><div class="btns"><button class="btn ghost" id="nightOn">Apagar</button><button class="btn ghost" id="nightOff">Acender</button></div></div>
-        <div class="row"><div><div class="t">Barra de desempenho no jogo</div><div class="d">FPS, 1% low, GPU e memória funcionam sozinhos. Para escolher o que aparece, no celular: Configurações → Durante o jogo, ou o menu do jogo. A temperatura da CPU precisa de um leitor: veja em Programas.</div></div></div>
+        <div class="row"><div><div class="t">Barra de desempenho no jogo</div><div class="d">FPS, 1% low, GPU e memória funcionam sozinhos. Para escolher o que aparece, no celular: Configurações → Durante o jogo, ou o menu do jogo. A temperatura da CPU precisa de um leitor: veja em Componentes.</div></div></div>
       </div>
 
       <h3 id="s-pad">Controle</h3>
@@ -474,11 +474,12 @@
         <div class="rows" id="profiles"></div>
       </div>
 
-      <h3 id="s-parts">Programas</h3>
+      <h3 id="s-parts">Componentes</h3>
       <div class="card">
         <div class="row"><div><div class="t" id="needsTitle">O que este PC precisa</div><div class="d" id="needsText" role="status">Verificando…</div></div><button class="btn" id="needsBtn" disabled>Instalar tudo o que falta</button></div>
         <div class="rows" id="needsList"></div>
         <div class="row"><div><div class="t">Leitor de temperatura da CPU</div><div class="d" id="cpuTempText">O Windows não informa essa temperatura. O PRO2SIR instala um leitor gratuito, que fica escondido e liga junto com o PC.</div></div><button class="btn ghost" id="cpuInstall">Instalar</button></div>
+        <div class="row"><div><div class="t">Licenças</div><div class="d">O PRO2SIR usa programas livres e gratuitos de outras pessoas. Veja quais são e quem fez.</div></div><button class="btn ghost" id="licBtn">Ver licenças</button></div>
       </div>
 
       <h3 id="s-general">Geral</h3>
@@ -563,6 +564,11 @@
 </form></dialog>
 <input type="file" id="artFile" accept="image/*" hidden>
 
+<dialog id="licenses" class="wide" aria-labelledby="licTitle"><form method="dialog">
+  <div class="dhead"><h2 id="licTitle">Licenças</h2><button class="x" aria-label="Fechar">✕</button></div>
+  <p class="d">O PRO2SIR é software livre (GPL 3): github.com/M4-caco/GameBridge. Estas partes são instaladas por ele, sem mudanças, a partir do site oficial de cada uma:</p>
+  <div class="rows sel" id="licList"></div>
+</form></dialog>
 <dialog id="ask" aria-labelledby="askTitle"><form method="dialog">
   <h2 id="askTitle"></h2><p class="d" id="askText"></p>
   <input class="in" id="askIn" aria-labelledby="askTitle">
@@ -621,6 +627,13 @@ const ask = ({ title, text, ok, value, danger }) => new Promise(done => {
   if (typed) inp.select(); else if (danger) $("#askNo").focus();
 });
 
+// An installation that PRO2SIR does by itself: its steps show in box until it ends.
+const installing = (path, box) => {
+  const was = box.textContent;
+  const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step) box.textContent = r.step; }).catch(() => {}), 700);
+  return api(path, {}).finally(() => { clearInterval(poll); setTimeout(() => box.textContent = was, 700); });
+};
+
 // navigation: data-page opens a page, data-tab a panel of this page (or of the dialog), data-goto any page, panel or heading
 const pickTab = id => {
   const page = $("#" + id).closest(".page, dialog");
@@ -669,8 +682,10 @@ function showOverlay(state, msg) {
 }
 $$("[data-act]").forEach(b => b.onclick = async () => {
   b.disabled = true;
-  try { await api("/api/sunshine/" + b.dataset.act, {}); toast(b.dataset.act === "install" ? "Instalação iniciada" : "Ligando o serviço de transmissão"); }
-  catch (e) { fail(e); }
+  try {
+    if (b.dataset.act === "install") await installing("/api/sunshine/install", $("#installText"));
+    else { await api("/api/sunshine/" + b.dataset.act, {}); toast("Ligando o serviço de transmissão"); }
+  } catch (e) { fail(e); }
   setTimeout(() => b.disabled = false, 8000);
 });
 const formSubmit = (form, btn, errEl, path, body, done) => form.onsubmit = async e => {
@@ -935,9 +950,9 @@ $("#addBtn").onclick = async () => {
 };
 
 // home warnings
-$("#fwFix").onclick = () => api("/api/firewall", {}).then(() => toast("Confirme a permissão do Windows. Depois, abra o jogo de novo no celular.")).catch(fail);
-$("#cpuInstall").onclick = () => api("/api/cpu/install", {}).then(() => toast("Aceite a permissão do Windows. Leva menos de um minuto")).catch(fail);
-$("#audioFix").onclick = () => api("/api/audio/install", {}).then(() => toast("Instalação iniciada: aceite a permissão do Windows e reinicie o PC no fim")).catch(fail);
+$("#fwFix").onclick = () => api("/api/firewall", {}).then(() => toast("Corrigido. Abra o jogo de novo no celular.")).catch(fail);
+$("#cpuInstall").onclick = busy("#cpuInstall", "Instalando…", () => installing("/api/cpu/install", $("#cpuTempText")));
+$("#audioFix").onclick = busy("#audioFix", "Instalando…", () => installing("/api/audio/install", $("#audioText")).then(() => toast("Instalado. Reinicie o PC para o som sair só no aparelho")));
 
 // everyone with access to this PC: phones with the app, browsers with the link, guests
 let guests = null; // the guests already seen, to say when one joins
@@ -1027,16 +1042,25 @@ const loadNeeds = () => api("/api/needs").then(list => {
   if (!changed("needs", list)) return;
   $("#needsList").replaceChildren(...list.map(n => {
     const st = el("span", "d state"); st.append(el("span", "dot " + (n.ok ? "ok" : "warn")), n.ok ? "Tudo certo" : "Falta");
-    return row(n.name, n.desc, ...!n.ok && n.fix === "windows" ? [button("Abrir Windows Update", "btn ghost", () => api("/api/open", { What: "windowsupdate" }).catch(fail))] : [], st);
+    return row(n.name, n.desc + (n.own ? " Instalado pelo PRO2SIR." : ""), ...!n.ok && n.fix === "windows" ? [button("Abrir Windows Update", "btn ghost", () => api("/api/open", { What: "windowsupdate" }).catch(fail))] : [], st);
   }));
 }).catch(() => { if (!drawn.needs) $("#needsText").textContent = "Não deu para verificar agora. Tento de novo em alguns segundos."; });
 $("#needsBtn").onclick = () => {
   needsBusy = true; $("#needsBtn").disabled = true;
-  const poll = setInterval(() => api("/api/guest/state").then(r => { if (r.step) $("#needsText").textContent = r.step; }).catch(() => {}), 700);
-  api("/api/needs", {}).then(() => toast("Instalação feita aqui. Se abriu uma janela do Windows, espere ela fechar.")).catch(fail)
-    .finally(() => { clearInterval(poll); needsBusy = false; loadNeeds(); });
+  installing("/api/needs", $("#needsText")).then(() => toast("Tudo instalado")).catch(fail).finally(() => { needsBusy = false; loadNeeds(); });
 };
 setInterval(() => { if (isOn("#settings")) loadNeeds(); }, 5000);
+
+// who made each part: their licences ask for it, and this is the only place that names them
+$("#licList").append(...[
+  ["Serviço de transmissão", "Apollo, de ClassicOldSong, feito a partir do Sunshine, de LizardByte. Licença GPL 3. github.com/ClassicOldSong/Apollo"],
+  ["Tela virtual", "SudoVDA, de SudoMaker. Licença MIT/CC0. github.com/SudoMaker/SudoVDA"],
+  ["Controle virtual", "ViGEmBus, de Nefarius. Licença BSD de 3 cláusulas. github.com/nefarius/ViGEmBus"],
+  ["Alto-falante virtual", "VB-CABLE, de VB-Audio (Vincent Burel). É um donationware: toda contribuição é bem-vinda. www.vb-cable.com"],
+  ["Jogar em outro PC", "Moonlight, de Moonlight Game Streaming Project. Licença GPL 3. github.com/moonlight-stream"],
+  ["Leitor de temperatura da CPU", "LibreHardwareMonitor, licença MPL 2.0, github.com/LibreHardwareMonitor. Driver PawnIO, de namazso, licença GPL 2 com exceção. github.com/namazso/PawnIO"],
+].map(([name, who]) => row(name, who)));
+$("#licBtn").onclick = () => $("#licenses").showModal();
 
 // settings
 const onSwitch = (id, run, said) => $(id).onchange = async e => {

@@ -70,17 +70,9 @@ func ensureMoonlight() error {
 	if !strings.HasPrefix(tag, "v") {
 		return errors.New("o download não está disponível agora; tente de novo em alguns minutos")
 	}
-	resp, err = cl.Get(releases + "download/" + tag + "/MoonlightPortable-x64-" + tag[1:] + ".zip")
+	data, err := fetchFile(releases + "download/" + tag + "/MoonlightPortable-x64-" + tag[1:] + ".zip")
 	if err != nil {
 		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download: HTTP %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(&progressReader{r: resp.Body, total: resp.ContentLength})
-	if err != nil {
-		return fmt.Errorf("o download parou no meio: %w", err)
 	}
 	setStep("Instalando o que falta…")
 	tmp := moonlightDir() + ".new" // so an interrupted install never looks finished

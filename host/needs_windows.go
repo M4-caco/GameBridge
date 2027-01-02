@@ -8,12 +8,13 @@ import (
 )
 
 func checkParts() pcParts {
-	p := pcParts{WindowsBuild: windows.RtlGetVersion().BuildNumber}
+	p := pcParts{WindowsBuild: windows.RtlGetVersion().BuildNumber, Brought: readBrought(partsDir())}
 	p.Service, _ = sunshineService()
 	steam, cable := virtualAudioDevices()
 	p.Audio = steam || cable
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\ViGEmBus`, registry.QUERY_VALUE); err == nil {
-		p.Gamepad = true
+		_, _, err := k.GetIntegerValue("DeleteFlag") // removed, and only waiting for the PC to restart
+		p.Gamepad = err != nil
 		k.Close()
 	}
 	// every installed display adapter, virtual ones included

@@ -47,6 +47,8 @@ func openEdge(string, string)                                            {}
 func sunshineService() (bool, bool)                                      { return false, false }
 func startSunshine() error                                               { return errWinOnly }
 func installHostParts(map[string]bool) error                             { return errWinOnly }
+func runParts([]string) error                                            { return errWinOnly }
+func serviceDir() string                                                 { return "" }
 func checkParts() pcParts                                                { return pcParts{} }
 func hideWindow(*exec.Cmd)                                               {}
 func stableIPv6() string                                                 { return "" }
