@@ -317,6 +317,13 @@ func (s *webSession) answer(phone, knock string, mux ice.UDPMux) error {
 	e.SetIncludeLoopbackCandidate(true)
 	e.SetICECredentials(s.name, knock)
 	e.DisableCertificateFingerprintVerification(true) // enter checks it, see transcript
+	// The phone names the path it chose only with its next check, up to a second later, and until then the library drops its
+	// handshake. Any check that gets here is signed with the knock, so the first one is path enough; a named one still replaces it.
+	first := true
+	e.SetICEBindingRequestHandler(func(*stun.Message, ice.Candidate, ice.Candidate, *ice.CandidatePair) bool {
+		defer func() { first = false }()
+		return first
+	})
 	_, err := s.open(e, webrtc.Configuration{}, fmt.Sprintf(firstOffer, phone, fakePwd, fakeFP))
 	return err
 }
@@ -333,6 +340,7 @@ func (s *webSession) open(e webrtc.SettingEngine, conf webrtc.Configuration, off
 	e.LoggerFactory = quiet
 	e.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
 	e.SetAnsweringDTLSRole(webrtc.DTLSRoleServer)
+	e.SetDTLSInsecureSkipHelloVerify(true) // that round trip only proves the phone's address is real, and its signed check already did
 	e.SetICETimeouts(4*time.Second, 10*time.Second, 2*time.Second)
 	m, err := mediaEngine()
 	if err != nil {
@@ -480,7 +488,8 @@ type webGame struct {
 	By    string `json:"by,omitempty"`    // the guest playing it, for the owner to watch
 	Close bool   `json:"close,omitempty"` // this phone may close it
 	Cover bool   `json:"cover,omitempty"`
-	Hero  int64  `json:"hero"` // when these last changed; 0 = there is none
+	At    int64  `json:"at"`   // when the cover and the next two last changed; 0 = there is none
+	Hero  int64  `json:"hero"`
 	Logo  int64  `json:"logo"`
 	image string
 }
@@ -555,7 +564,7 @@ func (s *webSession) serve(msgs <-chan []byte, challenge []byte) {
 			if games, err = s.web.library(d); err == nil {
 				names := make([]string, len(games))
 				for i, g := range games {
-					names[i] = g.Name
+					names[i], games[i].At = g.Name, stamp(g.image)
 					games[i].Hero, games[i].Logo = stamp(artFile(s.web.app.path, "hero", g.Name)), stamp(artFile(s.web.app.path, "logo", g.Name))
 				}
 				s.send(map[string]any{"t": "games", "games": games})

@@ -48,7 +48,9 @@ func TestSiteWithTestPicture(t *testing.T) {
 			pic := filepath.Join(dir, fmt.Sprint(i, ".jpg")) // made-up covers and wide pictures, if there are any
 			if b, err := os.ReadFile(filepath.Join(dir, fmt.Sprint(i, "-hero.jpg"))); err == nil {
 				os.MkdirAll(filepath.Dir(artPath(app.path, "hero", name)), 0o700)
-				os.WriteFile(artPath(app.path, "hero", name), b, 0o600)
+				if !fileExists(artPath(app.path, "hero", name)) { // its date tells the phone to ask again
+					os.WriteFile(artPath(app.path, "hero", name), b, 0o600)
+				}
 			}
 			out = append(out, webGame{ID: fmt.Sprint(i + 1), Name: name, Open: i == 1, Close: i == 1, Cover: fileExists(pic), image: pic})
 		}
