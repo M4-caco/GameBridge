@@ -92,9 +92,12 @@ func foregroundDialog() string {
 func runDialogPad() {
 	m := NewMapper()
 	on, armed, checked := false, false, time.Time{}
-	t := time.NewTicker(10 * time.Millisecond)
-	defer t.Stop()
-	for range t.C {
+	for {
+		if on {
+			time.Sleep(10 * time.Millisecond)
+		} else { // nearly always: this runs the whole day, and 100 wake-ups a second keep the PC's processor from resting
+			time.Sleep(300 * time.Millisecond)
+		}
 		if time.Since(checked) > 300*time.Millisecond {
 			checked = time.Now()
 			if now := foregroundDialog() != ""; now != on {
@@ -172,9 +175,11 @@ func runMapper(stop <-chan struct{}, cfg func() Config, status func(string)) {
 				}
 			}
 		}
-		if !have {
+		if !have { // no profile for what is in front: nothing to do until the next look
+			t.Reset(500 * time.Millisecond)
 			continue
 		}
+		t.Reset(4 * time.Millisecond)
 		p, _, ok := readPad()
 		if !ok {
 			inject(Output{Up: m.ReleaseAll()})

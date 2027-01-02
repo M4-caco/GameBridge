@@ -495,7 +495,7 @@ type webGame struct {
 	By    string `json:"by,omitempty"`    // the guest playing it, for the owner to watch
 	Close bool   `json:"close,omitempty"` // this phone may close it
 	Cover bool   `json:"cover,omitempty"`
-	At    int64  `json:"at"`   // when the cover and the next two last changed; 0 = there is none
+	At    int64  `json:"at"` // when the cover and the next two last changed; 0 = there is none
 	Hero  int64  `json:"hero"`
 	Logo  int64  `json:"logo"`
 	image string

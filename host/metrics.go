@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -63,10 +64,12 @@ func isShell(exe string) bool { return shellExes[strings.ToLower(exe)] }
 
 var (
 	metricsMu   sync.Mutex
+	askedAt     atomic.Int64 // when a phone last asked for the numbers (Unix seconds)
 	lastMetrics = Metrics{GPUTemp: -1, GPUUse: -1, CPUUse: -1, CPUTemp: -1}
 )
 
 func currentMetrics() Metrics {
+	askedAt.Store(time.Now().Unix())
 	metricsMu.Lock()
 	defer metricsMu.Unlock()
 	return lastMetrics
@@ -147,15 +150,18 @@ func (a *App) phoneSet(what string, on bool) error {
 	return errors.New("ajuste desconhecido")
 }
 
-// serveMetrics samples every 2 s and serves the numbers on the LAN.
+// serveMetrics serves the numbers on the LAN, sampled every 2 s while a phone asks for them.
 func serveMetrics(a *App) {
+	none := currentMetrics()
 	go func() {
-		for {
-			m := sampleMetrics()
+		for ; ; time.Sleep(2 * time.Second) {
+			m := none // nobody looking: no old numbers for the next one who does
+			if time.Now().Unix()-askedAt.Load() < 30 {
+				m = sampleMetrics()
+			}
 			metricsMu.Lock()
 			lastMetrics = m
 			metricsMu.Unlock()
-			time.Sleep(2 * time.Second)
 		}
 	}()
 	ln, err := net.Listen("tcp", ":"+metricsPort)
