@@ -54,7 +54,7 @@ export class PadView {
       t.globalCompositeOperation = "destination-in"; t.drawImage(i, 0, 0);
       c.save(); if (v > .01) { c.shadowColor = FIRE; c.shadowBlur = 22 * v; } c.drawImage(cut, ...pos[n]); c.restore();
     }
-    for (const n of [4, 5, 0, 1, 2, 3, 8, 9, 16, 17]) { const v = b[n], big = img[n].width > 150, dy = v * (big ? 5 : 3), size = 1 - v * (big ? .012 : .06); this.put("" + n, 1, 0, dy, size); this.put(n + "x", v, 0, dy, size); }
+    for (const n of [4, 5, 0, 1, 2, 3, 8, 9, 16, 17]) { if (!img[n]) continue; const v = b[n], big = img[n].width > 150, dy = v * (big ? 5 : 3), size = 1 - v * (big ? .012 : .06); this.put("" + n, 1, 0, dy, size); this.put(n + "x", v, 0, dy, size); }
     const dx = (b[15] - b[14]) * 2, dy = b[13] * 3 - b[12] * 2 + (b[14] + b[15]) * 2; this.put("cruz", 1, dx, dy);
     for (const n of [12, 13, 14, 15]) this.put(n + "x", b[n], dx, dy);
     for (const [k, a, n] of [["s0", 0, 10], ["s2", 2, 11]]) { // first axis, click

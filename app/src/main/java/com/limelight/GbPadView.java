@@ -279,6 +279,7 @@ final class GbPadView extends View {
         trigger(c, 6);
         trigger(c, 7);
         for (int n : FLAT) {
+            if (!img.containsKey("" + n)) continue; // not drawn on this one: the list still names it
             boolean big = img.get("" + n).getWidth() > 150;
             float dy = b[n] * (big ? 5 : 3), size = 1 - b[n] * (big ? .012f : .06f);
             put(c, "" + n, 1, 0, dy, size);

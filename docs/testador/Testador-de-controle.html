@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Testador de controle</title>
+  <style>
+    :root {
+      --bg: #111418;
+      --panel: #161a21;
+      --shell: #1d222b;
+      --shell-dark: #13171d;
+      --accent: #ff6600;
+      --text: #e8edf5;
+      --muted: #8b95a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+    .pill, label, button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid #27303f;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    .stage {
+      width: min(920px, 95vw);
+      background: var(--panel);
+      border: 1px solid #232b38;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    /* Peças individuais */
+    .part {
+      transition: transform 65ms linear, fill 70ms linear, stroke 70ms linear, filter 70ms linear;
+    }
+    .btn-part.pressed {
+      transform: translateY(3px) scale(0.96);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .btn-part.pressed .fill-active {
+      fill: var(--accent);
+      stroke: #ff9a4d;
+    }
+    .btn-part.pressed .glyph {
+      stroke: #111418;
+      fill: #111418;
+    }
+
+    /* Gatilhos analógicos (afundamento independente via --v de 0 a 1) */
+    .trig-group {
+      --v: 0;
+      transform: translateY(calc(var(--v) * 10px)) scaleY(calc(1 - var(--v) * 0.24));
+      transform-box: fill-box;
+      transform-origin: top center;
+      transition: transform 45ms linear;
+    }
+    .trig-shell {
+      fill: color-mix(in srgb, #2b323d calc((1 - var(--v)) * 100%), var(--accent));
+      stroke: color-mix(in srgb, #414b5b calc((1 - var(--v)) * 100%), #ffaa66);
+      stroke-width: 2;
+      filter: drop-shadow(0 0 calc(var(--v) * 10px) rgba(255, 102, 0, calc(var(--v) * 0.7)));
+    }
+    .trig-label {
+      fill: #dce3ee;
+      font-size: 16px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .trig-pct {
+      fill: var(--accent);
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Anéis e caps dos analógicos */
+    .stick-ring {
+      fill: none;
+      stroke: #2c3440;
+      stroke-width: 6;
+      transition: stroke 70ms linear, filter 70ms linear;
+    }
+    .stick-ring.active {
+      stroke: var(--accent);
+      filter: drop-shadow(0 0 8px rgba(255, 102, 0, 0.75));
+    }
+    .stick-cap {
+      transition: transform 40ms linear;
+    }
+
+    /* Seletor de layout */
+    .layouts { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .layouts label { cursor: pointer; padding: 10px 18px; font-weight: 600; }
+    .layouts input { position: absolute; opacity: 0; }
+    .layouts label:has(:checked) { background: var(--accent); border-color: var(--accent); color: #111418; }
+    .layouts label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+    .stage [hidden] { display: none; }
+    .letra { font-size: 32px; font-weight: 700; text-anchor: middle; stroke-width: 0; }
+    .vazio { margin: 0; padding: 22% 20px; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <fieldset class="layouts" aria-label="Layout do controle">
+    <label><input type="radio" name="layout" value="simetrico" checked> Simétrico</label>
+    <label><input type="radio" name="layout" value="assimetrico"> Assimétrico</label>
+    <label><input type="radio" name="layout" value="telescopico"> Telescópico</label>
+  </fieldset>
+
+  <div class="bar">
+    <span class="pill" id="status">Simulação ativa (ligue um controle e aperte um botão)</span>
+    <button id="presetBtn">Testar (gatilhos 50% e 100%)</button>
+    <button id="resetBtn">Resetar</button>
+  </div>
+
+  <div class="stage">
+    <svg id="padSvg" viewBox="0 0 1200 760" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#252b35" />
+          <stop offset="55%" stop-color="#191d24" />
+          <stop offset="100%" stop-color="#101318" />
+        </linearGradient>
+        <linearGradient id="bumperGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#353d4a" />
+          <stop offset="100%" stop-color="#1e232c" />
+        </linearGradient>
+        <radialGradient id="capGrad" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#3c4554" />
+          <stop offset="70%" stop-color="#1c2028" />
+          <stop offset="100%" stop-color="#0f1217" />
+        </radialGradient>
+      </defs>
+
+      <!-- Rótulos de percentagem dos gatilhos -->
+      <text id="pctL2" class="trig-pct" x="175" y="68" text-anchor="start">L2 0%</text>
+      <text id="pctR2" class="trig-pct" x="1025" y="68" text-anchor="end">R2 0%</text>
+
+      <!-- GATILHO ESQUERDO (L2) -->
+      <g id="trig-l2" class="trig-group">
+        <path class="trig-shell" d="M210,165 C215,96 262,74 316,84 C346,90 356,120 352,165 Z" />
+        <text class="trig-label" x="282" y="132">L2</text>
+      </g>
+
+      <!-- GATILHO DIREITO (R2) -->
+      <g id="trig-r2" class="trig-group">
+        <path class="trig-shell" d="M848,165 C844,120 854,90 884,84 C938,74 985,96 990,165 Z" />
+        <text class="trig-label" x="918" y="132">R2</text>
+      </g>
+
+      <!-- OMBRO ESQUERDO (L1) -->
+      <g id="btn-l1" class="part btn-part">
+        <path class="fill-active" fill="url(#bumperGrad)" stroke="#485263" stroke-width="2"
+              d="M202,198 C215,152 276,142 362,155 L362,202 L202,216 Z" />
+        <text class="trig-label" x="286" y="191">L1</text>
+      </g>
+
+      <!-- OMBRO DIREITO (R1) -->
+      <g id="btn-r1" class="part btn-part">
+        <path class="fill-active" fill="url(#bumperGrad)" stroke="#485263" stroke-width="2"
+              d="M838,155 C924,142 985,152 998,198 L998,216 L838,202 Z" />
+        <text class="trig-label" x="914" y="191">R1</text>
+      </g>
+
+      <!-- CARCAÇA BASE (volume 3D) -->
+      <path d="M210,208
+               C275,186 355,190 430,196
+               L770,196
+               C845,190 925,186 990,208
+               C1068,242 1116,356 1106,506
+               C1096,635 1036,706 978,704
+               C925,702 895,642 848,576
+               C814,530 765,515 712,515
+               L488,515
+               C435,515 386,530 352,576
+               C305,642 275,702 222,704
+               C164,706 104,635 94,506
+               C84,356 132,242 210,208 Z"
+            fill="url(#bodyGrad)" stroke="#333c4b" stroke-width="3" />
+
+      <!-- TOUCHPAD CENTRAL -->
+      <g id="btn-touchpad" class="part btn-part">
+        <rect class="fill-active" x="424" y="216" width="352" height="196" rx="26"
+              fill="#151920" stroke="#394354" stroke-width="2.5" />
+        <text x="600" y="320" fill="#6b7688" font-size="20" text-anchor="middle" letter-spacing="2">TOUCHPAD</text>
+      </g>
+
+      <!-- BOTÕES SISTEMA (Create / Options) -->
+      <g id="btn-create" class="part btn-part">
+        <rect class="fill-active" x="378" y="246" width="24" height="58" rx="12" fill="#232934" stroke="#465163" stroke-width="2" />
+      </g>
+      <g id="btn-options" class="part btn-part">
+        <rect class="fill-active" x="798" y="246" width="24" height="58" rx="12" fill="#232934" stroke="#465163" stroke-width="2" />
+      </g>
+
+      <!-- D-PAD (4 SETAS SEPARADAS) -->
+      <g id="dpad-up" class="part btn-part">
+        <rect class="fill-active" x="268" y="286" width="64" height="72" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="300,304 316,332 284,332" fill="#c7d0de" />
+      </g>
+      <g id="dpad-down" class="part btn-part">
+        <rect class="fill-active" x="268" y="426" width="64" height="72" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="300,480 316,452 284,452" fill="#c7d0de" />
+      </g>
+      <g id="dpad-left" class="part btn-part">
+        <rect class="fill-active" x="198" y="360" width="72" height="64" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="216,392 244,376 244,408" fill="#c7d0de" />
+      </g>
+      <g id="dpad-right" class="part btn-part">
+        <rect class="fill-active" x="330" y="360" width="72" height="64" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="384,392 356,376 356,408" fill="#c7d0de" />
+      </g>
+
+      <!-- BOTÕES DE FACE (△ ○ ✕ □) -->
+      <g id="btn-triangle" class="part btn-part">
+        <circle class="fill-active" cx="900" cy="316" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="900,294 920,330 880,330" fill="none" stroke="#dce3ee" stroke-width="4" />
+      </g>
+      <g id="btn-circle" class="part btn-part">
+        <circle class="fill-active" cx="972" cy="390" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <circle class="glyph" cx="972" cy="390" r="17" fill="none" stroke="#dce3ee" stroke-width="4" />
+      </g>
+      <g id="btn-cross" class="part btn-part">
+        <circle class="fill-active" cx="900" cy="464" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <path class="glyph" d="M885,449 L915,479 M915,449 L885,479" stroke="#dce3ee" stroke-width="4.5" stroke-linecap="round" />
+      </g>
+      <g id="btn-square" class="part btn-part">
+        <circle class="fill-active" cx="828" cy="390" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <rect class="glyph" x="812" y="374" width="32" height="32" rx="4" fill="none" stroke="#dce3ee" stroke-width="4" />
+      </g>
+
+      <!-- ANALÓGICO ESQUERDO -->
+      <g id="stick-l">
+        <circle cx="445" cy="515" r="76" fill="#0d1015" stroke="#28303d" stroke-width="3" />
+        <circle id="ring-l" class="stick-ring" cx="445" cy="515" r="68" />
+        <g id="cap-l" class="stick-cap">
+          <circle cx="445" cy="515" r="46" fill="url(#capGrad)" stroke="#4c5769" stroke-width="2" />
+          <circle cx="445" cy="515" r="33" fill="none" stroke="#2a313d" stroke-width="2" />
+        </g>
+      </g>
+
+      <!-- ANALÓGICO DIREITO -->
+      <g id="stick-r">
+        <circle cx="755" cy="515" r="76" fill="#0d1015" stroke="#28303d" stroke-width="3" />
+        <circle id="ring-r" class="stick-ring" cx="755" cy="515" r="68" />
+        <g id="cap-r" class="stick-cap">
+          <circle cx="755" cy="515" r="46" fill="url(#capGrad)" stroke="#4c5769" stroke-width="2" />
+          <circle cx="755" cy="515" r="33" fill="none" stroke="#2a313d" stroke-width="2" />
+        </g>
+      </g>
+    </svg>
+
+    <svg id="xbox-padSvg" viewBox="0 0 1200 760" xmlns="http://www.w3.org/2000/svg" hidden>
+      <defs>
+        <linearGradient id="xbox-bodyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#252b35" />
+          <stop offset="55%" stop-color="#191d24" />
+          <stop offset="100%" stop-color="#101318" />
+        </linearGradient>
+        <linearGradient id="xbox-bumperGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#353d4a" />
+          <stop offset="100%" stop-color="#1e232c" />
+        </linearGradient>
+        <radialGradient id="xbox-capGrad" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#3c4554" />
+          <stop offset="70%" stop-color="#1c2028" />
+          <stop offset="100%" stop-color="#0f1217" />
+        </radialGradient>
+      </defs>
+
+      <!-- Rótulos de porcentagem dos gatilhos -->
+      <text id="xbox-pctLT" class="trig-pct" x="175" y="68" text-anchor="start">LT 0%</text>
+      <text id="xbox-pctRT" class="trig-pct" x="1025" y="68" text-anchor="end">RT 0%</text>
+
+      <!-- GATILHOS (LT / RT) -->
+      <g id="xbox-trig-lt" class="trig-group">
+        <path class="trig-shell" d="M206,168 L222,112 C230,90 246,80 268,78 L330,76 C348,76 358,88 358,106 L358,168 Z" />
+        <text class="trig-label" x="290" y="130">LT</text>
+      </g>
+      <g id="xbox-trig-rt" class="trig-group">
+        <path class="trig-shell" d="M994,168 L978,112 C970,90 954,80 932,78 L870,76 C852,76 842,88 842,106 L842,168 Z" />
+        <text class="trig-label" x="910" y="130">RT</text>
+      </g>
+
+      <!-- OMBROS (LB / RB) -->
+      <g id="xbox-btn-lb" class="part btn-part">
+        <path class="fill-active" fill="url(#xbox-bumperGrad)" stroke="#485263" stroke-width="2" d="M182,236 L194,190 C200,168 216,156 240,154 L378,148 L390,160 L390,214 Z" />
+        <text class="trig-label" x="294" y="192">LB</text>
+      </g>
+      <g id="xbox-btn-rb" class="part btn-part">
+        <path class="fill-active" fill="url(#xbox-bumperGrad)" stroke="#485263" stroke-width="2" d="M1018,236 L1006,190 C1000,168 984,156 960,154 L822,148 L810,160 L810,214 Z" />
+        <text class="trig-label" x="906" y="192">RB</text>
+      </g>
+
+      <!-- CARCAÇA -->
+      <path d="M238,212 L396,206 L424,190 L776,190 L804,206 L962,212
+               C1018,216 1050,244 1064,294 L1112,518 C1130,612 1098,690 1040,700
+               C990,708 956,680 930,642 L916,622 C904,606 888,600 866,600
+               L334,600 C312,600 296,606 284,622 L270,642
+               C244,680 210,708 160,700 C102,690 70,612 88,518 L136,294 C150,244 182,216 238,212 Z"
+            fill="url(#xbox-bodyGrad)" stroke="#333c4b" stroke-width="3" />
+
+      <!-- BOTÕES DO MEIO -->
+      <g id="xbox-btn-view" class="part btn-part">
+        <circle class="fill-active" cx="536" cy="342" r="22" fill="#222833" stroke="#455062" stroke-width="2" />
+        <path class="glyph" d="M527,334 h13 v10 h-13 Z M535,350 h12 v-10" fill="none" stroke="#c7d0de" stroke-width="2.5" />
+      </g>
+      <g id="xbox-btn-menu" class="part btn-part">
+        <circle class="fill-active" cx="664" cy="342" r="22" fill="#222833" stroke="#455062" stroke-width="2" />
+        <path class="glyph" d="M655,335 h18 M655,342 h18 M655,349 h18" stroke="#c7d0de" stroke-width="2.5" />
+      </g>
+
+      <!-- D-PAD -->
+      <g id="xbox-dpad-up" class="part btn-part">
+        <rect class="fill-active" x="420" y="374" width="64" height="72" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="452,392 468,420 436,420" fill="#c7d0de" />
+      </g>
+      <g id="xbox-dpad-down" class="part btn-part">
+        <rect class="fill-active" x="420" y="514" width="64" height="72" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="452,568 468,540 436,540" fill="#c7d0de" />
+      </g>
+      <g id="xbox-dpad-left" class="part btn-part">
+        <rect class="fill-active" x="350" y="448" width="72" height="64" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="368,480 396,464 396,496" fill="#c7d0de" />
+      </g>
+      <g id="xbox-dpad-right" class="part btn-part">
+        <rect class="fill-active" x="482" y="448" width="72" height="64" rx="14" fill="#222833" stroke="#455062" stroke-width="2" />
+        <polygon class="glyph" points="536,480 508,464 508,496" fill="#c7d0de" />
+      </g>
+
+      <!-- BOTÕES DE FACE (A B X Y) -->
+      <g id="xbox-btn-y" class="part btn-part">
+        <circle class="fill-active" cx="900" cy="268" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <text class="glyph letra" x="900" y="279" fill="#dce3ee">Y</text>
+      </g>
+      <g id="xbox-btn-b" class="part btn-part">
+        <circle class="fill-active" cx="974" cy="342" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <text class="glyph letra" x="974" y="353" fill="#dce3ee">B</text>
+      </g>
+      <g id="xbox-btn-a" class="part btn-part">
+        <circle class="fill-active" cx="900" cy="416" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <text class="glyph letra" x="900" y="427" fill="#dce3ee">A</text>
+      </g>
+      <g id="xbox-btn-x" class="part btn-part">
+        <circle class="fill-active" cx="826" cy="342" r="36" fill="#222833" stroke="#455062" stroke-width="2" />
+        <text class="glyph letra" x="826" y="353" fill="#dce3ee">X</text>
+      </g>
+
+      <!-- ANALÓGICOS: esquerdo em cima, direito embaixo -->
+      <g id="xbox-stick-l">
+        <circle cx="296" cy="342" r="76" fill="#0d1015" stroke="#28303d" stroke-width="3" />
+        <circle id="xbox-ring-l" class="stick-ring" cx="296" cy="342" r="68" />
+        <g id="xbox-cap-l" class="stick-cap">
+          <circle cx="296" cy="342" r="46" fill="url(#xbox-capGrad)" stroke="#4c5769" stroke-width="2" />
+          <circle cx="296" cy="342" r="33" fill="none" stroke="#2a313d" stroke-width="2" />
+        </g>
+      </g>
+      <g id="xbox-stick-r">
+        <circle cx="748" cy="496" r="76" fill="#0d1015" stroke="#28303d" stroke-width="3" />
+        <circle id="xbox-ring-r" class="stick-ring" cx="748" cy="496" r="68" />
+        <g id="xbox-cap-r" class="stick-cap">
+          <circle cx="748" cy="496" r="46" fill="url(#xbox-capGrad)" stroke="#4c5769" stroke-width="2" />
+          <circle cx="748" cy="496" r="33" fill="none" stroke="#2a313d" stroke-width="2" />
+        </g>
+      </g>
+    </svg>
+
+    <!-- Encaixe do telescópico: veja plugarTelescopico() no script -->
+    <div id="telescopicoSlot" hidden><p class="vazio">Espaço do controle telescópico</p></div>
+  </div>
+
+  <div class="bar">
+    <label>L2 / LT <input id="simL2" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>R2 / RT <input id="simR2" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>Analógico direito X <input id="simRX" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <label>Analógico direito Y <input id="simRY" type="range" min="-1" max="1" step="0.01" value="0"></label>
+    <label><input id="simCross" type="checkbox"> ✕ / A</label>
+    <label><input id="simRight" type="checkbox"> Direcional →</label>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const statusEl = $('status');
+
+    // Índices da Gamepad API (mapeamento "standard"). Ajuste aqui se um controle vier trocado.
+    const MAPPING = {
+      buttons: { face: [0, 1, 2, 3], l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, dpad: [12, 13, 14, 15], touchpad: 17 }, // face: baixo, direita, esquerda, cima. dpad: cima, baixo, esquerda, direita
+      axes: { lx: 0, ly: 1, rx: 2, ry: 3 },
+      deadzone: 0.12
+    };
+
+    function setPressed(id, active) {
+      const el = $(id);
+      if (el) el.classList.toggle('pressed', !!active);
+    }
+
+    function setTrigger(groupEl, pctEl, name, val) {
+      const clamped = Math.max(0, Math.min(1, val || 0));
+      const pct = Math.round(clamped * 100);
+      groupEl.style.setProperty('--v', clamped.toFixed(3));
+      pctEl.textContent = pct >= 99 ? `${name} 100% máx.` : `${name} ${pct}%`;
+    }
+
+    function setStick(ringEl, capEl, x, y, deadzone = MAPPING.deadzone) {
+      const nx = Math.abs(x) < deadzone ? 0 : x;
+      const ny = Math.abs(y) < deadzone ? 0 : y;
+      const active = Math.hypot(nx, ny) > 0;
+      ringEl.classList.toggle('active', active);
+      const maxOffset = 20;
+      capEl.style.transform = `translate(${(nx * maxOffset).toFixed(1)}px, ${(ny * maxOffset).toFixed(1)}px)`;
+    }
+
+    // Um layout em SVG: quais IDs recebem cada valor
+    const svgLayout = (root, ids) => ({
+      root: $(root),
+      render(s) {
+        for (const t of ['l2', 'r2']) { const [grupo, pct, nome] = ids[t]; setTrigger($(grupo), $(pct), nome, s[t]); }
+        for (const b of ['l1', 'r1', 'select', 'start', 'touchpad']) if (ids[b]) setPressed(ids[b], s[b]);
+        ids.face.forEach((id, i) => setPressed(id, s.face[i]));
+        ids.dpad.forEach((id, i) => setPressed(id, s.dpad[i]));
+        setStick($(ids.ringL), $(ids.capL), s.lx, s.ly);
+        setStick($(ids.ringR), $(ids.capR), s.rx, s.ry);
+      }
+    });
+
+    const LAYOUTS = {
+      simetrico: svgLayout('padSvg', {
+        l2: ['trig-l2', 'pctL2', 'L2'], r2: ['trig-r2', 'pctR2', 'R2'], l1: 'btn-l1', r1: 'btn-r1',
+        select: 'btn-create', start: 'btn-options', touchpad: 'btn-touchpad',
+        face: ['btn-cross', 'btn-circle', 'btn-square', 'btn-triangle'],
+        dpad: ['dpad-up', 'dpad-down', 'dpad-left', 'dpad-right'],
+        ringL: 'ring-l', capL: 'cap-l', ringR: 'ring-r', capR: 'cap-r'
+      }),
+      assimetrico: svgLayout('xbox-padSvg', {
+        l2: ['xbox-trig-lt', 'xbox-pctLT', 'LT'], r2: ['xbox-trig-rt', 'xbox-pctRT', 'RT'], l1: 'xbox-btn-lb', r1: 'xbox-btn-rb',
+        select: 'xbox-btn-view', start: 'xbox-btn-menu',
+        face: ['xbox-btn-a', 'xbox-btn-b', 'xbox-btn-x', 'xbox-btn-y'],
+        dpad: ['xbox-dpad-up', 'xbox-dpad-down', 'xbox-dpad-left', 'xbox-dpad-right'],
+        ringL: 'xbox-ring-l', capL: 'xbox-cap-l', ringR: 'xbox-ring-r', capR: 'xbox-cap-r'
+      }),
+      telescopico: { root: $('telescopicoSlot'), render() {} }
+    };
+
+    // Coloca o seu componente no lugar do telescópico, sem tocar no loop.
+    // elemento: o que aparece na tela. render(estado, pad): chamado a cada quadro; pad tem o formato da Gamepad API.
+    // Exemplo com o componente do app: const v = new PadView(canvas); v.use('tele'); plugarTelescopico(canvas, (estado, pad) => v.show(pad));
+    window.plugarTelescopico = (elemento, render) => {
+      LAYOUTS.telescopico.root.replaceChildren(elemento);
+      LAYOUTS.telescopico.render = render;
+    };
+
+    let layout = LAYOUTS.simetrico;
+    function escolher(nome) {
+      layout = LAYOUTS[nome];
+      for (const l of Object.values(LAYOUTS)) l.root.toggleAttribute('hidden', l !== layout);
+    }
+    const opcoes = document.querySelectorAll('[name=layout]');
+    opcoes.forEach(r => r.addEventListener('change', () => escolher(r.value)));
+    escolher([...opcoes].find(r => r.checked).value); // o navegador pode lembrar a escolha ao recarregar
+
+    // Os controles de simulação viram um gamepad de mentira: os dois caminhos passam pelo mesmo MAPPING
+    function padSimulado() {
+      const { buttons: b, axes: a } = MAPPING, axes = [0, 0, 0, 0];
+      const buttons = Array.from({ length: 18 }, () => ({ value: 0, pressed: false }));
+      const aperta = (i, v) => { buttons[i] = { value: v, pressed: v > 0 }; };
+      aperta(b.l2, Number($('simL2').value)); aperta(b.r2, Number($('simR2').value));
+      aperta(b.face[0], +$('simCross').checked); aperta(b.dpad[3], +$('simRight').checked);
+      axes[a.rx] = Number($('simRX').value); axes[a.ry] = Number($('simRY').value);
+      return { buttons, axes };
+    }
+
+    function lerEstado(pad) {
+      const { buttons: b, axes: a } = MAPPING;
+      const valor = i => pad.buttons[i]?.value ?? 0, apertado = i => !!pad.buttons[i]?.pressed, eixo = i => pad.axes[i] ?? 0;
+      return {
+        l2: valor(b.l2), r2: valor(b.r2), l1: apertado(b.l1), r1: apertado(b.r1),
+        select: apertado(b.select), start: apertado(b.start), touchpad: apertado(b.touchpad),
+        face: b.face.map(apertado), dpad: b.dpad.map(apertado),
+        lx: eixo(a.lx), ly: eixo(a.ly), rx: eixo(a.rx), ry: eixo(a.ry)
+      };
+    }
+
+    $('presetBtn').addEventListener('click', () => {
+      $('simL2').value = 0.5;
+      $('simR2').value = 1;
+      $('simRX').value = 0.85;
+      $('simRY').value = -0.5;
+      $('simCross').checked = true;
+      $('simRight').checked = true;
+    });
+
+    $('resetBtn').addEventListener('click', () => {
+      $('simL2').value = 0;
+      $('simR2').value = 0;
+      $('simRX').value = 0;
+      $('simRY').value = 0;
+      $('simCross').checked = false;
+      $('simRight').checked = false;
+    });
+
+    function loop() {
+      const real = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
+      const pad = real || padSimulado();
+      const texto = real ? `Conectado: ${real.id.slice(0, 42)}` : 'Simulação ativa (ligue um controle e aperte um botão)';
+      if (statusEl.textContent !== texto) statusEl.textContent = texto;
+      layout.render(lerEstado(pad), pad);
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
