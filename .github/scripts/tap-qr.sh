@@ -61,5 +61,10 @@ adb exec-out screencap -p > shots/config-imagem.png
 adb shell input keyevent KEYCODE_BUTTON_B; sleep 2
 adb exec-out screencap -p > shots/config-volta.png
 state "configurações, depois de entrar e voltar"
+# The controller tester, at rest and with pieces pressed (the emulator has no controller; root opens a screen that isn't exported)
+adb root; adb wait-for-device; sleep 2
+adb shell am start -S -n $PKG/com.limelight.GbPadsActivity; sleep 5; adb exec-out screencap -p > shots/testador.png
+adb shell am start -S -n $PKG/com.limelight.GbPadsActivity --ez gb_demo true; sleep 5; adb exec-out screencap -p > shots/testador-apertado.png
+state "testador de controles"
 adb logcat -d -b crash > shots/crash.txt
 exit 0

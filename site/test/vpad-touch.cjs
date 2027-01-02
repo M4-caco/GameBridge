@@ -3,7 +3,7 @@
 const { chromium } = require("playwright-core");
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
 
-const site = path.join(__dirname, ".."), types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".json": "application/json" };
+const site = path.join(__dirname, ".."), types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".json": "application/json", ".webp": "image/webp" };
 const hook = `\nwindow.__t = { drawn, go() { conn = { welcome: { guest: true }, pad: {}, pc: { getStats: async () => new Map() }, closed: false }; game = { name: "Teste", live: true, inline: true }; stage.hidden = false; menu = false; overlay(); } };\n`;
 const server = http.createServer((q, r) => {
   const name = q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0].slice(1), file = path.join(site, name);
@@ -93,5 +93,22 @@ const server = http.createServer((q, r) => {
   await p.evaluate(() => { window.__pad.axes[1] = -1; }); await p.waitForTimeout(80); await p.evaluate(() => { window.__pad.axes[1] = 0; }); await p.waitForTimeout(80);
   now = await at(); assert.ok(now.seen && now.id === first, JSON.stringify(now)); step("the stick too");
   await press(1); assert.equal(await p.evaluate(() => document.querySelector("#settings").open), false); step("B goes back");
+
+  // the tester's picture: a piece pressed changes only its own place, and comes back
+  s = null; await p.evaluate(() => document.querySelector("#padTest").showModal());
+  const look = () => p.evaluate(() => { const c = document.querySelector("#padPic"), a = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, B = window.__rest ??= a; let x0 = 1e4, x1 = -1, y0 = 1e4, y1 = -1;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - B[i]) + Math.abs(a[i + 1] - B[i + 1]) + Math.abs(a[i + 2] - B[i + 2]) > 40) { const x = i / 4 % c.width, y = i / 4 / c.width | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 < 0 ? null : [x0, y0, x1, y1]; });
+  await p.waitForFunction(() => { const c = document.querySelector("#padPic"); return c.width === 1704 && c.getContext("2d").getImageData(850, 500, 1, 1).data[3] === 255; }, null, { timeout: 15000 });
+  assert.equal(await look(), null);
+  const hold = (n, v) => p.evaluate(([n, v]) => { const B = window.__pad.buttons; while (B.length <= n) B.push({ pressed: false, value: 0 }); const b = B[n]; b.pressed = v > .1; b.value = v; }, [n, v]);
+  for (const [n, x, y] of [[0, 1437, 613], [3, 1436, 465], [4, 210, 310], [5, 1496, 310], [6, 227, 220], [7, 1479, 220], [12, 269, 720], [15, 335, 783], [8, 369, 422], [16, 1332, 888], [17, 370, 890]]) {
+    await hold(n, 1); await p.waitForTimeout(300); const d = await look(); assert.ok(d && d[0] <= x && d[2] >= x && d[1] <= y && d[3] >= y, n + ": " + d); if (n !== 6 && n !== 7) assert.ok(d[2] - d[0] < 330 && d[3] - d[1] < 260, n + " touches more than its place: " + d);
+    await hold(n, 0); await p.waitForTimeout(500); assert.equal(await look(), null, n + " didn't come back");
+  }
+  step("tester: each piece moves alone and comes back");
+  await hold(6, .5); await p.waitForTimeout(400); const half = await look(); await hold(6, 1); await p.waitForTimeout(400); assert.notDeepEqual(await look(), half); await hold(6, 0); step("tester: the trigger goes down little by little");
+  await hold(21, 1); await p.waitForTimeout(100); assert.equal(await p.textContent("#padKeys"), "Extra 22"); await hold(21, 0); step("tester: a button no picture has is still named");
+  await hold(6, .5); await hold(7, 1); await hold(0, 1); await hold(15, 1); await hold(5, 1); await p.evaluate(() => { window.__pad.axes = [-.6, -.5, .7, .3]; }); await p.waitForTimeout(400);
+  await p.screenshot({ path: process.env.SHOT || require("node:os").tmpdir() + "/testador.png" });
   await browser.close(); server.close();
 })().catch(e => { console.log("FAILED", e); process.exit(1); });

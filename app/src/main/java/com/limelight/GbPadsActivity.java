@@ -105,9 +105,12 @@ public class GbPadsActivity extends Activity {
         body.addView(side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
 
         pad = new GbPadView(this);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 5);
         plp.leftMargin = px(12);
-        pad.setBackground(glass(px(20)));
+        if (getIntent().getBooleanExtra("gb_demo", false)) { // for the emulator's picture: no controller there
+            java.util.Collections.addAll(pad.down, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_DPAD_RIGHT);
+            pad.lt = .5f; pad.rt = 1; pad.lx = -.6f; pad.ly = -.5f; pad.rx = .7f; pad.ry = .3f;
+        }
         body.addView(pad, plp);
 
         setContentView(root);

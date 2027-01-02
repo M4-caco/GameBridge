@@ -100,6 +100,8 @@ android {
 
     namespace 'com.limelight'
 
+    sourceSets.main.assets.srcDirs += '../site/pads' // the controllers' pictures, the same as the Link's
+
     defaultConfig {
         minSdk 21
         targetSdk 36

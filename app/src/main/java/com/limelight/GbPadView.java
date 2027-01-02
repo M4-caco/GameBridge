@@ -1,96 +1,221 @@
 package com.limelight;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.view.KeyEvent;
 import android.view.View;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
-/** A drawn controller that lights up what is pressed: buttons, D-pad, sticks and triggers, read straight from Android. */
+/**
+ * The controller's picture in the tester: each piece moves and lights with what is pressed, and the rest never changes.
+ * Same pieces and movements as the Link's (site/padview.js); the pictures are site/pads, shipped as assets (app/build.gradle).
+ */
 final class GbPadView extends View {
     final Set<Integer> down = new HashSet<>();
     float lx, ly, rx, ry, lt, rt, hatX, hatY;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float dp;
+
+    private static final int W = 1704, H = 1010, DOWN = 56, FIRE = 0xFFFF6600, GLOW = 12;
+    // the browser's standard order, the pictures' names; the cross also comes as hat axes and the triggers as axes
+    private static final int[] KEYS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_MEDIA_RECORD};
+    private static final int[] FLAT = {4, 5, 0, 1, 2, 3, 8, 9, 16, 17}, CROSS = {12, 13, 14, 15};
+
+    private final Map<String, Bitmap> img = new HashMap<>(), glow = new HashMap<>();
+    private final Map<String, float[]> pos = new HashMap<>();
+    private final float[] b = new float[KEYS.length], ax = new float[4];
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), cut = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
+            ring = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private final Path corners = new Path();
 
     GbPadView(Context c) {
         super(c);
-        dp = c.getResources().getDisplayMetrics().density;
-        stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(2 * dp);
-        stroke.setColor(0x40FFFFFF);
-        label.setTextAlign(Paint.Align.CENTER);
-        label.setTextSize(12 * c.getResources().getDisplayMetrics().scaledDensity);
+        cut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setColor(FIRE);
+        label.setColor(FIRE);
+        label.setTextSize(42);
         label.setFakeBoldText(true);
+        setContentDescription("Desenho do controle: cada peça se mexe e acende quando você aperta");
+        try {
+            load(c, "tele/");
+        } catch (Exception e) { // the list beside it still says what is pressed
+            LimeLog.warning("Desenho do controle: " + e);
+            img.clear();
+        }
+    }
+
+    private void load(Context c, String dir) throws Exception {
+        JSONObject at;
+        try (InputStream in = c.getAssets().open(dir + "pos.json"); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            at = new JSONObject(out.toString("UTF-8"));
+        }
+        img.put("fundo", bitmap(c, dir + "fundo.webp"));
+        Paint blur = new Paint();
+        blur.setMaskFilter(new BlurMaskFilter(GLOW * 2, BlurMaskFilter.Blur.NORMAL));
+        for (java.util.Iterator<String> it = at.keys(); it.hasNext(); ) {
+            String k = it.next();
+            JSONArray p = at.getJSONArray(k);
+            Bitmap i = bitmap(c, dir + k + ".webp");
+            img.put(k, i);
+            pos.put(k, new float[]{(float) p.getDouble(0), (float) p.getDouble(1)});
+            if (k.endsWith("x")) {
+                int[] off = new int[2];
+                glow.put(k, i.extractAlpha(blur, off));
+                pos.put("*" + k, new float[]{off[0], off[1]});
+            }
+        }
+    }
+
+    private static Bitmap bitmap(Context c, String name) throws Exception {
+        try (InputStream in = c.getAssets().open(name)) {
+            Bitmap i = BitmapFactory.decodeStream(in);
+            if (i == null) throw new java.io.IOException(name);
+            return i;
+        }
     }
 
     void changed() {
         invalidate();
     }
 
-    private boolean on(int key) {
-        return down.contains(key);
-    }
-
-    private void button(Canvas c, float x, float y, float r, String text, boolean pressed) {
-        fill.setColor(pressed ? GbSheet.ORANGE : 0x33FFFFFF);
-        c.drawCircle(x, y, r, fill);
-        c.drawCircle(x, y, r, stroke);
-        label.setColor(pressed ? GbSheet.ON_ORANGE : GbSheet.TEXT);
-        c.drawText(text, x, y + label.getTextSize() / 3, label);
-    }
-
-    private void pill(Canvas c, RectF r, String text, boolean pressed, float level) {
-        fill.setColor(0x33FFFFFF);
-        c.drawRoundRect(r, r.height() / 2, r.height() / 2, fill);
-        if (level > 0.02f || pressed) {
-            fill.setColor(GbSheet.ORANGE);
-            RectF f = new RectF(r.left, r.top, r.left + r.width() * (pressed ? 1 : Math.min(1, level)), r.bottom);
-            c.drawRoundRect(f, r.height() / 2, r.height() / 2, fill);
+    private float wanted(int n) {
+        boolean key = down.contains(KEYS[n]);
+        switch (n) {
+            case 6: return lt > .01f ? lt : key ? 1 : 0;
+            case 7: return rt > .01f ? rt : key ? 1 : 0;
+            case 8: return key || down.contains(KeyEvent.KEYCODE_BACK) ? 1 : 0;
+            case 9: return key || down.contains(KeyEvent.KEYCODE_MENU) ? 1 : 0;
+            case 12: return key || hatY < -.5f ? 1 : 0;
+            case 13: return key || hatY > .5f ? 1 : 0;
+            case 14: return key || hatX < -.5f ? 1 : 0;
+            case 15: return key || hatX > .5f ? 1 : 0;
+            default: return key ? 1 : 0;
         }
-        c.drawRoundRect(r, r.height() / 2, r.height() / 2, stroke);
-        label.setColor(GbSheet.TEXT);
-        c.drawText(text, r.centerX(), r.centerY() + label.getTextSize() / 3, label);
     }
 
-    private void stick(Canvas c, float x, float y, float r, float sx, float sy, boolean pressed, String text) {
-        fill.setColor(0x22FFFFFF);
-        c.drawCircle(x, y, r, fill);
-        c.drawCircle(x, y, r, stroke);
-        button(c, x + sx * r * 0.6f, y + sy * r * 0.6f, r * 0.4f, text, pressed);
+    /** Goes softly to where it should be; returns whether it still has to move. */
+    private static boolean near(float[] now, int i, float want, float k) {
+        now[i] = Math.abs(want - now[i]) < .004f ? want : now[i] + (want - now[i]) * k;
+        return now[i] != want;
+    }
+
+    private void put(Canvas c, String k, float v, float dx, float dy, float size) {
+        if (v < .01f) return;
+        Bitmap i = img.get(k);
+        float[] p = pos.get(k);
+        float x = p[0] + dx, y = p[1] + dy;
+        c.save();
+        c.scale(size, size, x + i.getWidth() / 2f, y + i.getHeight() / 2f);
+        Bitmap g = glow.get(k);
+        if (g != null) {
+            float[] o = pos.get("*" + k);
+            paint.setColor(FIRE);
+            paint.setAlpha(Math.round(200 * v * v));
+            c.drawBitmap(g, x + o[0], y + o[1], paint);
+        }
+        paint.setColor(0xFF000000);
+        paint.setAlpha(Math.round(255 * v));
+        c.drawBitmap(i, x, y, paint);
+        c.restore();
+    }
+
+    private void trigger(Canvas c, int n) { // goes down behind the shoulder button: kept inside its own outline
+        float v = b[n];
+        Bitmap i = img.get("" + n);
+        float[] p = pos.get("" + n);
+        r.set(p[0], p[1], p[0] + i.getWidth(), p[1] + i.getHeight());
+        int layer = c.saveLayer(r, null);
+        paint.setColor(0xFF000000);
+        c.drawBitmap(i, p[0], p[1] + v * DOWN, paint);
+        if (v > .01f) {
+            paint.setAlpha(Math.round(255 * (.25f + v * .75f)));
+            c.drawBitmap(img.get(n + "x"), p[0], p[1] + v * DOWN, paint);
+        }
+        c.drawBitmap(i, p[0], p[1], cut);
+        c.restoreToCount(layer);
+    }
+
+    private void stick(Canvas c, String k, float x, float y, float sx, float sy, float v) {
+        float on = Math.max(Math.min(1, (float) Math.hypot(sx, sy) * 3 - .15f), v);
+        if (on > .01f) {
+            for (int w = 25; w >= 9; w -= 8) { // a soft edge around it
+                ring.setStrokeWidth(w);
+                ring.setAlpha(Math.round(on * (w == 9 ? 255 : 46)));
+                c.drawCircle(x, y, 85, ring);
+            }
+        }
+        Bitmap i = img.get(k);
+        float w = i.getWidth() * (1 - v * .06f), h = i.getHeight() * (1 - v * .06f);
+        r.set(x + sx * 22 - w / 2, y + 6 + sy * 22 - h / 2 + v * 3, 0, 0);
+        r.right = r.left + w;
+        r.bottom = r.top + h;
+        paint.setColor(0xFF000000);
+        c.drawBitmap(i, null, r, paint);
+    }
+
+    private void percent(Canvas c, float v, float x, Paint.Align side) {
+        int n = Math.round(v * 100);
+        label.setTextAlign(side);
+        if (n > 0) c.drawText(n + "%" + (n > 98 ? " máx." : ""), x, 70, label);
     }
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), u = Math.min(w / 16, h / 9);
-        float cx = w / 2, cy = h / 2;
-        // shoulders and triggers
-        pill(c, new RectF(cx - 7 * u, cy - 4.3f * u, cx - 3.6f * u, cy - 3.5f * u), "L2", false, lt);
-        pill(c, new RectF(cx + 3.6f * u, cy - 4.3f * u, cx + 7 * u, cy - 3.5f * u), "R2", false, rt);
-        pill(c, new RectF(cx - 7 * u, cy - 3.2f * u, cx - 3.6f * u, cy - 2.4f * u), "L1", on(KeyEvent.KEYCODE_BUTTON_L1), 0);
-        pill(c, new RectF(cx + 3.6f * u, cy - 3.2f * u, cx + 7 * u, cy - 2.4f * u), "R1", on(KeyEvent.KEYCODE_BUTTON_R1), 0);
-        // D-pad (keys or hat axes)
-        float dx = cx - 5.3f * u, dy = cy - 0.4f * u, s = 0.62f * u;
-        button(c, dx, dy - 1.2f * u, s, "▲", on(KeyEvent.KEYCODE_DPAD_UP) || hatY < -0.5f);
-        button(c, dx, dy + 1.2f * u, s, "▼", on(KeyEvent.KEYCODE_DPAD_DOWN) || hatY > 0.5f);
-        button(c, dx - 1.2f * u, dy, s, "◀", on(KeyEvent.KEYCODE_DPAD_LEFT) || hatX < -0.5f);
-        button(c, dx + 1.2f * u, dy, s, "▶", on(KeyEvent.KEYCODE_DPAD_RIGHT) || hatX > 0.5f);
-        // face buttons
-        float fx = cx + 5.3f * u, fy = cy - 0.4f * u;
-        button(c, fx, fy + 1.2f * u, s, "A", on(KeyEvent.KEYCODE_BUTTON_A));
-        button(c, fx + 1.2f * u, fy, s, "B", on(KeyEvent.KEYCODE_BUTTON_B));
-        button(c, fx - 1.2f * u, fy, s, "X", on(KeyEvent.KEYCODE_BUTTON_X));
-        button(c, fx, fy - 1.2f * u, s, "Y", on(KeyEvent.KEYCODE_BUTTON_Y));
-        // middle
-        pill(c, new RectF(cx - 2.6f * u, cy - 1.6f * u, cx - 0.9f * u, cy - 0.9f * u), "Select", on(KeyEvent.KEYCODE_BUTTON_SELECT) || on(KeyEvent.KEYCODE_BACK), 0);
-        pill(c, new RectF(cx + 0.9f * u, cy - 1.6f * u, cx + 2.6f * u, cy - 0.9f * u), "Start", on(KeyEvent.KEYCODE_BUTTON_START) || on(KeyEvent.KEYCODE_MENU), 0);
-        button(c, cx, cy - 2.6f * u, 0.55f * u, "◉", on(KeyEvent.KEYCODE_BUTTON_MODE));
-        // sticks
-        stick(c, cx - 2.4f * u, cy + 2.2f * u, 1.4f * u, lx, ly, on(KeyEvent.KEYCODE_BUTTON_THUMBL), "L3");
-        stick(c, cx + 2.4f * u, cy + 2.2f * u, 1.4f * u, rx, ry, on(KeyEvent.KEYCODE_BUTTON_THUMBR), "R3");
+        if (img.isEmpty()) return;
+        boolean moving = false;
+        for (int n = 0; n < b.length; n++) moving |= near(b, n, wanted(n), wanted(n) > b[n] ? .5f : .26f);
+        float[] want = {lx, ly, rx, ry};
+        for (int n = 0; n < 4; n++) moving |= near(ax, n, Math.abs(want[n]) < .04f ? 0 : want[n], .42f);
+
+        float s = Math.min(getWidth() / (float) W, getHeight() / (float) H);
+        c.save();
+        c.translate((getWidth() - W * s) / 2, (getHeight() - H * s) / 2);
+        c.scale(s, s);
+        corners.rewind();
+        r.set(0, 0, W, H);
+        corners.addRoundRect(r, 46, 46, Path.Direction.CW);
+        c.clipPath(corners);
+        paint.setColor(0xFF000000);
+        c.drawBitmap(img.get("fundo"), 0, 0, paint);
+        trigger(c, 6);
+        trigger(c, 7);
+        for (int n : FLAT) {
+            boolean big = n == 4 || n == 5;
+            float dy = b[n] * (big ? 5 : 3), size = 1 - b[n] * (big ? .012f : .06f);
+            put(c, "" + n, 1, 0, dy, size);
+            put(c, n + "x", b[n], 0, dy, size);
+        }
+        float dx = (b[15] - b[14]) * 2, dy = b[13] * 3 - b[12] * 2 + (b[14] + b[15]) * 2;
+        put(c, "cruz", 1, dx, dy, 1);
+        for (int n : CROSS) put(c, n + "x", b[n], dx, dy, 1);
+        stick(c, "s0", 264, 544, ax[0], ax[1], b[10]);
+        stick(c, "s2", 1435, 777, ax[2], ax[3], b[11]);
+        percent(c, b[6], 57, Paint.Align.LEFT);
+        percent(c, b[7], W - 57, Paint.Align.RIGHT);
+        c.restore();
+        if (moving) postInvalidateOnAnimation();
     }
 }

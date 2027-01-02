@@ -5,6 +5,7 @@
 import { meet, stun } from "./relay.js";
 import { Adapt } from "./adapt.js";
 import * as V from "./vpad-math.js";
+import { PadView } from "./padview.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
@@ -1211,10 +1212,14 @@ function openSettings(g = "image") {
 $("#gear").onclick = () => openSettings();
 document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawSettings(); });
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
-const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide"];
+const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"];
+let padPicture = null; // the picture, made the first time the tester opens
 function showPad(p) {
-  const on = p ? [...KEYS.filter((_, n) => p.buttons[n]?.pressed), ...Math.hypot(p.axes[0], p.axes[1]) > .3 ? ["Analógico esquerdo"] : [], ...Math.hypot(p.axes[2], p.axes[3]) > .3 ? ["Analógico direito"] : []] : [], sig = on.join();
-  $("#padSay").textContent = p ? "Aperte os botões: eles acendem aqui. Segure B para voltar." : "Nenhum controle encontrado. Ligue por Bluetooth e aperte um botão.";
+  (padPicture ??= new PadView($("#padPic"))).show(p);
+  const pct = v => Math.round((v || 0) * 100), on = p ? [...p.buttons].flatMap((b, n) => b.pressed ? [KEYS[n] || "Extra " + (n + 1)] : []) : [], sig = on.join(); // no button goes unseen
+  $("#padSay").textContent = p ? "Segure B para voltar." : "Nenhum controle encontrado. Ligue por Bluetooth ou USB e aperte um botão.";
+  $("#padName").textContent = p ? p.id.replace(/\s*\(.*/, "").trim() || "Controle" : "";
+  $("#padAxes").textContent = p ? `Analógico esquerdo  ${pct(p.axes[0])}, ${pct(p.axes[1])}\nAnalógico direito  ${pct(p.axes[2])}, ${pct(p.axes[3])}\n${p.buttons.length} botões · ${p.axes.length} eixos` : "";
   if ($("#padKeys").dataset.on !== sig) { $("#padKeys").dataset.on = sig; $("#padKeys").replaceChildren(...on.map(k => el("b", k))); }
 }
 addEventListener("hashchange", () => location.reload()); // a page left open may be an old one
