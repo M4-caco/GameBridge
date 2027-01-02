@@ -2,93 +2,20 @@ name: Temporario (v168-dentro)
 on:
   push:
     branches: ['v168-dentro']
-    paths: ['.github/workflows/tmp-dentro.yml']
+    paths: ['.github/tmp-dentro.ps1', '.github/workflows/tmp-dentro.yml']
 permissions:
   contents: read
 jobs:
   olhar:
-    runs-on: windows-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - name: Olhar o que cada instalador deixa
-        shell: powershell
+      - uses: actions/checkout@v7
+      - shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
-          (Get-CimInstance Win32_OperatingSystem).Caption
-          function Snap {
-            $o = @()
-            foreach ($r in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall') {
-              Get-ChildItem $r -ErrorAction SilentlyContinue | % { $p = $_ | Get-ItemProperty; $o += "UNINST $($_.Name) | $($p.DisplayName) | $($p.DisplayVersion) | $($p.UninstallString) | q=$($p.QuietUninstallString) | sys=$($p.SystemComponent) | loc=$($p.InstallLocation)" } }
-            foreach ($d in "$env:ProgramData\Microsoft\Windows\Start Menu","$env:APPDATA\Microsoft\Windows\Start Menu","$env:PUBLIC\Desktop","$env:USERPROFILE\Desktop") { Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | % { $o += "ICON $($_.FullName)" } }
-            Get-CimInstance Win32_SystemDriver | % { $o += "DRV $($_.Name) $($_.PathName)" }
-            Get-CimInstance Win32_Service | % { $o += "SVC $($_.Name) | $($_.DisplayName) | $($_.PathName)" }
-            Get-NetFirewallRule -Direction Inbound | % { $o += "FW $($_.DisplayName) $($_.Name)" }
-            [Environment]::GetEnvironmentVariable('Path','Machine') -split ';' | % { $o += "PATH $_" }
-            Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | % { $o += "CERT $($_.PSParentPath) $($_.Subject) $($_.Thumbprint)" }
-            Get-PnpDevice | % { $o += "PNP $($_.Class) $($_.FriendlyName) $($_.InstanceId)" }
-            Get-ChildItem 'C:\Program Files','C:\Program Files (x86)','C:\ProgramData' | % { $o += "DIR $($_.FullName)" }
-            pnputil /enum-drivers | Select-String 'oem\d+\.inf|sudo|vb|vigem|pawn' | % { $o += "INF $_" }
-            $o }
-          function Diff2($t, $a, $b) { "==== $t"; Compare-Object $a $b | % { "$($_.SideIndicator) $($_.InputObject)" } }
-          "--- releases"
-          gh api repos/ClassicOldSong/Apollo/releases --jq '.[]|[.tag_name,.prerelease,.published_at,(.assets|map(.name+" "+(.digest//"-")+" "+(.size|tostring))|join(" ; "))]|@tsv' | Select-Object -First 8
-          gh api repos/ClassicOldSong/Apollo/releases/latest --jq '.tag_name'
-          gh api repos/moonlight-stream/moonlight-qt/releases/latest --jq '[.tag_name,(.assets|map(.name+" "+(.digest//"-"))|join(" ; "))]|@tsv'
-          $s0 = Snap
-          $tag = gh api repos/ClassicOldSong/Apollo/releases/latest --jq '.tag_name'
-          gh release download $tag -R ClassicOldSong/Apollo -p '*.exe' -D C:\dl
-          Get-ChildItem C:\dl | % { "$($_.Name) $($_.Length) $((Get-FileHash $_.FullName).Hash) sig=$((Get-AuthenticodeSignature $_.FullName).Status)" }
-          $exe = (Get-ChildItem C:\dl\*.exe | ? Name -notlike '*debug*' | Select-Object -First 1).FullName
-          $w = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process $exe -ArgumentList '/S /D=C:\Program Files\PRO2SIR\Transmissao' -Wait
-          "instalador: $($w.Elapsed.TotalSeconds) s; servico: $((Get-Service ApolloService -ErrorAction SilentlyContinue).Status)"
-          for ($i = 0; $i -lt 40 -and (Get-Process vigembus_installer -ErrorAction SilentlyContinue); $i++) { Start-Sleep 2 }
-          Start-Sleep 5
-          $s1 = Snap; Diff2 'servico' $s0 $s1
-          Get-ChildItem 'C:\Program Files\PRO2SIR\Transmissao' -Recurse -Depth 1 | % FullName
-          icacls 'C:\Program Files\PRO2SIR\Transmissao'; icacls 'C:\Program Files\PRO2SIR\Transmissao\config'; icacls 'C:\Program Files\PRO2SIR'
-          reg query HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Apollo; reg query HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Apollo
-          reg query HKLM\SOFTWARE /s /f Apollo /d | Select-Object -First 40
-          "--- bandeja"
-          Get-Process sunshine, explorer, sunshinesvc -ErrorAction SilentlyContinue | % { "$($_.Name) sessao=$($_.SessionId)" }; "minha sessao: $((Get-Process -Id $PID).SessionId)"
-          Get-Content 'C:\Program Files\PRO2SIR\Transmissao\config\sunshine.log' | Select-Object -First 12
-          Select-String -Path 'C:\Program Files\PRO2SIR\Transmissao\config\sunshine.log' -Pattern 'tray' | % Line
-          Stop-Service ApolloService -Force; Start-Sleep 3
-          Add-Content 'C:\Program Files\PRO2SIR\Transmissao\config\sunshine.conf' "`nsystem_tray = disabled`n" -Encoding ASCII
-          Start-Service ApolloService; Start-Sleep 12
-          "com system_tray = disabled:"; Select-String -Path 'C:\Program Files\PRO2SIR\Transmissao\config\sunshine.log' -Pattern 'tray' | % Line
-          "--- aviso de pareamento (usa o mesmo caminho dos outros avisos)"
-          $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
-          & $openssl req -x509 -newkey rsa:2048 -nodes -keyout C:\dl\k.pem -out C:\dl\c.pem -days 30 -subj '/CN=teste' 2>$null
-          $hex = -join ([IO.File]::ReadAllBytes('C:\dl\c.pem') | % { $_.ToString('x2') })
-          $job = Start-Job { param($h) Invoke-WebRequest "http://127.0.0.1:47989/pair?uniqueid=0123456789ABCDEF&uuid=1&devicename=teste&updateState=1&phrase=getservercert&salt=00112233445566778899aabbccddeeff&clientcert=$h" -UseBasicParsing -TimeoutSec 20 } -ArgumentList $hex
-          Start-Sleep 15
-          Get-Content 'C:\Program Files\PRO2SIR\Transmissao\config\sunshine.log' | Select-Object -Last 6
-          "Settings:"; Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings' -ErrorAction SilentlyContinue | % Name
-          "NotifyIconSettings:"; Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | % { ($_ | Get-ItemProperty).ExecutablePath }
-          $db = "$env:LOCALAPPDATA\Microsoft\Windows\Notifications\wpndatabase.db"; "db: $(Test-Path $db)"
-          Set-Content C:\dl\db.py "import sqlite3,sys,shutil,glob,os`nos.makedirs('C:/dl/w',exist_ok=True)`n[shutil.copy(f,'C:/dl/w') for f in glob.glob(sys.argv[1]+'*')]`nc=sqlite3.connect('C:/dl/w/wpndatabase.db')`nprint([r for r in c.execute('select RecordId,PrimaryId,HandlerType from NotificationHandler')])`nprint([r for r in c.execute('select HandlerId,Type,Payload from Notification')])"
-          python -I C:\dl\db.py $db
-          "--- VB-Cable"
-          Invoke-WebRequest 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip' -OutFile C:\dl\vb.zip -UseBasicParsing
-          (Get-FileHash C:\dl\vb.zip).Hash; Expand-Archive C:\dl\vb.zip C:\dl\vb; Get-ChildItem C:\dl\vb | % { "$($_.Name) $((Get-AuthenticodeSignature $_.FullName).SignerCertificate.Subject)" }; Get-Content C:\dl\vb\readme.txt
-          $p = Start-Process C:\dl\vb\VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -PassThru; $p | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue; "saiu: $($p.HasExited) $($p.ExitCode)"
-          Start-Sleep 5; $s2 = Snap; Diff2 'vbcable' $s1 $s2
-          "--- PawnIO"
-          Invoke-WebRequest 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe' -OutFile C:\dl\pawn.exe -UseBasicParsing
-          Start-Process C:\dl\pawn.exe -ArgumentList '-install','-silent' -Wait; $s3 = Snap; Diff2 'pawnio' $s2 $s3
-          "--- tirar o PawnIO"
-          $p = Start-Process C:\dl\pawn.exe -ArgumentList '-uninstall','-silent' -PassThru; $p | Wait-Process -Timeout 60 -ErrorAction SilentlyContinue; "saiu: $($p.HasExited) $($p.ExitCode)"; $s4 = Snap; Diff2 'pawnio tirado' $s3 $s4
-          "--- tirar o VB-Cable"
-          $p = Start-Process C:\dl\vb\VBCABLE_Setup_x64.exe -ArgumentList '-u','-h' -PassThru; $p | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue; "saiu: $($p.HasExited) $($p.ExitCode)"; Start-Sleep 3; $s5 = Snap; Diff2 'vbcable tirado' $s4 $s5
-          "--- tirar o controle"
-          $p = Start-Process 'C:\Program Files\PRO2SIR\Transmissao\scripts\vigembus_installer.exe' -ArgumentList '/uninstall','/quiet','/norestart' -PassThru; $p | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue; "saiu: $($p.HasExited) $($p.ExitCode)"; $s6 = Snap; Diff2 'vigem tirado' $s5 $s6
-          "--- tirar o servico"
-          $d = 'C:\Program Files\PRO2SIR\Transmissao'
-          & cmd.exe /c "`"$d\drivers\sudovda\uninstall.bat`" < nul" 2>&1
-          & cmd.exe /c "`"$d\scripts\update-path.bat`" remove" 2>&1 | Select-Object -Last 2
-          $p = Start-Process "$d\Uninstall.exe" -ArgumentList "/S _?=$d" -PassThru; $p | Wait-Process -Timeout 90 -ErrorAction SilentlyContinue; "saiu: $($p.HasExited) $($p.ExitCode)"
-          Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | % FullName | Select-Object -First 40
-          $s7 = Snap; Diff2 'servico tirado' $s6 $s7; Diff2 'SOBRA NO FIM' $s0 $s7
+        run: .github\tmp-dentro.ps1
