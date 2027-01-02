@@ -662,12 +662,19 @@ func TestUninstallForReal(t *testing.T) {
 		t.Fatalf("%v\n%s", err, partsLog())
 	}
 	t.Logf("removed in %v", time.Since(start).Round(time.Second))
+	os.RemoveAll(filepath.Join(os.Getenv("LOCALAPPDATA"), "SudoMaker")) // uninstall does this one, without the administrator
+	checkNothingLeft(t)
+}
+
+func checkNothingLeft(t *testing.T) {
+	t.Helper()
 	left := powershell(t, `Get-Service ApolloService -ErrorAction SilentlyContinue | % { "service $($_.Name)" }
 		Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | ? { $_.DisplayName -match 'Apollo|ViGEm|PawnIO|VBCABLE' } | % { "app $($_.DisplayName)" }
 		'C:\Program Files\PRO2SIR', 'C:\Program Files\PRO2SIR Sensores', 'C:\Program Files\Apollo', 'C:\Program Files\PawnIO', 'C:\Program Files\VB\CABLE', 'HKLM:\SOFTWARE\SudoMaker' | ? { Test-Path $_ } | % { "folder $_"; Get-ChildItem $_ -Recurse | % FullName }
 		Get-NetFirewallRule | ? DisplayName -match 'Apollo|PRO2SIR' | % { "rule $($_.DisplayName)" }
 		Get-ScheduledTask 'PRO2SIR*' -ErrorAction SilentlyContinue | % { "task $($_.TaskName)" }
-		Get-ChildItem Cert:\LocalMachine\Root, Cert:\LocalMachine\TrustedPublisher | ? Subject -match sudovda | % { "certificate $($_.Subject)" }
+		'root', 'TrustedPublisher' | % { certutil -store $_ | ? { $_ -match 'sudovda' } } | Select-Object -Unique
+		Get-ChildItem "$env:LOCALAPPDATA\Programs\PRO2SIR\PRO2SIR.exe", "$env:LOCALAPPDATA\SudoMaker" -Recurse -ErrorAction SilentlyContinue | % FullName
 		Get-PnpDevice | ? FriendlyName -match 'SudoMaker|Nefarius|VB-Audio' | ? Status -eq OK | % { "device $($_.FriendlyName)" }
 		[Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | ? { $_ -match 'Apollo|PRO2SIR' } | % { "path $_" }`)
 	if left != "" {
@@ -676,6 +683,110 @@ func TestUninstallForReal(t *testing.T) {
 	if p := checkParts(); p.Service || p.VirtualDisplay || p.Gamepad {
 		t.Errorf("still counted as installed: %+v", p)
 	}
+}
+
+// setupProgram is the real program, built here, with the name that makes it the installer.
+func setupProgram(t *testing.T) string {
+	exe := filepath.Join(t.TempDir(), "PRO2SIR-Setup.exe")
+	if out, err := exec.Command("go", "build", "-ldflags", "-H windowsgui", "-o", exe, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	return exe
+}
+
+// click answers a Windows question box and returns false if it never came.
+func click(t *testing.T, title string, button uintptr) bool {
+	for i := 0; i < 600; i++ {
+		if hwnd := findDialog(title); hwnd != 0 {
+			time.Sleep(500 * time.Millisecond)
+			b, _ := exec.Command("powershell", "-NoProfile", "-Command", "(Get-Process PRO2SIR -ErrorAction SilentlyContinue).Count").Output()
+			t.Logf("%q came (PRO2SIR running: %s)", title, strings.TrimSpace(string(b)))
+			answerDialog(hwnd, button)
+			return true
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Errorf("%q never came", title)
+	return false
+}
+
+func uninstallByHand(t *testing.T, answer uintptr, end bool) {
+	cmd := exec.Command(installedExe(), "--uninstall")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	click(t, "Desinstalar o PRO2SIR?", answer)
+	if end {
+		click(t, "PRO2SIR", 1)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("uninstall: %v\n%s", err, partsLog())
+	}
+	if fileExists(installDir()) {
+		t.Error("PRO2SIR's folder is still there")
+	}
+}
+
+// The whole way of a new person: the installer's window, everything installed, PRO2SIR open, and the uninstaller.
+func TestWholeInstallForReal(t *testing.T) {
+	if here, _ := sunshineService(); here {
+		t.Skip("the service is still here")
+	}
+	exe := setupProgram(t)
+	exec.Command("taskkill", "/F", "/IM", "msedge.exe").Run() // an open one would take the address over and hide it
+	setup := exec.Command(exe)
+	if err := setup.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer setup.Process.Kill()
+	url := ""
+	for i := 0; i < 30 && url == ""; i++ {
+		time.Sleep(time.Second)
+		url = regexp.MustCompile(`http://127\.0\.0\.1:\d+/\?t=[0-9a-f]{32}`).FindString(powershell(t, `(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'").CommandLine`))
+	}
+	if url == "" {
+		t.Fatal("the installer's window didn't open")
+	}
+	base, token, _ := strings.Cut(url, "/?t=")
+	post := func(path, body string) string { // what the page does
+		r, _ := http.NewRequest("POST", base+path, strings.NewReader(body))
+		r.Header.Set("X-Setup-Token", token)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Sprintf("%d %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	start, answer := time.Now(), make(chan string)
+	go func() { answer <- post("/install", `{"autostart":true,"desktop":true,"guest":false}`) }()
+	for steps, out := map[string]bool{}, ""; out == ""; {
+		select {
+		case out = <-answer:
+			t.Logf("install: %s in %v; what the person saw: %v", out, time.Since(start).Round(time.Second), steps)
+		case <-time.After(300 * time.Millisecond):
+			steps[regexp.MustCompile(`\d+%.*`).ReplaceAllString(post("/step", "{}"), "")] = true
+		}
+	}
+	for _, n := range needs(false, checkParts()) {
+		t.Logf("need %-8s ok=%-5v own=%-5v", n.ID, n.OK, n.Own)
+		if !n.OK && n.Fix == "install" {
+			t.Errorf("%s is missing\n%s", n.ID, partsLog())
+		}
+	}
+	t.Logf("open: %s", post("/open", "{}"))
+	cfg, _ := configPath()
+	running := false
+	for i := 0; i < 30 && !running; i++ {
+		time.Sleep(time.Second)
+		_, _, running = runningInstance(cfg)
+	}
+	if !running {
+		t.Error("PRO2SIR didn't open")
+	}
+	uninstallByHand(t, 6, true) // Sim
+	checkNothingLeft(t)
 }
 
 // A PC where an older PRO2SIR, or the person, put the service in its usual folder: everything goes on as it was.
@@ -697,6 +808,19 @@ func TestOldInstallForReal(t *testing.T) {
 		for _, bat := range []string{`drivers\sudovda\install`, `scripts\migrate-config`, `scripts\add-firewall-rule`, `scripts\install-service`, `scripts\autostart-service`} {
 			runBat(filepath.Join(old, bat+".bat"), "")
 		}
+	}
+	// the automatic update: silent, and nothing about the service changes
+	if out, err := exec.Command(setupProgram(t), "/VERYSILENT").CombinedOutput(); err != nil {
+		t.Errorf("update: %v %s", err, out)
+	}
+	cfg, _ := configPath()
+	open := false
+	for i := 0; i < 30 && !open; i++ {
+		time.Sleep(time.Second)
+		_, _, open = runningInstance(cfg)
+	}
+	if !open {
+		t.Error("PRO2SIR didn't come back after the update")
 	}
 	before := visible(t)
 	if dir := serviceDir(); !strings.EqualFold(dir, old) {
@@ -722,13 +846,16 @@ func TestOldInstallForReal(t *testing.T) {
 	if err := installHostParts(map[string]bool{"service": true}); err != nil {
 		t.Errorf("%v\n%s", err, partsLog())
 	}
-	t.Logf("brought: %v", readBrought(partsDir()))
-	if r := readBrought(partsDir()); r["service"] || r["display"] {
-		t.Errorf("PRO2SIR took the person's service for its own: %v", r)
+	rec := readBrought(partsDir())
+	t.Logf("brought: %v", rec)
+	if rec["service"] || rec["display"] {
+		t.Errorf("PRO2SIR took the person's service for its own: %v", rec)
 	}
-	if err := asAdmin("remove"); err != nil {
-		t.Errorf("%v\n%s", err, partsLog())
+	delete(rec, "gamepad")
+	if err := rec.save(partsDir()); err != nil { // this machine lost the driver in the tests before; a real one had it
+		t.Error(err)
 	}
+	uninstallByHand(t, 6, false) // Sim, to the plain question: there is nothing of ours to offer
 	if here, running := sunshineService(); !here || !running || !checkParts().VirtualDisplay || !fileExists(filepath.Join(old, "config", "sunshine_state.json")) {
 		t.Error("the person's service was touched")
 	}

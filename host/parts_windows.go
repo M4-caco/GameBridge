@@ -590,7 +590,11 @@ func removeParts(dir string) error {
 		if fileExists(exe) {
 			runHidden(exe, "-uninstall -silent")
 		}
-		gone("pawnio", "driver do leitor de temperatura", len(installedIDs(sensorDriverName)) == 0)
+		out := len(installedIDs(sensorDriverName)) == 0
+		if out { // its uninstaller can't delete the folder it runs from
+			removeAll(filepath.Dir(exe))
+		}
+		gone("pawnio", "driver do leitor de temperatura", out)
 	}
 	if rec["audio"] {
 		if fileExists(audioRemover()) {

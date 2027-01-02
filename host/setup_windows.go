@@ -133,6 +133,11 @@ func uninstall() error {
 		}
 	}
 	err := removeInstall(installDir(), selfExe())
+	if action == "remove" && rec["service"] { // what the service's own uninstaller leaves in this user's folder
+		left := filepath.Join(os.Getenv("LOCALAPPDATA"), "SudoMaker")
+		os.RemoveAll(filepath.Join(left, "Apollo"))
+		os.Remove(left) // only if empty
+	}
 	if action == "remove" && err == nil {
 		end := "O PRO2SIR saiu deste PC."
 		if rec["audio"] {
