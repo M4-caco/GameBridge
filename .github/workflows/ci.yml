@@ -237,12 +237,11 @@ jobs:
           name: prints
           path: shots
 
-      - name: Publicar prints na branch "screens"
-        if: github.ref == 'refs/heads/main'
+      - name: Publicar prints na branch "screens" (ou "screens-teste", fora da main)
         run: |
           cd shots
           rm -rf .git
           git init -q && git checkout -q -b screens
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "prints de $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screens
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screens:${{ github.ref == 'refs/heads/main' && 'screens' || 'screens-teste' }}
