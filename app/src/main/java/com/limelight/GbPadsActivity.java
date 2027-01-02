@@ -48,6 +48,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         all.setBackgroundResource(R.drawable.gb_home_bg);
         all.setPadding(px(28), px(12), px(28), px(10));
         all.setOnClickListener(v -> { if (shown == null) finish(); });
+        all.setFocusable(false); // clickable things get the focus from a controller, and Android paints it over the whole screen
         all.addView(name = text(18, GbSheet.TEXT, Gravity.CENTER));
         name.setTypeface(Typeface.DEFAULT_BOLD);
         all.addView(id = text(13, GbSheet.DIM, Gravity.CENTER));
@@ -134,7 +135,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
 
     private void say() { // every button by its name, also those the picture doesn't have
         StringBuilder s = new StringBuilder();
-        for (int k : pad.down) s.append(s.length() > 0 ? "  " : "").append(KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "").replace("DPAD_", ""));
+        for (int k : pad.down) s.append(s.length() > 0 ? "  " : "").append(KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "").replace("DPAD_UP", "↑").replace("DPAD_DOWN", "↓").replace("DPAD_LEFT", "←").replace("DPAD_RIGHT", "→").replace("THUMB", "analógico "));
         keys.setText(s);
         pad.changed();
     }
