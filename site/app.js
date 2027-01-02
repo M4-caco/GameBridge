@@ -186,7 +186,7 @@ async function ready(c, hello, pc) {
   };
   for (const [what, codec] of [["video", "video/h264"], ["audio", "audio/opus"]]) { // only what the PC sends: the offer fits in one packet
     const t = c.pc.addTransceiver(what, { direction: "recvonly" }), only = RTCRtpReceiver.getCapabilities?.(what)?.codecs.filter(x => x.mimeType.toLowerCase() === codec);
-    if (only?.length) t.setCodecPreferences?.(only);
+    try { if (only?.length) t.setCodecPreferences(only); } catch { } // the longer offer works too
   }
   const offered = c.pc.setLocalDescription().then(() => { const a = c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp }); c.list = c.ask({ t: "games" }); c.list.catch(() => {}); return a; });
   offered.catch(() => {}); // refused: the hello says so
