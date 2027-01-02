@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"crypto"
 	"crypto/aes"
 	"crypto/rand"
@@ -257,28 +256,23 @@ func ecb(key, in []byte, encrypt bool) []byte {
 
 // listGames is what the service lets this device see, games only.
 func (w *Web) listGames(d WebDevice) ([]webGame, error) {
-	var info serviceAnswer
-	var infoErr error
+	list, err := d.ask(true, "applist", nil)
+	if err != nil {
+		return nil, err
+	}
+	info, err := d.ask(true, "serverinfo", nil)
+	if err != nil {
+		return nil, err
+	}
 	covers := map[string]string{}
-	var both sync.WaitGroup // three encrypted connections to the service: together, the phone waits for the slowest only
-	both.Add(2)
-	go func() { defer both.Done(); info, infoErr = d.ask(true, "serverinfo", nil) }()
-	go func() {
-		defer both.Done()
-		if s, err := w.app.client(); err == nil {
-			apps, _ := s.apps()
-			for _, a := range apps {
-				name, _ := a["name"].(string)
-				if p, _ := a["image-path"].(string); filepath.IsAbs(p) && fileExists(p) {
-					covers[name] = p
-				}
+	if s, err := w.app.client(); err == nil {
+		apps, _ := s.apps()
+		for _, a := range apps {
+			name, _ := a["name"].(string)
+			if p, _ := a["image-path"].(string); filepath.IsAbs(p) && fileExists(p) {
+				covers[name] = p
 			}
 		}
-	}()
-	list, err := d.ask(true, "applist", nil)
-	both.Wait()
-	if err = cmp.Or(err, infoErr); err != nil {
-		return nil, err
 	}
 	by := ""
 	if p := w.app.Playing(); p != nil && !d.Guest {
