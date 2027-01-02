@@ -3,7 +3,7 @@
 const { chromium } = require("playwright-core");
 (async () => {
   const [link, profile, step] = process.argv.slice(2);
-  if (step === "icon") return icon(link, profile);
+  if (step === "icon" || step === "steps") return icon(link, profile, step);
   const ctx = await chromium.launchPersistentContext(profile, { channel: "chrome", headless: true, viewport: { width: 874, height: 402 }, screen: { width: 402, height: 874 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" });
   const p = await ctx.newPage();
@@ -12,6 +12,9 @@ const { chromium } = require("playwright-core");
   await p.goto(link);
   const ready = () => p.waitForSelector("#library:not([hidden]) [aria-current=true], #help:not([hidden])", { timeout: 40000 });
   await ready();
+  if ((await p.textContent("#helpTitle")).startsWith("Conecte o ícone")) { // the owner's link, in Safari: play there, with no icon
+    console.log("STEP 2"); await p.click("#retry"); await p.waitForSelector("#help", { state: "hidden" }); await ready();
+  }
   if ((await p.textContent("#helpTitle")).startsWith("Este link é para mandar")) { // this browser is on the PC itself
     console.log("OWN PC"); await p.click("#retry"); await p.waitForSelector("#help", { state: "hidden" }); await ready();
   }
@@ -49,14 +52,15 @@ const { chromium } = require("playwright-core");
 function fail(e) { console.log("FAILED", e.message); process.exit(1); }
 
 // The iPhone keeps the browser's data and the Home Screen icon's apart, and the icon keeps the address it was made from.
-async function icon(link, profile) {
+async function icon(link, profile, step) {
   const device = async (folder, standalone) => {
     const ctx = await chromium.launchPersistentContext(profile + folder, { channel: "chrome", headless: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
     await ctx.addInitScript(s => Object.defineProperty(navigator, "standalone", { value: s }), standalone);
     return ctx;
   };
-  const enter = async (ctx, url, what) => {
-    const p = ctx.pages()[0]; await p.goto("about:blank"); await p.goto(url);
+  const enter = async (ctx, url, what, first) => {
+    const p = ctx.pages()[0]; await p.goto("about:blank"); await p.goto(url); await first?.(p);
     const ready = () => p.waitForSelector("#library:not([hidden]) [aria-current=true], #help:not([hidden])", { timeout: 60000 });
     await ready();
     if ((await p.textContent("#helpTitle")).startsWith("Este link é para mandar")) { await p.click("#retry"); await p.waitForSelector("#help", { state: "hidden" }); await ready(); }
@@ -64,6 +68,7 @@ async function icon(link, profile) {
     console.log("IN", what); return p;
   };
   const safari = await device("-safari", false);
+  if (step === "steps") return steps(link, safari, () => device("-icon", true), enter);
   let p = await enter(safari, link, "safari"); await p.waitForURL(/\?icone#/); const address = p.url();
   p = await enter(safari, address, "safari reopened"); await p.waitForTimeout(1500);
   if (p.url() !== address) throw new Error("the icon's link changed before an icon used it");
@@ -76,3 +81,22 @@ async function icon(link, profile) {
   console.log("ICON OK"); await home.close(); await safari.close();
 }
 
+// The owner's two steps: an address with no secret makes the icon; the link is then pasted in it, once.
+async function steps(link, safari, home, enter) {
+  const [page, secret] = link.split(/\?colar#|#/), asks = async (p, title) => { await p.waitForSelector("#help:not([hidden])"); const t = await p.textContent("#helpTitle"); if (!t.startsWith(title)) throw new Error(t + " instead of " + title); };
+  const s = safari.pages()[0];
+  await s.goto(page + "?icone"); await asks(s, "Coloque o ícone");
+  let icon = await home(), p = icon.pages()[0];
+  await p.goto(page + "?icone"); await asks(p, "Cole o link");
+  if (await p.locator("#help button:visible").count() !== 2) throw new Error("only the link may be asked for"); // Colar link, and Abrir by the field
+  await s.goto("about:blank"); await s.goto(page + "?colar#" + secret); await asks(s, "Conecte o ícone"); // opened in Safari it isn't spent there
+  await s.click("#copy"); const copied = await s.evaluate(() => navigator.clipboard.readText());
+  await enter(icon, page + "?icone", "icon", async p => { await p.waitForSelector("#pasteBtn:visible"); await p.evaluate(t => navigator.clipboard.writeText(t), copied); await p.click("#pasteBtn"); await p.waitForSelector("#wait:not([hidden]), #library:not([hidden])"); });
+  if (/#/.test(icon.pages()[0].url())) throw new Error("the used link stayed in the address");
+  await icon.close(); icon = await home();
+  await enter(icon, page + "?icone", "icon reopened"); await icon.close();
+  await s.goto("about:blank"); await s.goto(page + "?colar#" + secret); await asks(s, "Conecte o ícone"); await s.click("#retry"); // the link was used: no second device
+  await s.waitForSelector("#help:not([hidden]):not(.steps), #library:not([hidden])", { timeout: 60000 });
+  if (await s.isVisible("#library")) throw new Error("a used link worked again");
+  console.log("STEPS OK"); await safari.close();
+}

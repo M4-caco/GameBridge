@@ -124,6 +124,29 @@ func TestPageAnswersAreSent(t *testing.T) {
 	}
 }
 
+// The two steps of an iPhone: the first address carries nothing (so it never expires), and the page knows both marks.
+func TestPageKnowsTheTwoSteps(t *testing.T) {
+	js, w := readPage(t), newTestWeb(t)
+	w.app.sun, _ = NewSunshine(w.app.Cfg().SunshineURL, "u", "p")
+	w.app.sunFor = [3]string{w.app.Cfg().SunshineURL, w.app.Cfg().SunshineUser}
+	link := func(guest bool) string {
+		r, err := w.CreateWebLink(guest, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r["url"].(string)
+	}
+	if strings.Contains(iconPage, "#") || !strings.HasPrefix(link(false), siteURL+"?colar#") || !strings.HasPrefix(link(true), siteURL+"#") {
+		t.Fatal("step 1 has no secret, the owner's link says it is for the icon, and a guest's just opens")
+	}
+	newPhone(t, link(false)) // still a whole link
+	for _, mark := range []string{"icone", "colar"} {
+		if !strings.Contains(js, `addr("`+mark+`")`) {
+			t.Errorf("site/app.js does not know ?%s", mark)
+		}
+	}
+}
+
 func TestPagePadPacket(t *testing.T) {
 	js := readPage(t)
 	m := regexp.MustCompile(`\blen = (\d+) \+ (\d+) \* n\b`).FindStringSubmatch(js) // bytes sent for n controllers

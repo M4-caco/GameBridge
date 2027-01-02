@@ -498,6 +498,9 @@ func testStubbornGame(t *testing.T, host *App, s *Sunshine, run func(link, profi
 	if o := run(link(true, "Lia"), "lia", "icon"); !strings.Contains(o, "ICON OK") {
 		t.Error("the iPhone's browser and its icon must both stay connected")
 	}
+	if o := run(link(false, ""), "dono2", "steps"); !strings.Contains(o, "STEPS OK") {
+		t.Error("the owner's icon must connect with the link pasted in it")
+	}
 	o := run("http://localhost:8099/", "bia", "play:A Teimoso")
 	for _, d := range displays() {
 		t.Logf("stubborn game: screen %+v", d)
