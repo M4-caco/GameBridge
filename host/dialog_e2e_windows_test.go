@@ -15,4 +15,17 @@ func findDialog(title string) uintptr {
 	return hwnd
 }
 
-func answerDialog(hwnd, button uintptr) { sendMessage.Call(hwnd, 0x111, button, 0) } // WM_COMMAND
+// answerDialog clicks a button; 0 closes a box that only has "OK".
+func answerDialog(hwnd, button uintptr) {
+	if button == 0 {
+		sendMessage.Call(hwnd, 0x10, 0, 0) // WM_CLOSE
+		return
+	}
+	sendMessage.Call(hwnd, 0x111, button, 0) // WM_COMMAND
+}
+
+func dialogText(hwnd uintptr) string {
+	b := make([]uint16, 2048)
+	user32.NewProc("GetDlgItemTextW").Call(hwnd, 0xFFFF, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)))
+	return windows.UTF16ToString(b)
+}

@@ -54,6 +54,18 @@ func programFiles() string {
 func partsDir() string      { return filepath.Join(programFiles(), "PRO2SIR") }
 func ownServiceDir() string { return filepath.Join(partsDir(), "Transmissao") }
 
+// ownParts is the record of what PRO2SIR installed, without what the person took over since: with a service of their own
+// in another folder, the drivers it uses are theirs too.
+func ownParts() brought {
+	rec := readBrought(partsDir())
+	if here, _ := sunshineService(); here && !strings.EqualFold(serviceDir(), ownServiceDir()) {
+		delete(rec, "service")
+		delete(rec, "display")
+		delete(rec, "gamepad")
+	}
+	return rec
+}
+
 type shellExecuteInfo struct {
 	size, mask           uint32
 	hwnd                 uintptr
@@ -238,7 +250,7 @@ func removeAll(dir string) (err error) {
 
 // installParts goes on after a part that fails, so that one doesn't take the others away.
 func installParts(dir string, names []string) error {
-	had, rec, failed := checkParts(), readBrought(dir), []string(nil)
+	had, rec, failed := checkParts(), ownParts(), []string(nil)
 	want := func(id string) bool { return slices.Contains(names, id) }
 	part := func(name string, f func() error) {
 		if err := f(); err != nil {
@@ -250,7 +262,13 @@ func installParts(dir string, names []string) error {
 		}
 	}
 	if (want("gamepad") || want("service")) && !had.Gamepad { // before the service, whose installer would open a window for it
-		part("Controle virtual", func() error { return installGamepad(dir, rec) })
+		part("Controle virtual", func() error {
+			err := installGamepad(dir, rec)
+			if err == nil && (!had.Service || rec["service"]) { // for the person's own service, the driver stays with it
+				setListed(gamepadName, false)
+			}
+			return err
+		})
 	}
 	if want("service") && !had.Service {
 		part("Serviço de transmissão", func() error { return installService(dir, rec, had.VirtualDisplay) })
@@ -298,7 +316,6 @@ func installGamepad(dir string, rec brought) error {
 		return errors.New("o driver não foi instalado; reinicie o PC e tente de novo")
 	}
 	rec["gamepad"] = true
-	setListed(gamepadName, false)
 	return nil
 }
 
@@ -540,7 +557,7 @@ func setListed(name string, show bool) {
 	})
 }
 
-// showParts puts the parts back in Windows' list, for someone who removes PRO2SIR and keeps them.
+// showParts puts the parts back in Windows' list, for someone who removes PRO2SIR and keeps them. Its firewall rules go.
 func showParts(dir string) {
 	rec := readBrought(dir)
 	for id, name := range map[string]string{"service": serviceName, "gamepad": gamepadName, "pawnio": sensorDriverName} {
@@ -569,7 +586,7 @@ func removeDisplay(dir string) {
 
 // removeParts takes out what PRO2SIR brought, and nothing the PC already had.
 func removeParts(dir string) error {
-	rec, left := readBrought(dir), []string(nil)
+	rec, left := ownParts(), []string(nil)
 	gone := func(id, name string, ok bool) {
 		if ok {
 			delete(rec, id)
@@ -579,7 +596,7 @@ func removeParts(dir string) error {
 		}
 	}
 	setStep("Removendo…")
-	removeRules()
+	showParts(dir) // what ends up staying must not stay hidden
 	old := filepath.Join(programFiles(), sensorTask)
 	if rec["cpu"] || fileExists(old) {
 		system32("schtasks.exe", `/End /TN "`+sensorTask+`"`)
@@ -619,7 +636,7 @@ func removeParts(dir string) error {
 		removeDisplay(filepath.Join(serviceDir(), "drivers", "sudovda"))
 		gone("display", "tela virtual", !checkParts().VirtualDisplay)
 	}
-	if to := ownServiceDir(); rec["service"] && strings.EqualFold(serviceDir(), to) {
+	if to := ownServiceDir(); rec["service"] {
 		if un := filepath.Join(to, "Uninstall.exe"); fileExists(un) {
 			runHidden(un, "/S _?="+to) // _?= makes it run from there and be waited for
 		}

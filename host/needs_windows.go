@@ -8,7 +8,7 @@ import (
 )
 
 func checkParts() pcParts {
-	p := pcParts{WindowsBuild: windows.RtlGetVersion().BuildNumber, Brought: readBrought(partsDir())}
+	p := pcParts{WindowsBuild: windows.RtlGetVersion().BuildNumber, Brought: ownParts()}
 	p.Service, _ = sunshineService()
 	steam, cable := virtualAudioDevices()
 	p.Audio = steam || cable

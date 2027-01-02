@@ -1,0 +1,21 @@
+name: Temporario (v168-dentro)
+on:
+  push:
+    branches: ['v168-dentro']
+permissions:
+  contents: read
+jobs:
+  instalar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: host
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+      - run: go test -tags e2e -run 'TestWholeInstallForReal|TestOldInstallForReal' -v -timeout 12m .

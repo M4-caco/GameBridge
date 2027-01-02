@@ -93,7 +93,7 @@ func shortcuts(exe string, desktop bool) error {
 // it installed.
 func uninstall() error {
 	const title, keeps = "Desinstalar o PRO2SIR?", "Suas configurações ficam guardadas caso você instale de novo."
-	rec := readBrought(partsDir())
+	rec := ownParts()
 	if fileExists(filepath.Join(programFiles(), sensorTask)) { // older versions kept no record, but this folder is PRO2SIR's for sure
 		rec["cpu"] = true
 	}

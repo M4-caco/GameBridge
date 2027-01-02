@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -699,8 +700,7 @@ func click(t *testing.T, title string, button uintptr) bool {
 	for i := 0; i < 600; i++ {
 		if hwnd := findDialog(title); hwnd != 0 {
 			time.Sleep(500 * time.Millisecond)
-			b, _ := exec.Command("powershell", "-NoProfile", "-Command", "(Get-Process PRO2SIR -ErrorAction SilentlyContinue).Count").Output()
-			t.Logf("%q came (PRO2SIR running: %s)", title, strings.TrimSpace(string(b)))
+			t.Logf("%q: %q", title, dialogText(hwnd))
 			answerDialog(hwnd, button)
 			return true
 		}
@@ -711,13 +711,15 @@ func click(t *testing.T, title string, button uintptr) bool {
 }
 
 func uninstallByHand(t *testing.T, answer uintptr, end bool) {
-	cmd := exec.Command(installedExe(), "--uninstall")
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, installedExe(), "--uninstall")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	click(t, "Desinstalar o PRO2SIR?", answer)
 	if end {
-		click(t, "PRO2SIR", 1)
+		click(t, "PRO2SIR", 0)
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Errorf("uninstall: %v\n%s", err, partsLog())
