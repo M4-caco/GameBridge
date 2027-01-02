@@ -323,7 +323,8 @@ public class GbSettingsActivity extends Activity {
         page.setVisibility(idx < 0 ? View.GONE : View.VISIBLE);
         if (idx < 0) {
             values();
-            tiles[Math.max(0, from)].requestFocus();
+            View line = tiles[Math.max(0, from)];
+            line.post(line::requestFocus); // before the first layout Android gives the focus to "Voltar"
             return;
         }
         content.removeAllViews();

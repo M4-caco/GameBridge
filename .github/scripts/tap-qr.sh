@@ -71,10 +71,11 @@ for m in lado desl; do adb shell am start -S -n $PKG/com.limelight.GbPadsActivit
 pad() { # name vendor product shot
   ev() { echo "{\"id\":1,\"command\":\"inject\",\"events\":[$1,0,0,0]}"; }
   { echo "{\"id\":1,\"command\":\"register\",\"name\":\"$1\",\"vid\":$2,\"pid\":$3,\"bus\":\"usb\",\"configuration\":[{\"type\":100,\"data\":[1,3]},{\"type\":101,\"data\":[256,304,305,307,308,310,311,312,313,314,315,316,317,318,708]},{\"type\":103,\"data\":[0,1,2,5,9,10,16,17]}],\"abs_info\":[$(for c in 0 1 2 5; do echo -n "{\"code\":$c,\"info\":{\"value\":0,\"minimum\":-100,\"maximum\":100,\"fuzz\":0,\"flat\":0,\"resolution\":0}},"; done)$(for c in 9 10; do echo -n "{\"code\":$c,\"info\":{\"value\":0,\"minimum\":0,\"maximum\":100,\"fuzz\":0,\"flat\":0,\"resolution\":0}},"; done){\"code\":16,\"info\":{\"value\":0,\"minimum\":-1,\"maximum\":1,\"fuzz\":0,\"flat\":0,\"resolution\":0}},{\"code\":17,\"info\":{\"value\":0,\"minimum\":-1,\"maximum\":1,\"fuzz\":0,\"flat\":0,\"resolution\":0}}]}"
-    sleep 6; ev "1,304,1,1,310,1,1,256,1,1,708,1,3,0,-60,3,1,-50,3,16,1"; sleep 6; ev "1,304,0,1,310,0,1,256,0,1,708,0,1,305,1"; sleep 3; ev "1,305,0"; sleep 1; } | adb shell uinput - >> shots/uinput.txt 2>&1 &
+    sleep 9; ev "3,17,-1"; ev "3,17,0"; sleep 1; ev "1,304,1"; ev "1,304,0"; sleep 4 # up from "Imagem" and A: the tester opens
+    ev "1,304,1,1,310,1,1,256,1,1,708,1,3,0,-60,3,1,-50,3,16,1"; sleep 6; ev "1,304,0,1,310,0,1,256,0,1,708,0,1,305,1"; sleep 3; ev "1,305,0"; sleep 1; } | adb shell uinput - >> shots/uinput.txt 2>&1 &
   adb shell am start -S -n $PKG/com.limelight.GbSettingsActivity; sleep 4
   adb exec-out screencap -p > "shots/config-$4.png"
-  adb shell am start -n $PKG/com.limelight.GbPadsActivity; sleep 5; adb exec-out screencap -p > "shots/controle-$4.png"; sleep 6; state "$4: depois de segurar B"
+  sleep 12; adb exec-out screencap -p > "shots/controle-$4.png"; state "$4: aberto pelo controle"; sleep 9; state "$4: depois de segurar B"
   wait
 }
 pad "GameSir-X2 Pro" 13623 4176 gamesir

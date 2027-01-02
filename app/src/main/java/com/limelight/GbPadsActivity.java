@@ -83,11 +83,13 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         all.addView(pad, plp);
 
         FrameLayout foot = new FrameLayout(this); // what is pressed on the left; the hint stays still in the middle
-        foot.addView(keys = new LinearLayout(this), new FrameLayout.LayoutParams(px(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        int side = Math.min(px(260), (Math.max(m.widthPixels, m.heightPixels) - px(56 + 230)) / 2); // what the middle leaves on a small phone
+        foot.addView(keys = new LinearLayout(this), new FrameLayout.LayoutParams(side, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
-        mid.addView(hint = text(13, GbSheet.DIM, Gravity.CENTER));
+        mid.addView(hint = text(13, GbSheet.DIM, Gravity.CENTER), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)); // the default takes the bar's width and cuts it
         FrameLayout track = new FrameLayout(this);
         track.setBackgroundColor(GbSheet.LINE_STRONG);
         bar = new View(this);
@@ -99,8 +101,8 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         tlp.topMargin = px(4);
         mid.addView(track, tlp);
         foot.addView(mid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        foot.addView(extra = text(11, GbSheet.DIM, Gravity.END), new FrameLayout.LayoutParams(px(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
-        extra.setMaxLines(3);
+        foot.addView(extra = text(11, GbSheet.DIM, Gravity.END), new FrameLayout.LayoutParams(side, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
+        extra.setMaxLines(4);
         extra.setText("M1 e M2 vêm sem função. Segure View + Menu + M1 por 3 s e aperte o botão a imitar. O próprio M1 limpa.");
         all.addView(foot);
         setContentView(all);
