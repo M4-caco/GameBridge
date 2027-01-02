@@ -1,0 +1,30 @@
+name: Temporario (v168-dentro)
+on:
+  push:
+    branches: ['v168-dentro']
+    paths: ['.github/workflows/tmp-dentro.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  antivirus:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory C:\novo, C:\publicado | Out-Null
+          $r = 'M4-caco/GameBridge'
+          foreach ($p in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $p }
+          Set-MpPreference -MAPSReporting Advanced -CloudBlockLevel High -ErrorAction Continue
+          gh run download 53276323685 -R $r -n PRO2SIR-windows -D C:\novo
+          gh release download latest -R $r -p '*.exe' -D C:\publicado
+          $m = (Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe','C:\Program Files\Windows Defender\MpCmdRun.exe' -ErrorAction SilentlyContinue | Select-Object -Last 1).FullName
+          & $m -SignatureUpdate
+          Get-MpComputerStatus | Select-Object AMRunningMode, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          Set-Content C:\eicar.txt ('X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-' + 'ANTIVIRUS-TEST-FILE!$H+H*') -NoNewline
+          foreach ($f in 'C:\eicar.txt','C:\novo','C:\publicado') { "=== $f"; & $m -Scan -ScanType 3 -File $f -DisableRemediation; "exit $LASTEXITCODE" }
+          Get-ChildItem C:\novo, C:\publicado | Format-Table FullName, Length
+          exit 0
