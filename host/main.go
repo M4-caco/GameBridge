@@ -102,6 +102,10 @@ func syncNow(cfgPath string, c Config, s *Sunshine) (string, error) {
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--parts" { // our own second start, with the administrator's permission; before the installer, which may be the one asking
+		fail(runParts(os.Args[2:]))
+		return
+	}
 	if exe, err := os.Executable(); err == nil && isSetupMode(exe, os.Args[1:]) {
 		fail(runSetup(os.Args[1:]))
 		return

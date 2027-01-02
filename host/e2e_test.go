@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +18,35 @@ import (
 	"time"
 )
 
+// TestMain lets this test be its own second start with the administrator's permission, as PRO2SIR is.
+func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "--parts" {
+		fail(runParts(os.Args[2:]))
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func powershell(t *testing.T, script string) string {
+	out, err := exec.Command("powershell", "-NoProfile", "-Command", script).CombinedOutput()
+	if err != nil {
+		t.Logf("%s: %v", script, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func partsLog() string {
+	b, _ := os.ReadFile(filepath.Join(partsDir(), "instalacao.log"))
+	return string(b)
+}
+
+// what a person can see of the parts: lines in "Aplicativos instalados" and shortcuts
+func visible(t *testing.T) string {
+	return powershell(t, `Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | ? { $_.DisplayName -match 'Apollo|ViGEm|PawnIO|VBCABLE' -and -not $_.SystemComponent } | % { $_.DisplayName }
+		Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:PUBLIC\Desktop", "$env:USERPROFILE\Desktop" -Recurse -Include *Apollo*, *Sunshine* | % { $_.FullName }
+		[Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | ? { $_ -match 'Apollo|Transmissao' }`)
+}
+
 // Real pairing on Windows: the streaming service and Moonlight are the real ones, nothing is faked.
 // The CI job "Teste real" installs the service and runs this with -tags e2e.
 func TestGuestPairingForReal(t *testing.T) {
@@ -23,27 +54,67 @@ func TestGuestPairingForReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if installed, _ := sunshineService(); !installed {
-		if err := installHostParts(map[string]bool{"service": true}); err != nil { // PRO2SIR's own installer step
-			t.Fatal(err)
-		}
+	if installed, _ := sunshineService(); installed {
+		t.Fatal("the machine should come clean")
 	}
+	windows := make(chan string) // the only window while installing is PRO2SIR's own
+	stop := make(chan struct{})
+	go func() {
+		seen := map[string]bool{}
+		for {
+			select {
+			case <-stop:
+				windows <- fmt.Sprint(seen)
+				return
+			case <-time.After(200 * time.Millisecond):
+				for _, w := range windowsOpen() {
+					seen[filepath.Base(w.Exe)] = true
+				}
+				if s := step(); s != "" {
+					seen["etapa: "+s] = true
+				}
+			}
+		}
+	}()
+	start := time.Now()
+	if err := installHostParts(map[string]bool{"service": true, "display": true, "gamepad": true}); err != nil { // PRO2SIR's own installer step
+		t.Fatalf("%v\n%s", err, partsLog())
+	}
+	close(stop)
+	t.Logf("installed in %v; windows and steps seen: %s", time.Since(start).Round(time.Second), <-windows)
+	if dir := serviceDir(); !strings.EqualFold(dir, ownServiceDir()) || !fileExists(filepath.Join(dir, "sunshine.exe")) {
+		t.Errorf("the service must live in PRO2SIR's folder: %s", dir)
+	}
+	if v := visible(t); v != "" {
+		t.Errorf("the person can see: %s", v)
+	}
+	if acl := powershell(t, `icacls '`+partsDir()+`'; icacls '`+ownServiceDir()+`'`); regexp.MustCompile(`(Users|Everyone|Authenticated Users):.*\((F|M|W|GW|GA|WD|AD)\b`).MatchString(acl) {
+		t.Errorf("a normal user can write where programs run with full rights:\n%s", acl)
+	}
+	t.Logf("brought: %v", readBrought(partsDir()))
 	state, msg := "", ""
+	t.Cleanup(func() { // the uninstall test takes the service's log away
+		if b, err := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log")); err == nil && t.Failed() {
+			os.WriteFile(filepath.Join(os.TempDir(), "servico.log"), b, 0o644)
+		}
+	})
 	for i := 0; i < 150 && state != "ok"; i++ {
 		state, msg = host.SunshineState()
 		time.Sleep(2 * time.Second)
 	}
 	if state != "ok" {
-		log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log"))
 		ps, _ := exec.Command("powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ? { $_.CreationDate -gt (Get-Date).AddMinutes(-7) } | % { \"$($_.CreationDate) $($_.Name) $($_.CommandLine)\" }; Get-Item $env:TEMP\\Apollo* | % { \"$($_.Name) $($_.Length)\" }").CombinedOutput()
 		t.Logf("%s", ps)
-		t.Fatalf("service: %s %s\n%s", state, msg, log)
+		t.Fatalf("service: %s %s\n%s", state, msg, partsLog())
 	}
-	if log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-instalar.ps1.log")); strings.Contains(string(log), "terminando a instala") {
-		t.Logf("the service's installer didn't create the service:\n%s", log)
+	if strings.Contains(partsLog(), "terminando") {
+		t.Logf("the service's installer didn't create the service:\n%s", partsLog())
 	}
+	muteService(true)
+	t.Logf("notifications: %s", powershell(t, `Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' | Get-ItemProperty | % { "$($_.PSChildName) $($_.ExecutablePath)" }
+		Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings | Get-ItemProperty | % { "$($_.PSChildName) Enabled=$($_.Enabled)" }`))
 	if err := installHostParts(map[string]bool{"cpu": true}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("%v\n%s", err, partsLog())
 	}
 	for i := 0; ; i++ {
 		if resp, err := http.Get("http://127.0.0.1:8085/data.json"); err == nil {
@@ -53,13 +124,11 @@ func TestGuestPairingForReal(t *testing.T) {
 			break
 		}
 		if time.Sleep(2 * time.Second); i == 60 {
-			log, _ := os.ReadFile(filepath.Join(os.TempDir(), "pro2sir-cpu.ps1.log"))
-			t.Fatalf("no CPU reader\n%s", log)
+			t.Fatalf("no CPU reader\n%s", partsLog())
 		}
 	}
-	time.Sleep(20 * time.Second) // the installer window is still finishing the gamepad driver
 	for _, n := range needs(false, checkParts()) {
-		t.Logf("need %-8s ok=%-5v %s", n.ID, n.OK, n.Desc)
+		t.Logf("need %-8s ok=%-5v own=%-5v %s", n.ID, n.OK, n.Own, n.Desc)
 		if !n.OK && (n.ID == "service" || n.ID == "display" || n.ID == "gamepad" || n.ID == "windows") {
 			t.Errorf("%s should be installed by now", n.ID)
 		}
@@ -83,7 +152,7 @@ func TestGuestPairingForReal(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 		}
 	}()
-	start := time.Now()
+	start = time.Now()
 	name, err := guest.GuestConnect("Instale o PRO2SIR e cole: " + code)
 	if err != nil {
 		b, _ := os.ReadFile(moonlightIni())
@@ -160,11 +229,11 @@ func TestGuestPairingForReal(t *testing.T) {
 	streaming := false
 	for i := 0; i < 40 && !streaming; i++ {
 		time.Sleep(time.Second)
-		b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+		b, _ := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log"))
 		streaming = strings.Contains(string(b), "CLIENT CONNECTED")
 	}
 	t.Log("streaming:", streaming)
-	b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+	b, _ := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log"))
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.Contains(l, "Launching") || strings.Contains(l, "Executing") || strings.Contains(l, "CLIENT") || strings.Contains(l, "Error") || strings.Contains(l, "Virtual Display") {
 			t.Log(strings.TrimSpace(l))
@@ -276,7 +345,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 			continue
 		}
 		if !button {
-			b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log"))
+			b, _ := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log"))
 			button = regexp.MustCompile(`buttonFlags \[0*1000\](?s:.{0,120})leftStickX \[16\d{3}\]`).Match(b) // A held, the stick half way
 		}
 		if screens == "" { // meanwhile a guest whose page asks to close the owner's game: the PC refuses and the owner plays on
@@ -298,7 +367,7 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if !button {
 		t.Fatal("the phone's A button did not reach the service")
 	}
-	if b, _ := os.ReadFile(filepath.Join(sunshineDir(), "config", "sunshine.log")); !strings.Contains(string(b), "will be Xbox 360 controller") {
+	if b, _ := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log")); !strings.Contains(string(b), "will be Xbox 360 controller") {
 		t.Fatal("no virtual controller")
 	}
 	if p := perms(); p["iPhone"] != permAll {
@@ -579,4 +648,240 @@ func must[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+// Uninstalling takes away everything PRO2SIR brought. Runs after the tests that play.
+func TestUninstallForReal(t *testing.T) {
+	if here, _ := sunshineService(); !here || !readBrought(partsDir())["service"] {
+		t.Skip("nothing installed")
+	}
+	if err := installHostParts(map[string]bool{"audio": true, "firewall": true}); err != nil {
+		t.Errorf("%v\n%s", err, partsLog())
+	}
+	steam, cable := virtualAudioDevices()
+	t.Logf("speakers: steam=%v cable=%v; brought: %v; visible: %q", steam, cable, readBrought(partsDir()), visible(t))
+	// keeping the parts: they must come back to Windows' list, or nobody could remove them
+	if err := asAdmin("show"); err != nil {
+		t.Error(err)
+	}
+	if v := visible(t); !strings.Contains(v, "Apollo") || !strings.Contains(v, "ViGEm") || !strings.Contains(v, "PawnIO") {
+		t.Errorf("parts that stay must be listed: %q", v)
+	}
+	start := time.Now()
+	if err := asAdmin("remove"); err != nil {
+		t.Fatalf("%v\n%s", err, partsLog())
+	}
+	t.Logf("removed in %v", time.Since(start).Round(time.Second))
+	os.RemoveAll(filepath.Join(os.Getenv("LOCALAPPDATA"), "SudoMaker")) // uninstall does this one, without the administrator
+	checkNothingLeft(t)
+}
+
+func checkNothingLeft(t *testing.T) {
+	t.Helper()
+	left := powershell(t, `Get-Service ApolloService -ErrorAction SilentlyContinue | % { "service $($_.Name)" }
+		Get-ChildItem HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | ? { $_.DisplayName -match 'Apollo|ViGEm|PawnIO|VBCABLE' } | % { "app $($_.DisplayName)" }
+		'C:\Program Files\PRO2SIR', 'C:\Program Files\PRO2SIR Sensores', 'C:\Program Files\Apollo', 'C:\Program Files\PawnIO', 'C:\Program Files\VB\CABLE', 'HKLM:\SOFTWARE\SudoMaker' | ? { Test-Path $_ } | % { "folder $_"; Get-ChildItem $_ -Recurse | % FullName }
+		Get-NetFirewallRule | ? DisplayName -match 'Apollo|PRO2SIR' | % { "rule $($_.DisplayName)" }
+		Get-ScheduledTask 'PRO2SIR*' -ErrorAction SilentlyContinue | % { "task $($_.TaskName)" }
+		'root', 'TrustedPublisher' | % { certutil -store $_ | ? { $_ -match 'sudovda' } } | Select-Object -Unique
+		Get-ChildItem "$env:LOCALAPPDATA\Programs\PRO2SIR\PRO2SIR.exe", "$env:LOCALAPPDATA\SudoMaker" -Recurse -ErrorAction SilentlyContinue | % FullName
+		Get-PnpDevice | ? FriendlyName -match 'SudoMaker|Nefarius|VB-Audio' | ? Status -eq OK | % { "device $($_.FriendlyName)" }
+		[Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | ? { $_ -match 'Apollo|PRO2SIR' } | % { "path $_" }`)
+	if left != "" {
+		t.Errorf("left behind:\n%s", left)
+	}
+	if p := checkParts(); p.Service || p.VirtualDisplay || p.Gamepad {
+		t.Errorf("still counted as installed: %+v", p)
+	}
+}
+
+// setupProgram is the real program, built here, with the name that makes it the installer.
+func setupProgram(t *testing.T) string {
+	exe := filepath.Join(t.TempDir(), "PRO2SIR-Setup.exe")
+	if out, err := exec.Command("go", "build", "-ldflags", "-H windowsgui", "-o", exe, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	return exe
+}
+
+// click answers a Windows question box and returns false if it never came.
+func click(t *testing.T, title string, button uintptr) bool {
+	for i := 0; i < 600; i++ {
+		if hwnd := findDialog(title); hwnd != 0 {
+			time.Sleep(500 * time.Millisecond)
+			t.Logf("%q: %q", title, dialogText(hwnd))
+			answerDialog(hwnd, button)
+			return true
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Errorf("%q never came", title)
+	return false
+}
+
+func uninstallByHand(t *testing.T, answer uintptr, end bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, installedExe(), "--uninstall")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	click(t, "Desinstalar o PRO2SIR?", answer)
+	if end {
+		click(t, "PRO2SIR", 0)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("uninstall: %v\n%s", err, partsLog())
+	}
+	if fileExists(installDir()) {
+		t.Error("PRO2SIR's folder is still there")
+	}
+}
+
+// The whole way of a new person: the installer's window, everything installed, PRO2SIR open, and the uninstaller.
+func TestWholeInstallForReal(t *testing.T) {
+	if here, _ := sunshineService(); here {
+		t.Skip("the service is still here")
+	}
+	exe := setupProgram(t)
+	exec.Command("taskkill", "/F", "/IM", "msedge.exe").Run() // an open one would take the address over and hide it
+	setup := exec.Command(exe)
+	if err := setup.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer setup.Process.Kill()
+	url := ""
+	for i := 0; i < 30 && url == ""; i++ {
+		time.Sleep(time.Second)
+		url = regexp.MustCompile(`http://127\.0\.0\.1:\d+/\?t=[0-9a-f]{32}`).FindString(powershell(t, `(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'").CommandLine`))
+	}
+	if url == "" {
+		t.Fatal("the installer's window didn't open")
+	}
+	base, token, _ := strings.Cut(url, "/?t=")
+	post := func(path, body string) string { // what the page does
+		r, _ := http.NewRequest("POST", base+path, strings.NewReader(body))
+		r.Header.Set("X-Setup-Token", token)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Sprintf("%d %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
+	start, answer := time.Now(), make(chan string)
+	go func() { answer <- post("/install", `{"autostart":true,"desktop":true,"guest":false}`) }()
+	for steps, out := map[string]bool{}, ""; out == ""; {
+		select {
+		case out = <-answer:
+			t.Logf("install: %s in %v; what the person saw: %v", out, time.Since(start).Round(time.Second), steps)
+		case <-time.After(300 * time.Millisecond):
+			steps[regexp.MustCompile(`\d+%.*`).ReplaceAllString(post("/step", "{}"), "")] = true
+		}
+	}
+	for _, n := range needs(false, checkParts()) {
+		t.Logf("need %-8s ok=%-5v own=%-5v", n.ID, n.OK, n.Own)
+		if !n.OK && n.Fix == "install" {
+			t.Errorf("%s is missing\n%s", n.ID, partsLog())
+		}
+	}
+	t.Logf("open: %s", post("/open", "{}"))
+	cfg, _ := configPath()
+	running := false
+	for i := 0; i < 30 && !running; i++ {
+		time.Sleep(time.Second)
+		_, _, running = runningInstance(cfg)
+	}
+	if !running {
+		t.Error("PRO2SIR didn't open")
+	}
+	uninstallByHand(t, 6, true) // Sim
+	checkNothingLeft(t)
+}
+
+// A PC where an older PRO2SIR, or the person, put the service in its usual folder: everything goes on as it was.
+func TestOldInstallForReal(t *testing.T) {
+	if here, _ := sunshineService(); here {
+		t.Skip("the service is still here")
+	}
+	data, err := serviceSetup.get()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(t.TempDir(), "servico.exe")
+	if err := os.WriteFile(exe, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(programFiles(), "Apollo")
+	runHidden(exe, "/S")
+	if here, _ := sunshineService(); !here { // now and then it skips its last steps
+		for _, bat := range []string{`drivers\sudovda\install`, `scripts\migrate-config`, `scripts\add-firewall-rule`, `scripts\install-service`, `scripts\autostart-service`} {
+			runBat(filepath.Join(old, bat+".bat"), "")
+		}
+	}
+	before := visible(t)
+	if dir := serviceDir(); !strings.EqualFold(dir, old) {
+		t.Fatalf("the service's folder: %s", dir)
+	}
+	cfg, err := configPath() // the real one: PRO2SIR opens with it below
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := NewApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := ""
+	for i := 0; i < 60 && state != "ok"; i++ {
+		state, _ = host.SunshineState()
+		time.Sleep(time.Second)
+	}
+	if b, err := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log")); state != "ok" || err != nil || len(b) == 0 {
+		t.Fatalf("state %q, log %v", state, err)
+	}
+	if _, err := host.CreateInvite("Ana"); err != nil {
+		t.Error(err)
+	}
+	// the automatic update: silent, and the service and its login go on as they were
+	if out, err := exec.Command(setupProgram(t), "/VERYSILENT").CombinedOutput(); err != nil {
+		t.Errorf("update: %v %s", err, out)
+	}
+	var st struct{ Sunshine, SunshineMsg string }
+	for i := 0; i < 40 && st.Sunshine != "ok"; i++ {
+		time.Sleep(time.Second)
+		if url, _, open := runningInstance(cfg); open {
+			if resp, err := callInstance("GET", url, "/api/status"); err == nil {
+				json.NewDecoder(resp.Body).Decode(&st)
+				resp.Body.Close()
+			}
+		}
+	}
+	if st.Sunshine != "ok" {
+		t.Errorf("PRO2SIR after the update: %+v", st)
+	}
+	muteService(true)
+	// a click on install, and then uninstalling PRO2SIR with its parts: the person's service must not move
+	if err := installHostParts(map[string]bool{"service": true}); err != nil {
+		t.Errorf("%v\n%s", err, partsLog())
+	}
+	rec := readBrought(partsDir())
+	t.Logf("brought: %v", rec)
+	if rec["service"] || rec["display"] {
+		t.Errorf("PRO2SIR took the person's service for its own: %v", rec)
+	}
+	delete(rec, "gamepad")
+	if err := rec.save(partsDir()); err != nil { // this machine lost the driver in the tests before; a real one had it
+		t.Error(err)
+	}
+	uninstallByHand(t, 6, false) // Sim, to the plain question: there is nothing of ours to offer
+	if here, running := sunshineService(); !here || !running || !checkParts().VirtualDisplay || !fileExists(filepath.Join(old, "config", "sunshine_state.json")) {
+		t.Error("the person's service was touched")
+	}
+	if state, msg := host.SunshineState(); state != "ok" {
+		t.Errorf("after all: %s %s", state, msg)
+	}
+	if after := visible(t); !strings.Contains(after, "Apollo") || !strings.Contains(before, "Apollo") {
+		t.Errorf("its line and shortcuts must stay: before %q, after %q", before, after)
+	}
 }

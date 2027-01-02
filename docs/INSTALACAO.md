@@ -6,6 +6,13 @@
 
 O QR vale por 2 minutos e serve uma vez só. Os jogos são detectados ao abrir o PRO2SIR e a cada 10 minutos.
 
+## O que fica no PC
+
+- O PRO2SIR fica em `%LocalAppData%\Programs\PRO2SIR`. O que roda com permissão de administrador (serviço de transmissão, leitor de temperatura) fica em `%ProgramFiles%\PRO2SIR`, onde só um administrador pode mexer, com o registro do que foi instalado (`instalado.json`) e do que aconteceu (`instalacao.log`).
+- Cada parte é baixada do site oficial numa versão fixa e conferida (SHA-256) antes de rodar. O Windows pede permissão uma vez.
+- Em **Aplicativos instalados** aparecem o PRO2SIR e, se o alto-falante virtual foi instalado, o VB-Cable. Um serviço que já estava no PC continua onde está, com a linha dele.
+- **Desinstalar** o PRO2SIR oferece tirar tudo o que ele instalou, e só o que ele instalou.
+
 ## Detalhes (linha de comando)
 
 1. Copie `gamebridge.exe` e `gamebridge-cli.exe` para uma pasta, por exemplo `C:\GameBridge`.

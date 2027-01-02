@@ -105,10 +105,13 @@ func (w *Web) pairDevice(d *WebDevice) error {
 	if err != nil {
 		return err
 	}
-	var dial *net.OpError
-	for i := 0; i < 24 && errors.As(s.Ping(), &dial) && dial.Op == "dial"; i++ { // it restarts now and then, for a few seconds
-		time.Sleep(500 * time.Millisecond)
+	awake := func() { // it restarts now and then, for a few seconds
+		var dial *net.OpError
+		for i := 0; i < 24 && errors.As(s.Ping(), &dial) && dial.Op == "dial"; i++ {
+			time.Sleep(500 * time.Millisecond)
+		}
 	}
+	awake()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return err
@@ -145,6 +148,7 @@ func (w *Web) pairDevice(d *WebDevice) error {
 		if try == 4 {
 			return errors.New("o PC não conseguiu preparar este celular; tente de novo")
 		}
+		awake()
 	}
 	if !s.newClient(before, s.acceptWait) {
 		return errors.New("o PC não conseguiu preparar este celular; tente de novo")

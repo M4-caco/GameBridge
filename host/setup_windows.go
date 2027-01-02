@@ -89,12 +89,42 @@ func shortcuts(exe string, desktop bool) error {
 	return nil
 }
 
-// uninstall removes PRO2SIR (keeps the settings and covers in %AppData%\GameBridge).
+// uninstall removes PRO2SIR (keeps the settings and covers in %AppData%\GameBridge) and, if the person wants, the parts
+// it installed.
 func uninstall() error {
-	if !messageBoxYesNo("Desinstalar o PRO2SIR?", "O PRO2SIR sai deste PC. Suas configurações ficam guardadas caso você instale de novo.") {
-		return nil
+	const title, keeps = "Desinstalar o PRO2SIR?", "Suas configurações ficam guardadas caso você instale de novo."
+	rec := ownParts()
+	if fileExists(filepath.Join(programFiles(), sensorTask)) { // older versions kept no record, but this folder is PRO2SIR's for sure
+		rec["cpu"] = true
+	}
+	others := ""
+	if here, _ := sunshineService(); here && !rec["service"] {
+		others = "\n\nO serviço de transmissão deste PC continua nele: o PRO2SIR não tem certeza de que foi ele que instalou. Para tirar, abra Configurações do Windows › Aplicativos instalados."
+	}
+	action := ""
+	if parts := rec.names(); len(parts) == 0 {
+		if !messageBoxYesNo(title, "O PRO2SIR sai deste PC. "+keeps+others) {
+			return nil
+		}
+	} else {
+		switch messageBox(title, "O PRO2SIR sai deste PC. "+keeps+"\n\nRemover também o que ele instalou para funcionar?\n("+strings.Join(parts, ", ")+")\n\nSim: remove tudo. Leva cerca de um minuto.\nNão: essas partes continuam e aparecem em Aplicativos instalados.\n\nNos dois casos o Windows pede sua permissão uma vez."+others, 0x03|0x20) { // MB_YESNOCANCEL|MB_ICONQUESTION
+		case 6: // IDYES
+			action = "remove"
+		case 7: // IDNO
+			action = "show"
+		default:
+			return nil
+		}
 	}
 	closeRunning()
+	if action != "" {
+		if err := asAdmin(action); err != nil && (action == "remove" || err == errNoAdmin) { // nothing is half done: PRO2SIR stays, to try again
+			startDetached(installedExe(), "--minimized")
+			messageBox("PRO2SIR", "O PRO2SIR continua instalado: "+err.Error()+".", 0x30) // MB_ICONWARNING
+			return err
+		}
+	}
+	muteService(false)
 	setAutostart(false)
 	registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 	for _, id := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_Desktop} {
@@ -102,7 +132,20 @@ func uninstall() error {
 			os.Remove(filepath.Join(dir, "PRO2SIR.lnk"))
 		}
 	}
-	return removeInstall(installDir(), selfExe())
+	err := removeInstall(installDir(), selfExe())
+	if action == "remove" && rec["service"] { // what the service's own uninstaller leaves in this user's folder
+		left := filepath.Join(os.Getenv("LOCALAPPDATA"), "SudoMaker")
+		os.RemoveAll(filepath.Join(left, "Apollo"))
+		os.Remove(left) // only if empty
+	}
+	if action == "remove" && err == nil {
+		end := "O PRO2SIR saiu deste PC."
+		if rec["audio"] {
+			end += " Reinicie o PC quando puder para terminar de tirar o alto-falante virtual."
+		}
+		messageBox("PRO2SIR", end, 0x40) // MB_ICONINFORMATION
+	}
+	return err
 }
 
 // removeInstall deletes the install folder. Windows doesn't delete a running exe but lets it be moved, so self goes
@@ -120,10 +163,14 @@ func removeInstall(dir, self string) (err error) {
 }
 
 func messageBoxYesNo(title, text string) bool {
+	return messageBox(title, text, 0x04|0x20) == 6 // MB_YESNO|MB_ICONQUESTION, IDYES
+}
+
+func messageBox(title, text string, kind uintptr) uintptr {
 	t, _ := windows.UTF16PtrFromString(title)
 	m, _ := windows.UTF16PtrFromString(text)
-	r, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x04|0x20|0x10000|0x40000) // MB_YESNO|MB_ICONQUESTION|MB_SETFOREGROUND|MB_TOPMOST: a tray click must not open it behind the game
-	return r == 6                                                                                                       // IDYES
+	r, _, _ := user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), kind|0x10000|0x40000) // MB_SETFOREGROUND|MB_TOPMOST: a tray click must not open it behind the game
+	return r
 }
 
 // openSetupWindow shows the installer page in a small Edge app window (no tabs, no address bar).
