@@ -5,7 +5,6 @@
     <string name="scut_not_paired">PC와 페어링되지 않음</string>
     <!-- Help strings -->
     <!-- PC view menu entries -->
-    <string name="pcview_menu_unpair_pc">페어링 해제</string>
     <!-- Pair messages -->
     <string name="pairing">페어링 중…</string>
     <string name="pair_pc_offline">컴퓨터가 오프라인입니다</string>
@@ -18,7 +17,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">컴퓨터가 온라인 상태입니다</string>
     <string name="wol_no_mac">저장된 MAC 주소가 없기 때문에 PC를 켤 수 없습니다</string>
-    <string name="wol_waking_pc">PC를 깨우는 중…</string>
     <string name="wol_waking_msg">PC를 켜는 데에 약간의 시간이 걸립니다. PC가 켜지지 않으면, Wake-On-Lan이 설정되어있는지 확인하세요.</string>
     <string name="wol_fail">Wake-On-LAN 패킷을 보내는 데에 실패했습니다</string>
     <!-- Unpair messages -->
@@ -31,7 +29,6 @@
     </string>
     <!-- Start application messages -->
     <string name="conn_establishing_title">연결 시도중</string>
-    <string name="conn_establishing_msg">연결 시작</string>
     <string name="conn_metered">경고: 데이터 요금이 부과될 수 있습니다!</string>
     <string name="conn_client_latency">평균 프레임 디코딩 지연:</string>
     <string name="conn_client_latency_hw">하드웨어 디코더 지연:</string>
@@ -39,31 +36,22 @@
     <string name="conn_starting">시작 중</string>
     <string name="conn_error_title">연결 오류</string>
     <string name="conn_error_msg">시작 실패</string>
-    <string name="conn_terminated_title">연결 종료 됨</string>
     <string name="conn_terminated_msg">연결이 종료되었습니다.</string>
     <!-- General strings -->
     <string name="ip_hint">호스트 PC의 IP 주소</string>
-    <string name="searching_pc">로컬 네트워크의 호스트 PC를 검색중…
-\n
-\n 호스트 PC에서 PRO2SIR이 실행 중인지 또는 GeForce Experience SHIELD 설정에서 GameStream이 활성화되어 있는지 확인하십시오.</string>
     <string name="yes">예</string>
     <string name="no">아니오</string>
     <string name="lost_connection">PC 연결 끊김</string>
-    <string name="help">도움말</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">PC에 연결중…</string>
     <string name="applist_menu_resume">세션 계속</string>
     <string name="applist_menu_quit">세션 종료</string>
     <string name="applist_menu_quit_and_start">현재 게임 종료 후 시작</string>
-    <string name="applist_menu_cancel">취소</string>
     <string name="applist_refresh_title">앱 리스트</string>
     <string name="applist_refresh_msg">앱 로드 중…</string>
-    <string name="applist_refresh_error_title">오류</string>
-    <string name="applist_refresh_error_msg">앱 리스트를 얻는데 실패함</string>
     <string name="applist_quit_app">종료중</string>
     <string name="applist_quit_success">종료됨</string>
     <string name="applist_quit_fail">종료 실패</string>
-    <string name="applist_quit_confirmation">실행되고 있는 앱을 종료하길 원하시나요\? 모든 저장되지 않은 데이터가 삭제됩니다.</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">수동으로 PC 추가</string>
     <string name="msg_add_pc">PC에 연결 중…</string>
@@ -98,8 +86,6 @@
     <string name="category_host_settings">호스트 설정</string>
     <string name="title_checkbox_enable_sops">게임 설정 최적화</string>
     <string name="summary_checkbox_enable_sops">최적의 스트리밍을 위해 Geforce Experience가 게임 설정을 수정하도록 허용합니다</string>
-    <string name="title_checkbox_host_audio">PC에서 소리 재생</string>
-    <string name="summary_checkbox_host_audio">이 장치와 컴퓨터에서 소리를 재생합니다</string>
     <string name="category_advanced_settings">고급 설정</string>
     <string name="title_video_format">코덱 설정 변경</string>
     <string name="summary_video_format">최신 코덱은 장치에서 지원하는 경우 비디오 대역폭 요구 사항을 낮출 수 있습니다. 호스트 소프트웨어 또는 GPU에서 지원하지 않는 경우 코덱 선택을 무시할 수 있습니다.</string>
@@ -107,8 +93,6 @@
     <string name="title_checkbox_enable_pip">PIP모드 활성화</string>
     <string name="summary_checkbox_vibrate_fallback">컨트롤러가 진동을 지원하지 않는 경우 장치를 진동 시켜 진동을 활성화합니다</string>
     <string name="title_checkbox_vibrate_fallback">게임패드 진동을 장치에서 사용하기</string>
-    <string name="summary_checkbox_touchscreen_trackpad">활성화시 터치 스크린이 트랙 패드처럼 작동합니다. 비활성화 된 경우 터치 스크린처럼 작동합니다.</string>
-    <string name="title_checkbox_touchscreen_trackpad">터치 스크린을 트랙 패드로 사용하기</string>
     <string name="category_input_settings">입력 설정</string>
     <string name="summary_audio_config_list">홈 시어터 시스템을 위한 5.1 또는 7.1 서라운드 사운드 활성화</string>
     <string name="title_audio_config_list">서라운드 사운드 설정</string>
@@ -124,7 +108,6 @@
 \n모니터가 필요한 디스플레이 구성을 지원하지 않을 경우 가상 모니터 설정을 시도할 수 있습니다. 장치나 호스트 PC가 특정 해상도나 새로 고침 빈도로 스트리밍을 지원하지 않을 수 있습니다.</string>
     <string name="title_native_res_dialog">네이티브 해상도 주의사항</string>
     <string name="addpc_wrong_sitelocal">주소가 잘못된 것 같습니다. 인터넷을 통해 스트리밍하려면 라우터의 공용 IP 주소를 사용해야합니다.</string>
-    <string name="applist_details_id">앱 ID:</string>
     <string name="applist_menu_hide_app">게임 숨기기</string>
     <string name="applist_menu_scut">바로가기 만들기</string>
     <string name="applist_menu_details">세부사항</string>
@@ -137,7 +120,6 @@
     <string name="poor_connection_msg">PC와의 연결이 불안정함</string>
     <string name="slow_connection_msg">PC와의 연결이 불안정합니다.
 \n비트레이트를 줄이세요</string>
-    <string name="delete_pc_msg">이 PC를 삭제 하시겠습니까\?</string>
     <string name="title_details">세부정보</string>
     <string name="check_ports_msg">다음 포트의 방화벽 및 포트 포워딩 설정을 확인하십시오:</string>
     <string name="early_termination_error">스트림을 시작할 때 호스트 PC에서 문제가 발생했습니다.
@@ -167,7 +149,6 @@
     <string name="nettest_title_waiting">네트워크 연결을 테스트하는 중</string>
     <string name="scut_pc_not_found">PC를 찾을 수 없음</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="applist_menu_tv_channel">채널 추가하기</string>
     <string name="scut_invalid_uuid">PC를 사용할 수 없음</string>
     <string name="scut_invalid_app_id">앱을 사용할 수 없음</string>
     <string name="summary_enable_post_stream_toast">스트림 종료 후 지연시간 정보 표시</string>
@@ -176,14 +157,11 @@
     <string name="summary_enable_perf_overlay">스트리밍하는 동안 실시간 스트림 성능 정보 표시</string>
     <string name="summary_enable_hdr">게임 및 PC의 GPU가 HDR을 지원하는 경우 HDR을 활성화합니다. HDR에는 HEVC Main 10 인코딩을 지원하는 GPU가 필요합니다.</string>
     <string name="title_enable_hdr">HDR활성화 (실험용)</string>
-    <string name="summary_disable_frame_drop">일부 장치에서 미세한 끊김 현상을 줄일 수 있지만 지연 시간이 늘어날 수 있습니다</string>
-    <string name="title_disable_frame_drop">프레임드랍 최적화</string>
     <string name="summary_unlock_fps">90 또는 120FPS로 스트리밍하면 지연 시간이 줄어들 수 있지만 이를 지원할 수 없는 장치에서는 지연 또는 불안정 할 수 있습니다</string>
     <string name="title_unlock_fps">모든 프레임 속도 잠금 해제</string>
     <string name="summary_checkbox_enable_pip">PIP모드를 사용하는 중에 화면은 볼 수 있지만 제어는 할 수 없습니다</string>
     <string name="dialog_title_osc_opacity">투명도 조절</string>
     <string name="summary_osc_opacity">가상컨트롤러의 투명도를 조절할 수 있습니다</string>
-    <string name="title_osc_opacity">가상컨트롤러의 투명도 설정</string>
     <string name="toast_reset_osc_success">가상 컨트롤러 배치가 초기화되었습니다</string>
     <string name="dialog_text_reset_osc">저장된 가상 컨트롤러 배치를 초기화 하시겠습니까\?</string>
     <string name="dialog_title_reset_osc">가상 컨트롤러 배치 초기화</string>

@@ -798,7 +798,6 @@ function pads() {
 // and call gbPadPrefsChanged(); it is read again each time the controller comes back too.
 const touch = navigator.maxTouchPoints > 0, vpad = $("#vpad");
 const readMode = () => { const m = localStorage.getItem("gbPadMode"); return ["auto", "always", "off"].includes(m) ? m : localStorage.getItem("vpad") === "0" ? "off" : "auto"; };
-const screenPad = () => touch && readMode() !== "off";
 const drawn = { index: -1, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
 let padMode = "auto", touchWins = false, padView = "", padShown = false, zones = null, drawnBits = 0;
 function padPrefs() {

@@ -5,18 +5,12 @@
     <string name="scut_not_paired">PC niesparowany</string>
     <string name="check_ports_msg">Sprawdź zaporę sieciową i reguły przekierowania portów:</string>
     <string name="conn_establishing_title">Nawiązywanie połączenia</string>
-    <string name="conn_establishing_msg">Uruchamianie połączenia</string>
     <string name="title_details">Szczegóły</string>
-    <string name="searching_pc">Wyszukiwanie komputerów-hostów w sieci lokalnej...
-\n
-\nUpewnij się, że aplikacja PRO2SIR jest uruchomiona na komputerze-hoście lub funkcja GameStream jest włączona w ustawieniach aplikacji GeForce Experience SHIELD.</string>
     <string name="yes">Tak</string>
     <string name="title_audio_config_list">Konfiguracja dźwięku przestrzennego</string>
     <string name="summary_audio_config_list">Włączenie dźwięku przestrzennego 5.1 lub 7.1 dla systemów kina domowego</string>
     <string name="summary_checkbox_mouse_emulation">Długie naciśnięcie przycisku Start spowoduje przełączenie gamepada w tryb myszy</string>
     <string name="error_code_prefix">Kod błędu:</string>
-    <string name="help">Pomoc</string>
-    <string name="delete_pc_msg">Czy na pewno chcesz usunąć ten komputer?</string>
     <string name="slow_connection_msg">Wolne połączenie z komputerem
 \nZmniejsz szybkość transmisji</string>
     <string name="poor_connection_msg">Słabe połączenie z komputerem</string>
@@ -25,14 +19,10 @@
     <string name="perf_overlay_incomingfps">Przychodząca liczba klatek na sekundę z sieci: %1$.2f FPS</string>
     <string name="applist_menu_quit_and_start">Zakończ bieżącą grę i uruchom</string>
     <string name="applist_menu_scut">Utwórz skrót</string>
-    <string name="applist_menu_tv_channel">Dodaj do kanału</string>
     <string name="applist_refresh_title">Lista aplikacji</string>
-    <string name="applist_refresh_error_msg">Nie udało się pobrać listy aplikacji</string>
     <string name="applist_quit_app">Rezygnacja</string>
     <string name="applist_quit_success">Zakończono z powodzeniem</string>
     <string name="applist_quit_fail">Nie udało się zakończyć</string>
-    <string name="applist_quit_confirmation">Czy na pewno chcesz zamknąć uruchomioną aplikację? Wszystkie niezapisane dane zostaną utracone.</string>
-    <string name="applist_details_id">App ID:</string>
     <string name="title_add_pc">Dodaj komputer ręcznie</string>
     <string name="msg_add_pc">Podłączanie do komputera…</string>
     <string name="addpc_unknown_host">Nie można określić adresu komputera. Upewnij się, że nie popełniłeś literówki w adresie.</string>
@@ -72,8 +62,6 @@
     <string name="summary_checkbox_gamepad_motion_sensors">Umożliwia obsługiwanym hostom żądanie danych z czujników ruchu podczas emulacji gamepada z czujnikami ruchu. Wyłączenie może nieznacznie zmniejszyć zużycie energii i sieci, jeśli czujniki ruchu nie są używane w grze.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Emulacja obsługi czujnika ruchu gamepada</string>
     <string name="category_input_settings">Ustawienia wejścia</string>
-    <string name="title_checkbox_touchscreen_trackpad">Używanie ekranu dotykowego jako gładzika</string>
-    <string name="summary_checkbox_touchscreen_trackpad">Jeśli opcja ta jest włączona, ekran dotykowy działa jak gładzik. Jeśli jest wyłączony, ekran dotykowy bezpośrednio steruje kursorem myszy.</string>
     <string name="title_checkbox_absolute_mouse_mode">Tryb myszy dla pulpitu zdalnego</string>
     <string name="title_checkbox_mouse_nav_buttons">Włączanie przycisków myszy wstecz i dalej</string>
     <string name="category_on_screen_controls_settings">Ustawienia sterowania na ekranie</string>
@@ -86,7 +74,6 @@
     <string name="summary_only_l3r3">Ukryj wszystkie przyciski wirtualne z wyjątkiem L3 i R3</string>
     <string name="title_reset_osc">Wyczyść zapisany układ elementów sterujących na ekranie</string>
     <string name="toast_reset_osc_success">Przywrócenie domyślnych ustawień elementów sterujących na ekranie</string>
-    <string name="title_osc_opacity">Zmiana krycia elementów sterujących na ekranie</string>
     <string name="summary_osc_opacity">Zwiększanie/zmniejszanie przezroczystości elementów sterujących na ekranie</string>
     <string name="dialog_title_osc_opacity">Zmiana krycia</string>
     <string name="suffix_osc_opacity">%</string>
@@ -99,8 +86,6 @@
     <string name="summary_checkbox_small_icon_mode">Mniejsze ramki w siatce aplikacji pozwalają na wyświetlanie większej liczby aplikacji na ekranie</string>
     <string name="title_checkbox_enable_sops">Optymalizacja ustawień gry</string>
     <string name="summary_checkbox_enable_sops">Zezwalanie GFE na modyfikowanie ustawień gry w celu optymalnego streamowania</string>
-    <string name="title_checkbox_host_audio">Odtwarzanie dźwięku na komputerze</string>
-    <string name="summary_checkbox_host_audio">Odtwarzanie dźwięku z komputera i tego urządzenia</string>
     <string name="category_advanced_settings">Ustawienia zaawansowane</string>
     <string name="title_unlock_fps">Odblokuj wszystkie możliwe liczby klatek na sekundę</string>
     <string name="title_checkbox_reduce_refresh_rate">Zezwalaj na zmniejszenie częstotliwości odświeżania</string>
@@ -108,10 +93,8 @@
     <string name="summary_unlock_fps">Przesyłanie strumieniowe w 90 lub 120 klatkach na sekundę może zmniejszyć opóźnienia na urządzeniach wysokiej klasy, ale może powodować opóźnienia lub niestabilność na urządzeniach, które nie są w stanie tego obsłużyć</string>
     <string name="title_checkbox_disable_warnings">Wyłączanie komunikatów ostrzegawczych</string>
     <string name="summary_checkbox_disable_warnings">Wyłączanie wyświetlanych na ekranie komunikatów ostrzegawczych o połączeniu podczas przesyłania strumieniowego</string>
-    <string name="title_disable_frame_drop">Nigdy nie porzucaj klatek</string>
     <string name="title_video_format">Zmiana ustawień kodeka</string>
     <string name="summary_video_format">Nowsze kodeki mogą obniżyć wymagania dotyczące przepustowości wideo, jeśli urządzenie je obsługuje. Wybrane kodeki mogą zostać zignorowane, jeśli nie są obsługiwane przez oprogramowanie hosta lub procesor graficzny.</string>
-    <string name="summary_disable_frame_drop">Może zmniejszyć mikroprzycięcia na niektórych urządzeniach, ale może zwiększyć opóźnienia</string>
     <string name="title_enable_hdr">Włącz HDR (eksperymentalnie)</string>
     <string name="summary_enable_hdr">Przesyłaj strumieniowo HDR, gdy gra i procesor graficzny komputera obsługują tę funkcję. HDR wymaga GPU z obsługą kodowania HEVC Main 10.</string>
     <string name="title_full_range">Wymuś pełny zakres wideo (eksperymentalne)</string>
@@ -150,7 +133,6 @@
     <string name="pair_already_in_progress">Parowanie jest już w toku</string>
     <string name="wol_pc_online">Komputer jest online</string>
     <string name="wol_no_mac">Nie można wybudzić komputera, ponieważ nie ma zapisanego adresu MAC</string>
-    <string name="wol_waking_pc">Uruchamianie PC…</string>
     <string name="wol_waking_msg">Uruchomienie komputera może potrwać kilka sekund. Jeśli tak się nie stanie, upewnij się, że jest prawidłowo skonfigurowany do Wake-On-LAN.</string>
     <string name="error_pc_offline">Komputer jest offline</string>
     <string name="error_unknown_host">Nie udało się zlokalizować hosta</string>
@@ -165,7 +147,6 @@
     <string name="conn_error_msg">Nie udało się uruchomić</string>
     <string name="conn_terminated_msg">Połączenie zostało przerwane.</string>
     <string name="perf_overlay_renderingfps">Liczba klatek na sekundę renderowania: %1$.2f FPS</string>
-    <string name="applist_refresh_error_title">Błąd</string>
     <string name="applist_refresh_msg">Odświeżanie aplikacji…</string>
     <string name="addpc_enter_ip">Należy wprowadzić adres IP</string>
     <string name="category_audio_settings">Ustawienia audio</string>
@@ -207,7 +188,6 @@
     <string name="resolution_prefix_native_fullscreen">Natywny pełny ekran</string>
     <string name="resolution_prefix_native_portrait">(Portretowy)</string>
     <string name="resolution_1080p">1080p</string>
-    <string name="pcview_menu_unpair_pc">Rozparuj</string>
     <string name="nettest_text_waiting">PRO2SIR testuje połączenie sieciowe w celu ustalenia, czy wymagane porty są zablokowane.
 \n
 \nMoże to potrwać kilka sekund…</string>
@@ -227,9 +207,7 @@
     <string name="frame_conversion_error">Komputer host zgłosił krytyczny błąd kodowania wideo.
 \n
 \nSpróbuj wyłączyć tryb HDR, zmienić rozdzielczość przesyłania strumieniowego lub rozdzielczość wyświetlacza komputera hosta.</string>
-    <string name="conn_terminated_title">Połączenie zakończone</string>
     <string name="ip_hint">Adres IP komputera hosta</string>
-    <string name="applist_menu_cancel">Anuluj</string>
     <string name="applist_menu_hide_app">Ukryj aplikację</string>
     <string name="applist_menu_details">Wyświetl szczegóły</string>
     <string name="addpc_fail">Nie można połączyć się z określonym komputerem. Upewnij się, że wymagane porty są dozwolone przez zaporę sieciową.</string>

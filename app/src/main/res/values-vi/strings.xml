@@ -8,15 +8,11 @@
     <string name="title_enable_hdr">Bật HDR (Thử nghiệm)</string>
     <string name="summary_video_format">HEVC làm giảm yêu cầu băng thông video nhưng yêu cầu một thiết bị mới hơn</string>
     <string name="title_video_format">Thay đổi cài đặt HEVC</string>
-    <string name="summary_disable_frame_drop">Có thể làm giảm sự khựng nhỏ trên một số thiết bị, nhưng có thể làm tăng độ trễ</string>
-    <string name="title_disable_frame_drop">Không bao giờ giảm khung hình</string>
     <string name="summary_checkbox_disable_warnings">Tắt các thông báo cảnh báo kết nối trên màn hình trong khi stream</string>
     <string name="title_checkbox_disable_warnings">Tắt các thông báo cảnh báo</string>
     <string name="summary_unlock_fps">Việc stream tại 90 hoặc 120 FPS có thể sẽ giảm độ trễ trên các thiết bị tầm cao nhưng có thể sẽ gây ra lag hoặc mất ổn định trên các thiết bị không thể hỗ trợ việc đó</string>
     <string name="title_unlock_fps">Mở khoá tất cả tốc độ khung hình có thể có</string>
     <string name="category_advanced_settings">Cài đặt nâng cao</string>
-    <string name="summary_checkbox_host_audio">Phát âm thanh từ máy tính và thiết bị này</string>
-    <string name="title_checkbox_host_audio">Phát âm thanh trên PC</string>
     <string name="summary_checkbox_small_icon_mode">Bìa nhỏ trong lưới ứng dụng cho phép hiển thị nhiều ứng dụng hơn trên màn hình</string>
     <string name="title_checkbox_small_icon_mode">Sử dụng bìa nhỏ</string>
     <string name="summary_language_list">Ngôn ngữ để sử dụng cho PRO2SIR</string>
@@ -27,7 +23,6 @@
     <string name="suffix_osc_opacity">%</string>
     <string name="dialog_title_osc_opacity">Thay đổi độ trong suốt</string>
     <string name="summary_osc_opacity">Làm cho điều khiển trên màn hình (ít) trong suốt hơn</string>
-    <string name="title_osc_opacity">Thay đổi độ trong suốt của điều khiển trên màn hình</string>
     <string name="toast_reset_osc_success">Đã đặt lại điều khiển trên màn hình về mặc định</string>
     <string name="dialog_text_reset_osc">Bạn có chắc bạn muốn xoá bố cục điều khiển trên màn hình đã lưu của bạn không\?</string>
     <string name="dialog_title_reset_osc">Đặt lại bố cục</string>
@@ -56,8 +51,6 @@
     <string name="title_checkbox_vibrate_fallback">Giả lập hỗ trợ rumble bằng rung</string>
     <string name="summary_checkbox_multi_controller">Việc không đánh dấu sẽ buộc một tay cầm điều khiển luôn có mặt</string>
     <string name="title_checkbox_multi_controller">Tự động phát hiện sự có mặt của tay cầm điều khiển</string>
-    <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như một trackpad. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
-    <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng làm trackpad</string>
     <string name="category_input_settings">Cài đặt đầu vào</string>
     <string name="summary_audio_config_list">Bật âm thanh bao quanh 5.1 hoặc 7.1 cho các hệ thống rạp phim tại nhà</string>
     <string name="title_audio_config_list">Thiết lập âm thanh bao quanh</string>
@@ -87,20 +80,14 @@
     <string name="addpc_fail">Không thể kết nối đến máy tính được chỉ định. Hãy chắc chắn là các cổng được yêu cầu được cho phép qua tường lửa.</string>
     <string name="msg_add_pc">Đang kết nối đến PC…</string>
     <string name="title_add_pc">Thêm PC thủ công</string>
-    <string name="applist_details_id">ID ứng dụng:</string>
-    <string name="applist_quit_confirmation">Bạn có chắc bạn muốn thoát ứng dụng đang chạy không\? Tất cả dữ liệu chưa được lưu sẽ bị mất.</string>
     <string name="applist_quit_fail">Thoát thất bại</string>
     <string name="applist_quit_success">Thoát thành công</string>
     <string name="applist_quit_app">Đang thoát</string>
-    <string name="applist_refresh_error_msg">Lấy danh sách ứng dụng thất bại</string>
-    <string name="applist_refresh_error_title">Lỗi</string>
     <string name="applist_refresh_msg">Đang làm mới các ứng dụng…</string>
     <string name="applist_refresh_title">Danh sách ứng dụng</string>
     <string name="applist_menu_hide_app">Ẩn ứng dụng</string>
-    <string name="applist_menu_tv_channel">Thêm vào kênh</string>
     <string name="applist_menu_scut">Tạo lối tắt</string>
     <string name="applist_menu_details">Xem chi tiết</string>
-    <string name="applist_menu_cancel">Huỷ</string>
     <string name="applist_menu_quit_and_start">Thoát trò chơi hiện tại và bắt đầu</string>
     <string name="applist_menu_quit">Thoát phiên làm việc</string>
     <string name="applist_menu_resume">Tiếp tục phiên làm việc</string>
@@ -113,14 +100,9 @@
     <string name="poor_connection_msg">Kết nối đến PC bị kém</string>
     <string name="slow_connection_msg">Kết nối đến PC bị chậm.
 \nHãy giảm tốc độ bit</string>
-    <string name="delete_pc_msg">Bạn có chắc bạn muốn xoá PC này không\?</string>
     <string name="yes">Có</string>
-    <string name="searching_pc">Đang tìm các PC có GameStream đang chạy…
-\n
-\nHãy chắc chắn là GameStream được bật trong cài đặt GeForce Experience SHIELD.</string>
     <string name="ip_hint">Địa chỉ IP của PC GeForce</string>
     <string name="conn_terminated_msg">Kết nối đã bị chấm dứt</string>
-    <string name="conn_terminated_title">Kết nối bị chấm dứt</string>
     <string name="conn_error_msg">Bắt đầu thất bại</string>
     <string name="conn_error_title">Lỗi kết nối</string>
     <string name="conn_starting">Đang bắt đầu</string>
@@ -151,14 +133,11 @@
     <string name="summary_checkbox_enable_sops">Cho phép GFE sửa đổi cài đặt trò chơi để stream tối ưu</string>
     <string name="title_checkbox_enable_sops">Tối ưu hoá cài đặt trò chơi</string>
     <string name="category_host_settings">Cài đặt chủ</string>
-    <string name="help">Trợ giúp</string>
     <string name="title_details">Chi tiết</string>
     <string name="lost_connection">Đã mất kết nối đến PC</string>
     <string name="no">Không</string>
-    <string name="conn_establishing_msg">Đang bắt đầu kết nối</string>
     <string name="wol_fail">Gửi các gói Wake-On-LAN thất bại</string>
     <string name="wol_waking_msg">PC của bạn có thể sẽ mất một vài giây để thức giấc. Nếu nó không thức giấc, hãy chắc chắn là nó được thiết lập đúng cho Wake-On-LAN.</string>
-    <string name="wol_waking_pc">Đang đánh thức PC…</string>
     <string name="wol_no_mac">Không thể đánh thức PC vì GFE đã không gửi một địa chỉ MAC</string>
     <string name="wol_pc_online">Máy tính đang trực tuyến</string>
     <string name="pair_already_in_progress">Việc ghép đôi đang được thực hiện rồi</string>
@@ -183,7 +162,6 @@
 \n
 \nViệc này có thể sẽ mất một vài giây…</string>
     <string name="nettest_title_waiting">Đang thử nghiệm kết nối mạng</string>
-    <string name="pcview_menu_unpair_pc">Huỷ ghép đôi</string>
     <string name="scut_invalid_app_id">Ứng dụng được cung cấp không hợp lệ</string>
     <string name="scut_invalid_uuid">PC được cung cấp không hợp lệ</string>
     <string name="scut_pc_not_found">Không tìm thấy PC</string>

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- PC view menu entries -->
-    <string name="pcview_menu_unpair_pc">Разорвать пару</string>
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Тестирование сетевого подключения</string>
     <string name="nettest_text_waiting">PRO2SIR тестирует ваше сетевое подключение, чтобы определить, заблокированы ли нужные порты.
@@ -22,7 +21,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">Компьютер в сети</string>
     <string name="wol_no_mac">Невозможно разбудить компьютер, поскольку нет сохраненного MAC-адреса</string>
-    <string name="wol_waking_pc">Пробуждение ПК…</string>
     <string name="wol_waking_msg">Пробуждение ПК может занять несколько секунд. Если этого не происходит, удостоверьтесь что Wake-On-LAN настроен правильно.</string>
     <string name="wol_fail">Ошибка при отправке Wake-On-LAN пакетов</string>
     <!-- Unpair messages -->
@@ -33,7 +31,6 @@
     <string name="error_404">GFE вернул ошибку HTTP 404. Убедитесь что Ваш ПК использует поддерживаемый GPU. Использование программ для удалённого доступа также может вызывать эту ошибку. Попробуйте перезагрузить компьютер или переустановить GFE.</string>
     <!-- Start application messages -->
     <string name="conn_establishing_title">Создание соединения</string>
-    <string name="conn_establishing_msg">Подключение</string>
     <string name="conn_metered">Внимание: Происходит измерение Вашего сетевого соединения!</string>
     <string name="conn_client_latency">Средняя задержка декодирования кадра: </string>
     <string name="conn_client_latency_hw">Задержка аппаратного декодирования:</string>
@@ -41,13 +38,9 @@
     <string name="conn_starting">Запуск</string>
     <string name="conn_error_title">Ошибка соединения</string>
     <string name="conn_error_msg">Запуск не удался</string>
-    <string name="conn_terminated_title">Соединение разорвано</string>
     <string name="conn_terminated_msg">Подключение было прервано.</string>
     <!-- General strings -->
     <string name="ip_hint">IP-адрес хост-ПК</string>
-    <string name="searching_pc">Поиск хост-ПК в вашей локальной сети…
-\n
-\n Убедитесь, что PRO2SIR работает на вашем хост-компьютере или GameStream включен в настройках GeForce Experience SHIELD.</string>
     <string name="yes">Да</string>
     <string name="no">Нет</string>
     <string name="lost_connection">Потеряно соединение с ПК</string>
@@ -55,16 +48,11 @@
     <string name="applist_menu_resume">Возобновить сессию</string>
     <string name="applist_menu_quit">Выйти из сессии</string>
     <string name="applist_menu_quit_and_start">Выйти из текущей игры и запустить</string>
-    <string name="applist_menu_cancel">Отмена</string>
-    <string name="applist_menu_tv_channel">Добавить в канал</string>
     <string name="applist_refresh_title">Список приложений</string>
     <string name="applist_refresh_msg">Обновление приложений…</string>
-    <string name="applist_refresh_error_title">Ошибка</string>
-    <string name="applist_refresh_error_msg">Ошибка при получении списка приложений</string>
     <string name="applist_quit_app">Выход из</string>
     <string name="applist_quit_success">Выход произошёл успешно из</string>
     <string name="applist_quit_fail">Ошибка при выходе</string>
-    <string name="applist_quit_confirmation">Вы уверены, что хотите выйти из запущенного приложения? Все несохранённые данные будут потеряны.</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">Добавление ПК вручную</string>
     <string name="msg_add_pc">Соединение с ПК…</string>
@@ -100,8 +88,6 @@
     <string name="category_host_settings">Настройки хоста</string>
     <string name="title_checkbox_enable_sops">Оптимизировать игровые настройки</string>
     <string name="summary_checkbox_enable_sops">Разрешить GFE изменять настройки игр для оптимальной трансляции</string>
-    <string name="title_checkbox_host_audio">Проигрывать звук на ПК</string>
-    <string name="summary_checkbox_host_audio">Проигрывать звук на компьютере и текущем устройстве</string>
     <string name="category_advanced_settings">Расширенные настройки</string>
     <string name="title_video_format">Изменить настройки кодека</string>
     <string name="summary_video_format">Новые кодеки могут снизить требования к пропускной способности видео, если ваше устройство их поддерживает. Выбор кодека можно игнорировать, если он не поддерживается ПО хоста или графическим процессором.</string>
@@ -115,7 +101,6 @@
     <string name="scut_deleted_pc">ПК удалён</string>
     <string name="scut_not_paired">ПК не сопряжён</string>
     <string name="pair_already_in_progress">Сопряжение уже в процессе</string>
-    <string name="help">Помощь</string>
     <string name="applist_connect_msg">Подключение к ПК…</string>
     <string name="title_decoding_error">Сбой декодирования видео</string>
     <string name="message_decoding_error">PRO2SIR произошел сбой из-за несовместимости с видеодекодером этого устройства. Попробуйте изменить настройки потоковой передачи, если сбои продолжаются.</string>
@@ -134,8 +119,6 @@
     <string name="dialog_title_reset_osc">Сбросить схему</string>
     <string name="dialog_text_reset_osc">Вы уверены что хотите удалить сохраненную схему расположения кнопок?</string>
     <string name="toast_reset_osc_success">Экранные элементы управления возвращены к положениям по умолчанию</string>
-    <string name="title_disable_frame_drop">Никогда не пропускать кадры</string>
-    <string name="summary_disable_frame_drop">Может уменьшить микрозависания на некоторых устройствах, но также увеличить задержку</string>
     <string name="title_enable_hdr">Включить HDR (Экспериментально)</string>
     <string name="summary_enable_hdr">Потоковая передача с HDR, когда игра и графический процессор ПК поддерживают эту функцию. Для HDR требуется графический процессор с поддержкой кодирования HEVC Main 10.</string>
     <string name="title_enable_post_stream_toast">Показывать отчёт о задержке после трансляции</string>
@@ -145,14 +128,10 @@
     <string name="applist_menu_details">Посмотреть детали</string>
     <string name="applist_menu_scut">Создать ярлык</string>
     <string name="category_input_settings">Настройки ввода</string>
-    <string name="title_checkbox_touchscreen_trackpad">Использовать сенсор как тачпад</string>
-    <string name="summary_checkbox_touchscreen_trackpad">Если включено, сенсор выступает в роли тачпада. Если отключено, сенсор напрямую контролирует курсор мыши.</string>
-    <string name="delete_pc_msg">Вы уверены что хотите удалить этот ПК?</string>
     <string name="poor_connection_msg">Слабое соединение с ПК</string>
     <string name="title_details">Детали</string>
     <string name="title_enable_perf_overlay">Включить отображение статистики</string>
     <string name="title_unlock_fps">Показать неподдерживаемые настройки частоты кадров</string>
-    <string name="applist_details_id">ID приложения:</string>
     <string name="title_checkbox_vibrate_fallback">Эмуляция виброотдачи</string>
     <string name="summary_checkbox_vibrate_osc">Вибрировать устройство для эмуляции виброотдачи при экранном управлении</string>
     <string name="summary_checkbox_vibrate_fallback">Вибрировать устройство для эмуляции виброотдачи для геймпадов без поддержки вибрации</string>
@@ -175,7 +154,6 @@
     <string name="suffix_osc_opacity">%</string>
     <string name="suffix_seekbar_bitrate_mbps">Мбит/с</string>
     <string name="applist_menu_hide_app">Скрыть приложение</string>
-    <string name="title_osc_opacity">Изменить прозрачность экранных элементов управления</string>
     <string name="check_ports_msg">Проверьте свой брандмауэр и правила переадресации портов для порта(ов):</string>
     <string name="early_termination_error">При запуске потока на вашем хост-компьютере что-то пошло не так.
 \n
