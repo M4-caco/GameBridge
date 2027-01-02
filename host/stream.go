@@ -15,7 +15,7 @@ var audioMissing atomic.Bool
 // streamSettings returns the host config values PRO2SIR wants:
 //   - headless_mode: every stream gets its own virtual display at the phone's resolution and FPS
 //     (no HDR, the PC's monitor and its resolution are left alone, the game shows only on the phone);
-//   - system_tray off: PRO2SIR is the only icon in the tray;
+//   - system_tray off: PRO2SIR is the only icon in the tray (from the version after 0.4.6 on: see muteService);
 //   - host audio muted by routing it to a virtual device (Steam Streaming Speakers or VB-Cable).
 //
 // audioOK is false when no virtual device exists, so the sound keeps playing on the PC.
