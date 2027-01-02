@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
@@ -24,14 +23,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The controller's picture in the tester: each piece moves and lights with what is pressed, and the rest never changes.
+ * The tester: the controller's picture in the middle and each stick's X/Y on its side. In the picture each piece moves and lights with what is pressed, and the rest never changes.
  * Same pieces and movements as the Link's (site/padview.js); the pictures are site/pads, shipped as assets (app/build.gradle).
  */
 final class GbPadView extends View {
     final Set<Integer> down = new HashSet<>();
     float lx, ly, rx, ry, lt, rt, hatX, hatY;
 
-    private static final int W = 1704, H = 1010, DOWN = 56, FIRE = 0xFFFF6600, GLOW = 12;
+    private static final int W = 1704, H = 895, DOWN = 56, FIRE = 0xFFFF6600, GLOW = 12;
     // the browser's standard order, the pictures' names; the cross also comes as hat axes and the triggers as axes
     private static final int[] KEYS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
@@ -44,12 +43,15 @@ final class GbPadView extends View {
     private final Map<String, float[]> pos = new HashMap<>();
     private final float[] b = new float[KEYS.length], ax = new float[4];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), cut = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
-            ring = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ring = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
-    private final Path corners = new Path();
+    private final float dp, sp;
+    private static final java.util.Locale PT = new java.util.Locale("pt", "BR");
 
     GbPadView(Context c) {
         super(c);
+        dp = c.getResources().getDisplayMetrics().density;
+        sp = c.getResources().getDisplayMetrics().scaledDensity;
         cut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         ring.setStyle(Paint.Style.STROKE);
         ring.setColor(FIRE);
@@ -176,28 +178,47 @@ final class GbPadView extends View {
         c.drawBitmap(i, null, r, paint);
     }
 
+    private void plot(Canvas c, float x, float side, String name, float ax, float ay) { // what the controller says, as it is
+        float q = Math.min(side * .44f, 56 * dp), y = getHeight() / 2f - 24 * dp;
+        line.setColor(GbSheet.LINE_STRONG);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeWidth(1.5f * dp);
+        c.drawCircle(x, y, q, line);
+        c.drawLine(x - q, y, x + q, y, line);
+        c.drawLine(x, y - q, x, y + q, line);
+        line.setStyle(Paint.Style.FILL);
+        line.setColor(FIRE);
+        c.drawCircle(x + ax * q, y + ay * q, 6 * dp, line);
+        line.setTextAlign(Paint.Align.CENTER);
+        line.setTextSize(12 * sp);
+        line.setColor(GbSheet.DIM);
+        c.drawText(name, x, y + q + 20 * dp, line);
+        line.setTextSize(14 * sp);
+        line.setColor(GbSheet.TEXT);
+        c.drawText(String.format(PT, "X %.2f", Math.abs(ax) < .005f ? 0 : ax), x, y + q + 39 * dp, line);
+        c.drawText(String.format(PT, "Y %.2f", Math.abs(ay) < .005f ? 0 : ay), x, y + q + 57 * dp, line);
+    }
+
     private void percent(Canvas c, float v, float x, Paint.Align side) {
         int n = Math.round(v * 100);
         label.setTextAlign(side);
-        if (n > 0) c.drawText(n + "%" + (n > 98 ? " máx." : ""), x, 70, label);
+        if (n > 0) c.drawText(n + "%" + (n > 98 ? " máx." : ""), x, 46, label);
     }
 
     @Override
     protected void onDraw(Canvas c) {
-        if (img.isEmpty()) return;
         boolean moving = false;
         for (int n = 0; n < b.length; n++) moving |= near(b, n, wanted(n), wanted(n) > b[n] ? .5f : .26f);
         float[] want = {lx, ly, rx, ry};
         for (int n = 0; n < 4; n++) moving |= near(ax, n, Math.abs(want[n]) < .04f ? 0 : want[n], .42f);
 
-        float s = Math.min(getWidth() / (float) W, getHeight() / (float) H);
+        float side = Math.min(getWidth() * .17f, 150 * dp), s = Math.min((getWidth() - 2 * side - 24 * dp) / W, getHeight() / (float) H);
+        plot(c, side / 2, side, "Analógico esquerdo", lx, ly);
+        plot(c, getWidth() - side / 2, side, "Analógico direito", rx, ry);
+        if (img.isEmpty()) return;
         c.save();
         c.translate((getWidth() - W * s) / 2, (getHeight() - H * s) / 2);
         c.scale(s, s);
-        corners.rewind();
-        r.set(0, 0, W, H);
-        corners.addRoundRect(r, 46, 46, Path.Direction.CW);
-        c.clipPath(corners);
         paint.setColor(0xFF000000);
         c.drawBitmap(img.get("fundo"), 0, 0, paint);
         trigger(c, 6);
@@ -211,8 +232,8 @@ final class GbPadView extends View {
         float dx = (b[15] - b[14]) * 2, dy = b[13] * 3 - b[12] * 2 + (b[14] + b[15]) * 2;
         put(c, "cruz", 1, dx, dy, 1);
         for (int n : CROSS) put(c, n + "x", b[n], dx, dy, 1);
-        stick(c, "s0", 264, 544, ax[0], ax[1], b[10]);
-        stick(c, "s2", 1435, 777, ax[2], ax[3], b[11]);
+        stick(c, "s0", 264, 464, ax[0], ax[1], b[10]);
+        stick(c, "s2", 1435, 697, ax[2], ax[3], b[11]);
         percent(c, b[6], 57, Paint.Align.LEFT);
         percent(c, b[7], W - 57, Paint.Align.RIGHT);
         c.restore();

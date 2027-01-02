@@ -875,8 +875,8 @@ function padTick() {
     if (tap && game) { if (live) { sendPads(true); nav = held(); openMenu(); } else if (inFull() || app || game.inline) { menu = false; overlay(); } return; } // opens this page's menu, and closes it
   }
   if ($("#padTest").open) {
-    showPad(p);
-    if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = performance.now(); else if (performance.now() - exitAt > 900) { exitAt = 0; nav = held(); $("#padTest").close(); }
+    showPad(p, exitAt && p?.buttons[1]?.pressed ? Math.min(1, (now - exitAt) / 1000) : 0);
+    if (!p?.buttons[1]?.pressed) exitAt = 0; else if (!exitAt) exitAt = now; else if (now - exitAt > 1000) { exitAt = 0; nav = held(); $("#padTest").close(); }
     return;
   }
   if (game && live) {
@@ -1213,15 +1213,23 @@ $("#gear").onclick = () => openSettings();
 document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawSettings(); });
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"];
-let padPicture = null; // the picture, made the first time the tester opens
-function showPad(p) {
+const BRANDS = { "054c": "Sony", "045e": "Microsoft", 3537: "GameSir", "2dc8": "8BitDo", "057e": "Nintendo", "046d": "Logitech", 1532: "Razer", "0b05": "ASUS" }; // as GbPadsActivity.java
+let padPicture = null; // made the first time the tester opens
+function showPad(p, hold = 0) { // hold: how much of the second with B held has gone by
   (padPicture ??= new PadView($("#padPic"))).show(p);
-  const pct = v => Math.round((v || 0) * 100), on = p ? [...p.buttons].flatMap((b, n) => b.pressed ? [KEYS[n] || "Extra " + (n + 1)] : []) : [], sig = on.join(); // no button goes unseen
-  $("#padSay").textContent = p ? "Segure B para voltar." : "Nenhum controle encontrado. Ligue por Bluetooth ou USB e aperte um botão.";
-  $("#padName").textContent = p ? p.id.replace(/\s*\(.*/, "").trim() || "Controle" : "";
-  $("#padAxes").textContent = p ? `Analógico esquerdo  ${pct(p.axes[0])}, ${pct(p.axes[1])}\nAnalógico direito  ${pct(p.axes[2])}, ${pct(p.axes[3])}\n${p.buttons.length} botões · ${p.axes.length} eixos` : "";
-  if ($("#padKeys").dataset.on !== sig) { $("#padKeys").dataset.on = sig; $("#padKeys").replaceChildren(...on.map(k => el("b", k))); }
+  const say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+  const [, vid, pid] = /(?:vendor:\s*|^)([0-9a-f]{4})(?:\s*product:\s*|-)([0-9a-f]{4})/i.exec(p?.id || "") || [], keys = p ? p.buttons.flatMap((b, n) => b.pressed ? [KEYS[n] || "Extra " + (n + 1)] : []) : [], sig = keys.join(); // no button goes unseen
+  say("#padName", !p ? "Nenhum controle" : p.id.replace(/\s*\(.*/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "Controle");
+  say("#padId", p ? [BRANDS[vid?.toLowerCase()], vid && vid + ":" + pid, p.buttons.length + " botões", p.axes.length + " eixos"].filter(Boolean).join(" · ") : "");
+  say("#padSay", p ? "Segure B por 1 segundo para sair" : "Ligue por USB ou Bluetooth e aperte um botão.");
+  $("#padTest [data-close]").hidden = !!p; $("#padHold").hidden = !p; $("#padHold").style.backgroundSize = hold * 100 + "% 100%";
+  for (const a of [0, 2]) {
+    const x = p?.axes[a] || 0, y = p?.axes[a + 1] || 0, d = $("#xy" + a), n = v => (Math.abs(v) < .005 ? 0 : v).toFixed(2).replace(".", ",");
+    d.setAttribute("cx", x * 50); d.setAttribute("cy", y * 50); say("#xyv" + a, p ? `X ${n(x)}\nY ${n(y)}` : "");
+  }
+  if ($("#padKeys").dataset.on !== sig) { $("#padKeys").dataset.on = sig; $("#padKeys").replaceChildren(...keys.map(k => el("b", k))); }
 }
+$("#padTest").addEventListener("cancel", e => { if (pads().length) e.preventDefault(); }); // with a controller, only holding B leaves
 addEventListener("hashchange", () => location.reload()); // a page left open may be an old one
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 navigator.storage?.persist?.();

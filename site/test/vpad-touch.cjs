@@ -101,7 +101,7 @@ const server = http.createServer((q, r) => {
   await p.waitForFunction(() => { const c = document.querySelector("#padPic"); return c.width === 1704 && c.getContext("2d").getImageData(850, 500, 1, 1).data[3] === 255; }, null, { timeout: 15000 });
   assert.equal(await look(), null);
   const hold = (n, v) => p.evaluate(([n, v]) => { const B = window.__pad.buttons; while (B.length <= n) B.push({ pressed: false, value: 0 }); const b = B[n]; b.pressed = v > .1; b.value = v; }, [n, v]);
-  for (const [n, x, y] of [[0, 1437, 613], [3, 1436, 465], [4, 210, 310], [5, 1496, 310], [6, 227, 220], [7, 1479, 220], [12, 269, 720], [15, 335, 783], [8, 369, 422], [16, 1332, 888], [17, 370, 890]]) {
+  for (const [n, x, y] of [[0, 1437, 533], [3, 1436, 385], [4, 210, 230], [5, 1496, 230], [6, 227, 140], [7, 1479, 140], [12, 269, 640], [15, 335, 703], [8, 369, 342], [16, 1332, 808], [17, 370, 810]]) {
     await hold(n, 1); await p.waitForTimeout(300); const d = await look(); assert.ok(d && d[0] <= x && d[2] >= x && d[1] <= y && d[3] >= y, n + ": " + d); if (n !== 6 && n !== 7) assert.ok(d[2] - d[0] < 330 && d[3] - d[1] < 260, n + " touches more than its place: " + d);
     await hold(n, 0); await p.waitForTimeout(500); assert.equal(await look(), null, n + " didn't come back");
   }
@@ -109,6 +109,12 @@ const server = http.createServer((q, r) => {
   await hold(6, .5); await p.waitForTimeout(400); const half = await look(); await hold(6, 1); await p.waitForTimeout(400); assert.notDeepEqual(await look(), half); await hold(6, 0); step("tester: the trigger goes down little by little");
   await hold(21, 1); await p.waitForTimeout(100); assert.equal(await p.textContent("#padKeys"), "Extra 22"); await hold(21, 0); step("tester: a button no picture has is still named");
   await hold(6, .5); await hold(7, 1); await hold(0, 1); await hold(15, 1); await hold(5, 1); await p.evaluate(() => { window.__pad.axes = [-.6, -.5, .7, .3]; }); await p.waitForTimeout(400);
+  assert.equal(await p.textContent("#xyv0"), "X -0,60\nY -0,50"); assert.equal(await p.getAttribute("#xy2", "cx"), "35"); step("tester: X/Y of each stick");
   await p.screenshot({ path: process.env.SHOT || require("node:os").tmpdir() + "/testador.png" });
+  for (const n of [0, 5, 6, 7, 15]) await hold(n, 0);
+  for (const n of [0, 8, 9, 3]) await press(n); await press(1); // nothing does anything else here, and a short B neither
+  const open = () => p.evaluate(() => document.querySelector("#padTest").open && document.querySelectorAll("dialog[open]").length === 1);
+  await p.keyboard.press("Escape"); assert.ok(await open()); assert.equal(await p.isVisible("#padTest [data-close]"), false);
+  await hold(1, 1); await p.waitForTimeout(700); assert.ok(await open()); await p.waitForTimeout(600); assert.equal(await open(), false); await hold(1, 0); step("tester: only B held for a second leaves");
   await browser.close(); server.close();
 })().catch(e => { console.log("FAILED", e); process.exit(1); });

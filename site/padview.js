@@ -1,8 +1,8 @@
 // The controller's picture in the tester: each piece moves and lights with what is pressed, and the rest never changes.
 // The pieces (pads/<model>: at rest "<n>", lit "<n>x", in the browser's standard button order; pos.json says where) are shared
 // with the Android app (GbPadView.java), which draws them the same way.
-const W = 1704, H = 1010, FIRE = "#FF6600", DOWN = 56, BUTTONS = 18; // DOWN: how far a trigger sinks
-const STICKS = { s0: [264, 544, 0, 10], s2: [1435, 777, 2, 11] }; // middle, first axis, click
+const W = 1704, H = 895, FIRE = "#FF6600", DOWN = 56, BUTTONS = 18; // DOWN: how far a trigger sinks
+const STICKS = { s0: [264, 464, 0, 10], s2: [1435, 697, 2, 11] }; // middle, first axis, click
 
 export class PadView {
   constructor(canvas, model = "tele") {
@@ -47,6 +47,6 @@ export class PadView {
       c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 14; c.shadowOffsetY = 6; c.drawImage(i, x + X * 22 - w / 2, y + 6 + Y * 22 - h / 2 + v * 3, w, h); c.restore();
     }
     c.font = "600 42px system-ui, sans-serif"; c.fillStyle = FIRE; c.textBaseline = "middle";
-    for (const [n, x, side] of [[6, 57, "left"], [7, W - 57, "right"]]) { const v = Math.round(b[n] * 100); c.textAlign = side; if (v) c.fillText(v + "%" + (v > 98 ? " máx." : ""), x, 56); }
+    for (const [n, x, side] of [[6, 57, "left"], [7, W - 57, "right"]]) { const v = Math.round(b[n] * 100); c.textAlign = side; if (v) c.fillText(v + "%" + (v > 98 ? " máx." : ""), x, 32); }
   }
 }
