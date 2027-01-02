@@ -414,12 +414,19 @@ func (s *webSession) open(e webrtc.SettingEngine, conf webrtc.Configuration, off
 	if err != nil {
 		return "", err
 	}
-	gathered := webrtc.GatheringCompletePromise(pc)
+	gathered, seen := webrtc.GatheringCompletePromise(pc), make(chan bool)
+	var once sync.Once
+	pc.OnICECandidate(func(c *webrtc.ICECandidate) { // the address the internet sees: a STUN server that doesn't answer isn't waited for
+		if c != nil && c.Typ == webrtc.ICECandidateTypeSrflx {
+			once.Do(func() { time.AfterFunc(300*time.Millisecond, func() { close(seen) }) })
+		}
+	})
 	if err := pc.SetLocalDescription(a); err != nil {
 		return "", err
 	}
 	select {
 	case <-gathered:
+	case <-seen:
 	case <-time.After(3 * time.Second): // a STUN server is down: go with what there is
 	}
 	return pc.LocalDescription().SDP, nil

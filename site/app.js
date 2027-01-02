@@ -68,7 +68,7 @@ class Connection {
     this.ctl = pc.createDataChannel("control", { negotiated: true, id: 0 });
     this.pad = pc.createDataChannel("pad", { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.pad.binaryType = this.ctl.binaryType = "arraybuffer";
-    this.waiting = new Map(); this.closed = false; this.fp = fp;
+    this.waiting = new Map(); this.closed = false; this.fp = fp; this.away = !!away;
     this.ctl.onmessage = e => this.hear(e.data);
     await pc.setLocalDescription();
     const mine = /a=fingerprint:sha-256 ([0-9A-F:]+)/i.exec(pc.localDescription.sdp)[1];
@@ -93,8 +93,11 @@ class Connection {
   }
   async agree(knock) {
     const pc = this.pc;
-    await Promise.race([wait(3000), new Promise(ok => { const done = () => pc.iceGatheringState === "complete" && ok(); pc.onicegatheringstatechange = done; done(); })]);
-    const a = await meet(knock, pc.localDescription.sdp), certs = a.sdp?.match(/^a=fingerprint:.*$/gm);
+    const ours = Promise.race([wait(3000), new Promise(ok => {
+      pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && ok();
+      pc.onicecandidate = e => / typ srflx/.test(e.candidate?.candidate) && setTimeout(ok, 300); // the address the internet sees is what was missing: a server that doesn't answer isn't waited for
+    })]).then(() => { if (this.closed) throw new Unreachable(); return pc.localDescription.sdp; }); // the direct way got there first: nothing to ask the PC
+    const a = await meet(knock, ours), certs = a.sdp?.match(/^a=fingerprint:.*$/gm);
     // here too, only the PC with the very certificate from the link
     if (!certs?.every(l => l.trim().toUpperCase() === "A=FINGERPRINT:SHA-256 " + colons(this.fp))) { this.close(); throw new Unreachable(a.why || "blocked"); }
     await pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
@@ -130,10 +133,29 @@ const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name:
 
 let useHere = false; // use the link on the PC that made it
 
+// reach goes straight to the PC's addresses and, when that takes longer than it does at home, also looks for a path from
+// another network. The first to get through wins; who this is, the PC only hears there. far: where it was the last time;
+// last: one more try of the direct way alone.
+async function reach(o, far, last) {
+  const near = new Connection(), other = new Connection(), straight = near.open(o).then(c => [near, c]);
+  if (last) return straight;
+  let won = false;
+  const around = Promise.race([wait(far ? 0 : 800), straight.catch(() => {})]).then(() => {
+    if (won) throw new Unreachable();
+    if (!far) waiting("Procurando um caminho até o PC…");
+    return other.open({ ...o, away: true }).then(c => [other, c]);
+  });
+  try {
+    const first = await Promise.any([straight, around]); won = true;
+    const lost = first[0] === near ? other : near; if (lost.pc) lost.close();
+    return first;
+  } catch (e) { throw e.errors.find(x => !(x instanceof Unreachable)) || e.errors[1]; }
+}
+
 // enterWithLink registers this phone. It remembers its key before saying hello, so a page closed halfway wastes nothing.
-async function enterWithLink(link, id, away, halfway) {
-  const c = new Connection(), knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
-  const challenge = await c.open({ ...link, id, away, knock: await knock("knock") });
+async function enterWithLink(link, id, last, halfway) {
+  const knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
+  const [c, challenge] = await reach({ ...link, id, knock: await knock("knock") }, false, last);
   if (c.own && !useHere) { c.close(); throw new OwnPC(); } // the link stays good
   let pc = halfway;
   if (!pc) {
@@ -147,9 +169,8 @@ async function enterWithLink(link, id, away, halfway) {
   return ready(c, c.ask({ t: "hello", hello: { id, kind, pub: b64(pc.pub), mac, sig } }, "welcome"), pc);
 }
 
-async function enterAgain(pc, away) {
-  const c = new Connection();
-  const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock, away });
+async function enterAgain(pc, last) {
+  const [c, challenge] = await reach({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock }, pc.away, last);
   const sig = b64(await sign(pc.key, await c.transcript(challenge, pc.pub)));
   return ready(c, c.ask({ t: "hello", hello: { id: pc.keyID, sig } }, "welcome"), pc);
 }
@@ -169,7 +190,7 @@ async function ready(c, hello, pc) {
   }
   const offered = c.pc.setLocalDescription().then(() => { const a = c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp }); c.list = c.ask({ t: "games" }); c.list.catch(() => {}); return a; });
   offered.catch(() => {}); // refused: the hello says so
-  c.welcome = await hello; delete pc.halfway;
+  c.welcome = await hello; delete pc.halfway; pc.away = c.away;
   if (c.welcome.addrs.length) pc.addrs = c.welcome.addrs; // the PC's address may have changed since
   await remember(pc);
   await c.pc.setRemoteDescription({ type: "answer", sdp: (await offered).sdp });
@@ -222,18 +243,17 @@ async function start(back) {
     if (other && addr("icone")) link = null;
     if (newIcon && !link) return pasteHere();
     if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
-    const enter = away => {
-      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, away);
-      if (known?.link !== linkID) return enterWithLink(link, linkID, away); // not used on this phone yet
-      return Promise.any([enterWithLink(link, linkID, away, known), enterAgain(known, away)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
+    const enter = last => {
+      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, last);
+      if (known?.link !== linkID) return enterWithLink(link, linkID, last); // not used on this phone yet
+      return Promise.any([enterWithLink(link, linkID, last, known), enterAgain(known, last)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
     };
-    const next = (say, away) => async e => {
+    const go = () => enter().catch(async e => { // a device that just woke up may need one more
       if (!(e instanceof Unreachable) || e.why === "blocked") throw e;
-      waiting(say);
+      waiting("Ainda procurando o PC…");
       if (link) known = await inDB("readonly", s => s.get(hex(link.fp)));
-      return enter(away).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
-    };
-    const go = () => enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
+      return enter(true).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
+    });
     await go().catch(async e => { // a used or expired link must not keep out a device the PC knows, nor an old key a good link
       if (!other || !(e instanceof Refused || e.why === "silent")) throw e;
       link = link ? null : given; known = await inDB("readonly", s => s.get(hex(given.fp)));
