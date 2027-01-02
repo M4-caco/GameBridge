@@ -13,6 +13,7 @@ final class GbAdapt {
     private final int target;
     private int current;
     private final boolean[] badLog = new boolean[WINDOW_S];
+    private final int[] pings = new int[WINDOW_S]; // MAX_VALUE = no data
     private int logPos, badCount;
     private long lastChangeMs = -1, cleanSinceMs = -1;
     private int bestPing = Integer.MAX_VALUE;
@@ -20,6 +21,7 @@ final class GbAdapt {
     GbAdapt(int targetKbps, int startKbps) {
         target = targetKbps;
         current = Math.max(Math.min(startKbps, targetKbps), Math.min(MIN_KBPS, targetKbps));
+        java.util.Arrays.fill(pings, Integer.MAX_VALUE);
     }
 
     int current() {
@@ -30,9 +32,13 @@ final class GbAdapt {
     int step(long nowMs, float lossPct, int pingMs, float fps, int wantedFps, int rxKbps) {
         if (lastChangeMs < 0) lastChangeMs = cleanSinceMs = nowMs; // the stream just (re)opened
         if (pingMs > 0) bestPing = Math.min(bestPing, pingMs);
-        // Lost frames are the network; a slow ping well above this connection's best means its buffers are filling up.
+        pings[logPos] = pingMs > 0 ? pingMs : Integer.MAX_VALUE;
+        int lowest = Integer.MAX_VALUE;
+        for (int p : pings) lowest = Math.min(lowest, p);
+        // Lost frames are the network. A ping that never comes down for the whole window means its buffers are full; one that
+        // jumps and comes back is only the Wi-Fi (its power saving alone adds 100 ms now and then), and a lower quality won't fix it.
         // FPS is left out: a game in a menu or capped at 60 sends fewer frames with nothing wrong with the network.
-        boolean lag = pingMs > 0 && bestPing != Integer.MAX_VALUE && pingMs > bestPing * 2 + 40;
+        boolean lag = pingMs > 0 && lowest > bestPing * 2 + 100;
         boolean bad = lossPct >= 2 || lag;
         boolean clean = lossPct >= 0 && lossPct < 0.5f && pingMs > 0 && !lag;
 
@@ -55,7 +61,9 @@ final class GbAdapt {
         current = kbps;
         lastChangeMs = cleanSinceMs = nowMs;
         java.util.Arrays.fill(badLog, false);
+        java.util.Arrays.fill(pings, Integer.MAX_VALUE);
         badCount = 0;
+        bestPing = Integer.MAX_VALUE; // what is normal now: a slow ping that stays wasn't the bitrate
         return kbps;
     }
 }

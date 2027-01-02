@@ -7,15 +7,17 @@ export class Adapt {
   constructor(targetKbps, startKbps) {
     this.target = targetKbps;
     this.now = Math.max(Math.min(startKbps, targetKbps), Math.min(MIN_KBPS, targetKbps));
-    this.log = Array(WINDOW_S).fill(false); this.at = 0; this.bad = 0;
+    this.log = Array(WINDOW_S).fill(false); this.pings = Array(WINDOW_S).fill(Infinity); this.at = 0; this.bad = 0;
     this.changed = this.clean = -1; this.bestPing = Infinity;
   }
   // Returns the data rate to switch to, or -1 to stay.
   step(nowMs, lossPct, pingMs) {
     if (this.changed < 0) this.changed = this.clean = nowMs; // the picture just (re)opened
     if (pingMs > 0) this.bestPing = Math.min(this.bestPing, pingMs);
-    // lost packets are the network; a ping well above this connection's best means its buffers are filling up
-    const lag = pingMs > 0 && this.bestPing !== Infinity && pingMs > this.bestPing * 2 + 40;
+    this.pings[this.at] = pingMs > 0 ? pingMs : Infinity;
+    // Lost packets are the network. A ping that never comes down for the whole window means its buffers are full; one that
+    // jumps and comes back is only the Wi-Fi (its power saving alone adds 100 ms now and then), and a lower quality won't fix it.
+    const lag = pingMs > 0 && Math.min(...this.pings) > this.bestPing * 2 + 100;
     const bad = lossPct >= 2 || lag, clean = lossPct >= 0 && lossPct < .5 && pingMs > 0 && !lag;
     if (this.log[this.at]) this.bad--;
     this.log[this.at] = bad; if (bad) this.bad++;
@@ -27,7 +29,7 @@ export class Adapt {
   }
   change(nowMs, kbps) {
     this.now = kbps; this.changed = this.clean = nowMs;
-    this.log.fill(false); this.bad = 0;
+    this.log.fill(false); this.pings.fill(Infinity); this.bad = 0; this.bestPing = Infinity; // what is normal now: a slow ping that stays wasn't the data rate
     return kbps;
   }
 }
