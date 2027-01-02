@@ -27,7 +27,7 @@ import java.util.Locale;
 public class GbPadsActivity extends Activity implements InputManager.InputDeviceListener {
     private static final int HOLD_MS = 1000;
     private GbPadView pad;
-    private TextView name, id, swap, extra, hint;
+    private TextView name, id, extra, hint;
     private LinearLayout keys;
     private View bar;
     private InputDevice shown; // the one in use: the last that sent something, or the first found
@@ -68,13 +68,6 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
         wlp.leftMargin = wlp.rightMargin = px(130);
         head.addView(who, wlp);
-        head.addView(swap = text(13, GbSheet.DIM, Gravity.CENTER_VERTICAL | Gravity.END), new FrameLayout.LayoutParams(px(126), px(48), Gravity.END));
-        swap.setText("Trocar desenho");
-        swap.setOnClickListener(v -> { // by touch only: a controller's buttons do nothing here
-            prefs().edit().putString(modelKey(shown), GbPadView.MODELS.get((GbPadView.MODELS.indexOf(model(shown)) + 1) % GbPadView.MODELS.size())).apply();
-            show(shown);
-        });
-        swap.setFocusable(false);
         all.addView(head);
 
         pad = new GbPadView(this);
@@ -128,26 +121,10 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         }
     }
 
-    private android.content.SharedPreferences prefs() {
-        return android.preference.PreferenceManager.getDefaultSharedPreferences(this);
-    }
-
-    private static String modelKey(InputDevice d) { // the picture the person chose for it
-        return "gb_pad_model:" + (d.getVendorId() == 0 ? d.getName() : String.format(Locale.ROOT, "%04x:%04x", d.getVendorId(), d.getProductId()));
-    }
-
-    private String model(InputDevice d) {
-        String own = prefs().getString(modelKey(d), null);
-        return GbPadView.MODELS.contains(own) ? own : GbPadView.modelOf(d.getName(), d.getVendorId());
-    }
-
     private void show(InputDevice d) {
         shown = d;
-        String m = d != null ? model(d) : getIntent().getStringExtra("gb_model"); // that one for the emulator's picture
-        pad.use(m == null ? "tele" : m);
         say();
-        swap.setVisibility(d == null ? View.GONE : View.VISIBLE);
-        boolean m1 = d != null && pad.isModel("tele") && GbPadView.gameSir(d.getName(), d.getVendorId()) && !d.getName().matches("(?i).*\\b(x[3-5]|g8).*");
+        boolean m1 = d != null && GbPadView.isX2(d.getName(), d.getVendorId());
         extra.setVisibility(m1 || d == null && getIntent().getBooleanExtra("gb_demo", false) ? View.VISIBLE : View.GONE);
         if (d == null) {
             name.setText("Nenhum controle");
@@ -163,7 +140,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         }
         name.setText(d.getName());
         id.setText(s);
-        hint.setText("Segure " + pad.nameOf(KeyEvent.KEYCODE_BUTTON_B) + " por 1 segundo para sair");
+        hint.setText("Segure B por 1 segundo para sair");
     }
 
     private void find() {
@@ -183,7 +160,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
     private void say() { // every button by its name, also those the picture doesn't have
         keys.removeAllViews();
         for (int k : pad.down) {
-            String n = k < 0 ? "Extra " + -k : pad.nameOf(k);
+            String n = k < 0 ? "Extra " + -k : GbPadView.nameOf(k);
             if (n == null) n = KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replaceFirst("^BUTTON_(?=\\d)", "Extra ").replace("BUTTON_", "");
             TextView t = text(13, GbSheet.ON_ORANGE, Gravity.CENTER);
             t.setText(n);

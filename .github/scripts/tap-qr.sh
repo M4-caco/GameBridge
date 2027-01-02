@@ -66,7 +66,6 @@ adb root; adb wait-for-device; sleep 2
 adb shell am start -S -n $PKG/com.limelight.GbPadsActivity; sleep 9; adb exec-out screencap -p > shots/testador.png
 adb shell am start -S -n $PKG/com.limelight.GbPadsActivity --ez gb_demo true; sleep 9; adb exec-out screencap -p > shots/testador-apertado.png
 state "testador de controles"
-for m in lado desl; do adb shell am start -S -n $PKG/com.limelight.GbPadsActivity --ez gb_demo true --es gb_model $m; sleep 6; adb exec-out screencap -p > shots/testador-$m.png; done
 # Made-up controllers (uinput), from the settings' first line to the tester: the picture each one gets, and B held leaves
 pad() { # name vendor product shot
   ev() { echo "{\"id\":1,\"command\":\"inject\",\"events\":[$1,0,0,0]}"; }

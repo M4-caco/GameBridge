@@ -1,35 +1,19 @@
 // The controller's picture in the tester: each piece moves and lights with what is pressed, and the rest never changes.
-// The pieces (pads/<model>: at rest "<n>", lit "<n>x", in the browser's standard button order; pos.json says where) are shared
+// The pieces (pads/tele: at rest "<n>", lit "<n>x", in the browser's standard button order; pos.json says where) are shared
 // with the Android app (GbPadView.java), which draws them the same way.
 const FIRE = "#FF6600", BUTTONS = 18;
-const REST = ["Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide"];
-// what each picture has written on it, in the browser's order; the last one is the touchpad where there is one
-export const NAMES = {
-  tele: ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", ...REST, "Captura"],
-  lado: ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", ...REST, "Touchpad"],
-  desl: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", ...REST, "Captura"],
-};
-// Which picture a controller gets, by its name and vendor: the ones that hold a phone, then PlayStation's, then all others. A GameSir
-// that doesn't say its model is taken for one that holds a phone. The same as GbPadView.java's.
-export const modelOf = (name, vendor) =>
-  /backbone|kishi|gamevice|leadjoy|mg-x|\batom\b/i.test(name) || vendor === "358a" || vendor === "27f8"
-  || (vendor === "3537" || /gamesir/i.test(name)) && !/\b(g[3-7]|t\d)|nova|cyclone|kaleid|tegenaria|tarantula/i.test(name) ? "tele"
-  : vendor === "054c" || /dualsense|dualshock|\bps[45]\b/i.test(name) ? "lado" : "desl";
+// what the picture has written on it, in the browser's order
+export const NAMES = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"];
 
 export class PadView {
   constructor(canvas) {
     this.canvas = canvas; this.c = canvas.getContext("2d");
     this.b = Array(BUTTONS).fill(0); this.ax = [0, 0, 0, 0]; this.seen = ""; this.img = null; this.cut = document.createElement("canvas");
+    this.load().catch(() => {}); // no network: the names of what is pressed are still listed beside it
   }
-  use(model) {
-    if (model === this.model) return;
-    this.model = model;
-    this.load("pads/" + model + "/", model).catch(() => { if (this.model === model) { this.img = null; this.canvas.width = this.canvas.width; } }); // no network: the names of what is pressed are still listed beside it
-  }
-  async load(dir, model) {
-    const { _: at, ...pos } = await (await fetch(dir + "pos.json")).json(), img = {}; // _: the picture's size, the sticks' middles, how far a trigger sinks, where its % is written
+  async load() {
+    const dir = "pads/tele/", { _: at, ...pos } = await (await fetch(dir + "pos.json")).json(), img = {}; // _: the picture's size, the sticks' middles, how far a trigger sinks, where its % is written
     await Promise.all(["fundo", ...Object.keys(pos)].map(k => { const i = img[k] = new Image(); i.src = dir + k + ".webp"; return i.decode(); }));
-    if (this.model !== model) return; // changed again meanwhile
     this.at = at; this.pos = pos; this.img = img; this.seen = ""; [this.canvas.width, this.canvas.height] = at.size;
   }
   // p: a gamepad, or null. Called again and again while the tester is open; draws only when something moved.

@@ -17,10 +17,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -43,12 +41,8 @@ final class GbPadView extends View {
             KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_MEDIA_RECORD};
     private static final int[] FLAT = {4, 5, 0, 1, 2, 3, 8, 9, 16, 17}, CROSS = {12, 13, 14, 15};
 
-    static final List<String> MODELS = Arrays.asList("tele", "lado", "desl");
-    private static final String[][] TOP = {{"A", "B", "X", "Y", "L1", "R1", "L2", "R2"}, {"✕", "○", "□", "△", "L1", "R1", "L2", "R2"}, {"A", "B", "X", "Y", "LB", "RB", "LT", "RT"}};
-    private static final String[] REST = {"Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"};
-    private static final Pattern PHONE = Pattern.compile("backbone|kishi|gamevice|leadjoy|mg-x|\\batom\\b", Pattern.CASE_INSENSITIVE),
-            NOT_PHONE = Pattern.compile("\\b(g[3-7]|t\\d)|nova|cyclone|kaleid|tegenaria|tarantula", Pattern.CASE_INSENSITIVE),
-            SONY = Pattern.compile("dualsense|dualshock|\\bps[45]\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern OTHER = Pattern.compile("\\b(x[3-5]|g[3-8]|t\\d)|nova|cyclone|kaleid|tegenaria|tarantula", Pattern.CASE_INSENSITIVE);
+    private static final String[] NAMES = {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"}; // as in site/padview.js
 
     private final Map<String, Bitmap> img = new HashMap<>(), glow = new HashMap<>();
     private final Map<String, float[]> pos = new HashMap<>();
@@ -56,7 +50,6 @@ final class GbPadView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), cut = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG),
             ring = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
-    private String model;
     private int w0, h0, sink; // the picture's size, and how far a trigger goes down
     private final float dp, sp;
     private static final Locale PT = new Locale("pt", "BR");
@@ -72,41 +65,22 @@ final class GbPadView extends View {
         label.setTextSize(42);
         label.setFakeBoldText(true);
         setContentDescription("Desenho do controle: cada peça se mexe e acende quando você aperta");
-    }
-
-    /** Which picture a controller gets, by its name and vendor: the same rules as modelOf in site/padview.js. */
-    static String modelOf(String name, int vendor) {
-        if (PHONE.matcher(name).find() || vendor == 0x358a || vendor == 0x27f8 || gameSir(name, vendor) && !NOT_PHONE.matcher(name).find()) return "tele";
-        return vendor == 0x054c || SONY.matcher(name).find() ? "lado" : "desl";
-    }
-
-    static boolean gameSir(String name, int vendor) {
-        return vendor == 0x3537 || name.toLowerCase(Locale.ROOT).contains("gamesir");
-    }
-
-    void use(String m) {
-        if (m.equals(model)) return;
-        model = m;
-        img.clear();
-        glow.clear();
-        pos.clear();
         try {
-            load(getContext(), m + "/");
+            load(c, "tele/");
         } catch (Exception e) { // the list beside it still says what is pressed
             LimeLog.warning("Desenho do controle: " + e);
             img.clear();
         }
-        invalidate();
     }
 
-    boolean isModel(String m) {
-        return m.equals(model);
+    /** A GameSir that holds a phone and has no software for its back buttons: the X2. The same rule as the Link's (site/app.js). */
+    static boolean isX2(String name, int vendor) {
+        return (vendor == 0x3537 || name.toLowerCase(Locale.ROOT).contains("gamesir")) && !OTHER.matcher(name).find();
     }
 
-    /** What the picture in use has written on this key, as NAMES in site/padview.js; null: it isn't there. */
-    String nameOf(int key) {
-        if (key == KeyEvent.KEYCODE_BUTTON_1 && "lado".equals(model)) return "Touchpad";
-        for (int n = 0; n < KEYS.length; n++) if (KEYS[n] == key) return n < 8 ? TOP[Math.max(0, MODELS.indexOf(model))][n] : REST[n - 8];
+    /** What the picture has written on this key; null: it isn't there. */
+    static String nameOf(int key) {
+        for (int n = 0; n < KEYS.length; n++) if (KEYS[n] == key) return NAMES[n];
         return null;
     }
 
@@ -167,7 +141,6 @@ final class GbPadView extends View {
             case 13: return key || hatY > .5f ? 1 : 0;
             case 14: return key || hatX < -.5f ? 1 : 0;
             case 15: return key || hatX > .5f ? 1 : 0;
-            case 17: return key || "lado".equals(model) && down.contains(KeyEvent.KEYCODE_BUTTON_1) ? 1 : 0; // the touchpad
             default: return key ? 1 : 0;
         }
     }

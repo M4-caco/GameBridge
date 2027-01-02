@@ -5,7 +5,7 @@
 import { meet, stun } from "./relay.js";
 import { Adapt } from "./adapt.js";
 import * as V from "./vpad-math.js";
-import { PadView, NAMES, modelOf } from "./padview.js";
+import { PadView, NAMES } from "./padview.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
@@ -1281,22 +1281,15 @@ const idOf = p => {
   const [, vid = "", pid = ""] = /(?:vendor:\s*|^)([0-9a-f]{4})(?:\s*product:\s*|-)([0-9a-f]{4})/i.exec(p?.id || "") || [];
   return { name: p?.id.replace(/\s*\(.*/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "Controle", vid: vid.toLowerCase(), pid: pid.toLowerCase() };
 };
-const modelKey = i => "gbPadModel:" + (i.vid ? i.vid + ":" + i.pid : i.name); // the picture the person chose for it
-const padModel = (p, i = idOf(p)) => { const own = localStorage.getItem(modelKey(i)); return !p ? "tele" : own in NAMES ? own : modelOf(i.name, i.vid); };
-$("#padModel").onclick = e => { // by touch: a controller's buttons do nothing in the tester
-  const p = pads()[0], all = Object.keys(NAMES); e.currentTarget.blur();
-  if (p) localStorage.setItem(modelKey(idOf(p)), all[(all.indexOf(padModel(p)) + 1) % all.length]);
-};
 let padPicture = null; // made the first time the tester opens
 function showPad(p, hold = 0) { // hold: how much of the second with B held has gone by
-  const i = idOf(p), model = padModel(p, i), names = NAMES[model];
-  (padPicture ??= new PadView($("#padPic"))).use(model); padPicture.show(p);
+  const i = idOf(p); (padPicture ??= new PadView($("#padPic"))).show(p);
   const say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-  const keys = p ? p.buttons.flatMap((b, n) => b.pressed ? [names[n] || "Extra " + (n + 1)] : []) : [], sig = keys.join(); // no button goes unseen
+  const keys = p ? p.buttons.flatMap((b, n) => b.pressed ? [NAMES[n] || "Extra " + (n + 1)] : []) : [], sig = keys.join(); // no button goes unseen
   say("#padName", p ? i.name : "Nenhum controle");
   say("#padId", p ? [BRANDS[i.vid], i.vid && i.vid + ":" + i.pid, p.buttons.length + " botões", p.axes.length + " eixos"].filter(Boolean).join(" · ") : "");
-  say("#padSay", p ? `Segure ${names[1]} por 1 segundo para sair` : "Ligue por USB ou Bluetooth e aperte um botão.");
-  $("#padModel").hidden = !p; $("#padExtra").hidden = !(p && model === "tele" && (i.vid === "3537" || /gamesir/i.test(i.name)) && !/\b(x[3-5]|g8)/i.test(i.name));
+  say("#padSay", p ? "Segure B por 1 segundo para sair" : "Ligue por USB ou Bluetooth e aperte um botão.");
+  $("#padExtra").hidden = !(p && (i.vid === "3537" || /gamesir/i.test(i.name)) && !/\b(x[3-5]|g[3-8]|t\d)|nova|cyclone|kaleid|tegenaria|tarantula/i.test(i.name)); // the X2's
   $("#padTest [data-close]").hidden = !!p; $("#padHold").hidden = !p; $("#padHold").style.backgroundSize = hold * 100 + "% 100%";
   for (const a of [0, 2]) {
     const x = p?.axes[a] || 0, y = p?.axes[a + 1] || 0, d = $("#xy" + a), n = v => (Math.abs(v) < .005 ? 0 : v).toFixed(2).replace(".", ",");
