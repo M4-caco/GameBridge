@@ -100,10 +100,11 @@ const server = http.createServer((q, r) => {
     for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - B[i]) + Math.abs(a[i + 1] - B[i + 1]) + Math.abs(a[i + 2] - B[i + 2]) > 40) { const x = i / 4 % c.width, y = i / 4 / c.width | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 < 0 ? null : [x0, y0, x1, y1]; });
   await p.waitForFunction(() => { const c = document.querySelector("#padPic"); return c.width === 1704 && c.getContext("2d").getImageData(850, 500, 1, 1).data[3] === 255; }, null, { timeout: 15000 });
   assert.equal(await look(), null);
+  const back = async what => { for (let i = 0; i < 50 && await look(); i++) await p.waitForTimeout(100); assert.equal(await look(), null, what + " didn't come back"); }; // it goes back little by little, slower on a busy machine
   const hold = (n, v) => p.evaluate(([n, v]) => { const B = window.__pad.buttons; while (B.length <= n) B.push({ pressed: false, value: 0 }); const b = B[n]; b.pressed = v > .1; b.value = v; }, [n, v]);
   for (const [n, x, y] of [[0, 1437, 533], [3, 1436, 385], [4, 210, 230], [5, 1496, 230], [6, 227, 140], [7, 1479, 140], [12, 269, 640], [15, 335, 703], [8, 369, 342], [16, 1332, 808], [17, 370, 810]]) {
     await hold(n, 1); await p.waitForTimeout(300); const d = await look(); assert.ok(d && d[0] <= x && d[2] >= x && d[1] <= y && d[3] >= y, n + ": " + d); if (n !== 6 && n !== 7) assert.ok(d[2] - d[0] < 330 && d[3] - d[1] < 260, n + " touches more than its place: " + d);
-    await hold(n, 0); await p.waitForTimeout(500); assert.equal(await look(), null, n + " didn't come back");
+    await hold(n, 0); await back(n);
   }
   step("tester: each piece moves alone and comes back");
   await hold(6, .5); await p.waitForTimeout(400); const half = await look(); await hold(6, 1); await p.waitForTimeout(400); assert.notDeepEqual(await look(), half); await hold(6, 0); step("tester: the trigger goes down little by little");
@@ -134,7 +135,7 @@ const server = http.createServer((q, r) => {
     await p.evaluate(() => document.querySelector("#padTest").showModal()); await ready(1200); await p.waitForTimeout(700); await look();
     for (const [n, x, y] of spots) {
       await hold(n, 1); await p.waitForTimeout(300); const d = await look(); assert.ok(d && d[0] <= x && d[2] >= x && d[1] <= y && d[3] >= y, model + " " + n + ": " + d);
-      await hold(n, 0); await p.waitForTimeout(500); assert.equal(await look(), null, model + " " + n + " didn't come back");
+      await hold(n, 0); await back(model + " " + n);
     }
     await hold(0, 1); await hold(4, 1); await hold(17, 1); await hold(7, 1); await hold(15, 1); await hold(18, 1); await p.evaluate(() => { window.__pad.axes = [-.6, -.5, .7, .3]; }); await p.waitForTimeout(400);
     const said = await p.evaluate(() => [...document.querySelectorAll("#padKeys b")].map(b => b.textContent)); for (const n of [...names, "Extra 19"]) assert.ok(said.includes(n), said.join());
