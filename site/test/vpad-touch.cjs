@@ -88,7 +88,7 @@ const server = http.createServer((q, r) => {
   await plug(true); await press(0);
   assert.deepEqual(await at(), { id: "full", seen: true }); step("A with nothing chosen: shows where it is, doesn't press blindly");
   await press(15); let now = await at(); assert.ok(now.seen && now.id !== "full", JSON.stringify(now)); step("the cross moves in the game's menu, and it shows");
-  await p.evaluate(() => document.querySelector("#ovMore").focus()); await press(0); await p.waitForSelector("#settings[open]");
+  await p.touchscreen.tap(...await mid("#ovMore")); await p.waitForSelector("#settings[open]"); // by a finger: the browser then hides the focus
   await press(13); now = await at(); assert.ok(now.seen, JSON.stringify(now)); const first = now.id; await press(13); now = await at(); assert.ok(now.seen && now.id !== first, JSON.stringify(now)); step("and in the settings");
   await p.evaluate(() => { window.__pad.axes[1] = -1; }); await p.waitForTimeout(80); await p.evaluate(() => { window.__pad.axes[1] = 0; }); await p.waitForTimeout(80);
   now = await at(); assert.ok(now.seen && now.id === first, JSON.stringify(now)); step("the stick too");
