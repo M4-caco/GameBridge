@@ -38,9 +38,10 @@ const forget = pc => inDB("readwrite", s => s.delete(pc.id));
 const lastPC = async () => (await inDB("readonly", s => s.getAll())).sort((a, b) => b.used - a.used)[0];
 
 // ---- the link (encodeLink in host/web.go)
+const linkIn = text => /(?:#|^\s*)([\w-]{70,})/.exec(text)?.[1]; // also inside a whole message
 function readLink(text) {
   try {
-    const b = unb64(text.slice(text.indexOf("#") + 1).trim());
+    const b = unb64(linkIn(text));
     if (b[0] !== 1 || b.length < 56) return null;
     const link = { port: b[1] << 8 | b[2], fp: b.slice(3, 35), secret: b.slice(35, 51), addrs: [] };
     for (let i = 51; i < b.length;) {
@@ -67,7 +68,7 @@ class Connection {
     this.ctl = pc.createDataChannel("control", { negotiated: true, id: 0 });
     this.pad = pc.createDataChannel("pad", { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.pad.binaryType = this.ctl.binaryType = "arraybuffer";
-    this.waiting = new Map(); this.closed = false; this.fp = fp;
+    this.waiting = new Map(); this.closed = false; this.fp = fp; this.away = !!away;
     this.ctl.onmessage = e => this.hear(e.data);
     await pc.setLocalDescription();
     const mine = /a=fingerprint:sha-256 ([0-9A-F:]+)/i.exec(pc.localDescription.sdp)[1];
@@ -92,8 +93,11 @@ class Connection {
   }
   async agree(knock) {
     const pc = this.pc;
-    await Promise.race([wait(3000), new Promise(ok => { const done = () => pc.iceGatheringState === "complete" && ok(); pc.onicegatheringstatechange = done; done(); })]);
-    const a = await meet(knock, pc.localDescription.sdp), certs = a.sdp?.match(/^a=fingerprint:.*$/gm);
+    const ours = Promise.race([wait(3000), new Promise(ok => {
+      pc.onicegatheringstatechange = () => pc.iceGatheringState === "complete" && ok();
+      pc.onicecandidate = e => / typ srflx/.test(e.candidate?.candidate) && setTimeout(ok, 300); // the address the internet sees is what was missing: a server that doesn't answer isn't waited for
+    })]).then(() => { if (this.closed) throw new Unreachable(); return pc.localDescription.sdp; }); // the direct way got there first: nothing to ask the PC
+    const a = await meet(knock, ours), certs = a.sdp?.match(/^a=fingerprint:.*$/gm);
     // here too, only the PC with the very certificate from the link
     if (!certs?.every(l => l.trim().toUpperCase() === "A=FINGERPRINT:SHA-256 " + colons(this.fp))) { this.close(); throw new Unreachable(a.why || "blocked"); }
     await pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
@@ -129,10 +133,29 @@ const sign = async (key, msg) => new Uint8Array(await crypto.subtle.sign({ name:
 
 let useHere = false; // use the link on the PC that made it
 
+// reach goes straight to the PC's addresses and, when that takes longer than it does at home, also looks for a path from
+// another network. The first to get through wins; who this is, the PC only hears there. far: where it was the last time;
+// last: one more try of the direct way alone.
+async function reach(o, far, last) {
+  const near = new Connection(), other = new Connection(), straight = near.open(o).then(c => [near, c]);
+  if (last) return straight;
+  let won = false;
+  const around = Promise.race([wait(far ? 0 : 800), straight.catch(() => {})]).then(() => {
+    if (won) throw new Unreachable();
+    if (!far) waiting("Procurando um caminho até o PC…");
+    return other.open({ ...o, away: true }).then(c => [other, c]);
+  });
+  try {
+    const first = await Promise.any([straight, around]); won = true;
+    const lost = first[0] === near ? other : near; if (lost.pc) lost.close();
+    return first;
+  } catch (e) { throw e.errors.find(x => !(x instanceof Unreachable)) || e.errors[1]; }
+}
+
 // enterWithLink registers this phone. It remembers its key before saying hello, so a page closed halfway wastes nothing.
-async function enterWithLink(link, id, away, halfway) {
-  const c = new Connection(), knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
-  const challenge = await c.open({ ...link, id, away, knock: await knock("knock") });
+async function enterWithLink(link, id, last, halfway) {
+  const knock = async what => b64(await hmac(link.secret, utf8(what))).replace(/=+$/, "");
+  const [c, challenge] = await reach({ ...link, id, knock: await knock("knock") }, false, last);
   if (c.own && !useHere) { c.close(); throw new OwnPC(); } // the link stays good
   let pc = halfway;
   if (!pc) {
@@ -142,32 +165,35 @@ async function enterWithLink(link, id, away, halfway) {
     await remember(pc);
   }
   const msg = await c.transcript(challenge, pc.pub);
-  const w = await c.ask({ t: "hello", hello: { id, kind, pub: b64(pc.pub), mac: b64(await hmac(link.secret, join(utf8("enter"), msg))), sig: b64(await sign(pc.key, msg)) } }, "welcome");
-  return ready(c, w, pc);
+  const mac = b64(await hmac(link.secret, join(utf8("enter"), msg))), sig = b64(await sign(pc.key, msg));
+  return ready(c, c.ask({ t: "hello", hello: { id, kind, pub: b64(pc.pub), mac, sig } }, "welcome"), pc);
 }
 
-async function enterAgain(pc, away) {
-  const c = new Connection();
-  const challenge = await c.open({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock, away });
-  const w = await c.ask({ t: "hello", hello: { id: pc.keyID, sig: b64(await sign(pc.key, await c.transcript(challenge, pc.pub))) } }, "welcome");
-  return ready(c, w, pc);
+async function enterAgain(pc, last) {
+  const [c, challenge] = await reach({ fp: pc.fp, port: pc.port, addrs: pc.addrs, id: pc.keyID, knock: pc.knock }, pc.away, last);
+  const sig = b64(await sign(pc.key, await c.transcript(challenge, pc.pub)));
+  return ready(c, c.ask({ t: "hello", hello: { id: pc.keyID, sig } }, "welcome"), pc);
 }
 
-// ready also prepares picture and sound, so a game opens faster.
-async function ready(c, welcome, pc) {
-  c.welcome = welcome; delete pc.halfway;
-  if (welcome.addrs.length) pc.addrs = welcome.addrs; // the PC's address may have changed since
-  await remember(pc);
+// ready also prepares picture and sound, so a game opens faster. It and the list of games are asked for right behind the
+// hello: the PC answers in order, so the three cost one round trip.
+async function ready(c, hello, pc) {
   c.media = new MediaStream();
   c.pc.ontrack = e => {
     if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
     if ("playoutDelayHint" in e.receiver) e.receiver.playoutDelayHint = 0;
     if (e.track.kind === "video") c.media.addTrack(e.track); else $("#sound").srcObject = new MediaStream([e.track]);
   };
-  c.pc.addTransceiver("video", { direction: "recvonly" }); c.pc.addTransceiver("audio", { direction: "recvonly" });
-  await c.pc.setLocalDescription();
-  const a = await c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp });
-  await c.pc.setRemoteDescription({ type: "answer", sdp: a.sdp });
+  for (const [what, codec] of [["video", "video/h264"], ["audio", "audio/opus"]]) { // only what the PC sends: the offer fits in one packet
+    const t = c.pc.addTransceiver(what, { direction: "recvonly" }), only = RTCRtpReceiver.getCapabilities?.(what)?.codecs.filter(x => x.mimeType.toLowerCase() === codec);
+    try { if (only?.length) t.setCodecPreferences(only); } catch { } // the longer offer works too
+  }
+  const offered = c.pc.setLocalDescription().then(() => { const a = c.ask({ t: "sdp", sdp: c.pc.localDescription.sdp }); c.list = c.ask({ t: "games" }); c.list.catch(() => {}); return a; });
+  offered.catch(() => {}); // refused: the hello says so
+  c.welcome = await hello; delete pc.halfway; pc.away = c.away;
+  if (c.welcome.addrs.length) pc.addrs = c.welcome.addrs; // the PC's address may have changed since
+  await remember(pc);
+  await c.pc.setRemoteDescription({ type: "answer", sdp: (await offered).sdp });
   conn = c;
   note("aberta, " + navigator.userAgent.slice(0, 160));
 }
@@ -183,15 +209,16 @@ async function note(what) {
 // ---- screens
 const show = id => { ["wait", "help", "library"].forEach(s => $("#" + s).hidden = s !== id); $("#gear").hidden = id !== "library"; if (id !== "library") setArt(null); loader(id === "wait"); };
 const waiting = text => { $("#waitTitle").textContent = text; show("wait"); };
-function help(title, text, list = [], retry) {
+function help(title, text, list = [], retry, how = "") { // how: "steps" (icon, what to touch, a hint) or "paste" (only the link)
+  $("#help").className = "card center " + how;
   $("#helpTitle").textContent = title; $("#helpText").textContent = text; $("#helpText").hidden = !text;
-  $("#helpList").replaceChildren(...list.map(t => el("li", t))); $("#helpList").hidden = !list.length;
+  $("#helpList").replaceChildren(...list.map(t => { if (!how) return el("li", t); const li = el("li"); li.append(svgIcon(t[0]), el("b", t[1]), el("span", t[2])); return li; })); $("#helpList").hidden = !list.length;
   $("#copy").hidden = true;
   $("#retry").textContent = "Tentar de novo"; $("#retry").hidden = !retry; $("#retry").onclick = retry; show("help");
 }
 // On iOS other browsers need a permission to reach the home network, and Safari doesn't. Safari says Version/ and no other name.
 const iosNotSafari = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && (!/Version\//.test(navigator.userAgent) || /(EdgiOS|OPT|DuckDuckGo|Ddg)\//.test(navigator.userAgent));
-$("#copy").onclick = () => navigator.clipboard.writeText(location.href).then(() => toast("Link copiado. Agora cole no Safari."), () => toast("Não deu para copiar. Toque no endereço, em cima, e copie."));
+$("#copy").onclick = () => navigator.clipboard.writeText(location.href).then(() => toast(addr("colar") ? "Link copiado. Agora abra o ícone PRO2SIR." : "Link copiado. Agora cole no Safari."), () => toast("Não deu para copiar. Toque no endereço, em cima, e copie."));
 let toastT;
 const toast = text => { $("#toast").textContent = text; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 5000); };
 
@@ -201,6 +228,10 @@ async function start(back) {
   const given = location.hash.length > 1 ? readLink(location.hash) : null;
   let link = given;
   let newIcon = false; // a Home Screen icon that knows no PC yet (on the iPhone it keeps its data apart from the browser)
+  if (ios && !app && !back) { // the owner's two steps (CreateWebLink in host/web.go); everywhere else these addresses work as any other
+    if (addr("icone") && location.hash.length < 2) return stepOne();
+    if (addr("colar") && link) return stepTwo();
+  }
   waiting(back ? `A conexão caiu. Reconectando… (${back.n} de 3)` : "Conectando ao PC…"); $("#pc").textContent = ""; $("#pc").className = "";
   try {
     if (!window.RTCPeerConnection || !crypto.subtle) return help("Este navegador não serve", kind === "iPhone" ? "Abra este link no Safari, com o iPhone atualizado." : "Abra este link no Chrome, no Edge ou no Safari, atualizado.");
@@ -209,21 +240,20 @@ async function start(back) {
     newIcon = app && !known;
     // ?icone: the link waiting in the address for the Home Screen icon. Who already knows the PC enters with its own key.
     const other = link && known && known.link !== linkID && !known.halfway;
-    if (other && forIcon()) link = null;
-    if (!link && !known && app) return iconHelp();
+    if (other && addr("icone")) link = null;
+    if (newIcon && !link) return pasteHere();
     if (!link && !known) return help("Peça um link", location.hash.length > 1 ? "Este link está incompleto. Peça para mandarem de novo." : "Para jogar, peça o link para o dono do PC: ele cria no PRO2SIR e manda por mensagem.");
-    const enter = away => {
-      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, away);
-      if (known?.link !== linkID) return enterWithLink(link, linkID, away); // not used on this phone yet
-      return Promise.any([enterWithLink(link, linkID, away, known), enterAgain(known, away)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
+    const enter = last => {
+      if (!link || (known?.link === linkID && !known.halfway)) return enterAgain(known, last);
+      if (known?.link !== linkID) return enterWithLink(link, linkID, last); // not used on this phone yet
+      return Promise.any([enterWithLink(link, linkID, last, known), enterAgain(known, last)]).catch(e => { throw e.errors[0]; }); // no telling if the PC got the first hello
     };
-    const next = (say, away) => async e => {
+    const go = () => enter().catch(async e => { // a device that just woke up may need one more
       if (!(e instanceof Unreachable) || e.why === "blocked") throw e;
-      waiting(say);
+      waiting("Ainda procurando o PC…");
       if (link) known = await inDB("readonly", s => s.get(hex(link.fp)));
-      return enter(away).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
-    };
-    const go = () => enter().catch(next("Procurando um caminho até o PC…", true)).catch(next("Ainda procurando o PC…")); // a device that just woke up may need one more
+      return enter(true).catch(x => { throw x instanceof Unreachable && !x.why ? e : x; }); // the last try has no reason of its own
+    });
     await go().catch(async e => { // a used or expired link must not keep out a device the PC knows, nor an old key a good link
       if (!other || !(e instanceof Refused || e.why === "silent")) throw e;
       link = link ? null : given; known = await inDB("readonly", s => s.get(hex(given.fp)));
@@ -240,6 +270,7 @@ async function start(back) {
       help("Este link é para mandar para outra pessoa", "Você abriu o link no próprio PC dos jogos. Ele vale uma vez só, então não usei: copie a mensagem de novo no PRO2SIR e mande para quem vai jogar.", [], () => { useHere = true; start(); });
       return $("#retry").textContent = "Usar neste computador mesmo";
     }
+    if (newIcon && link && (e instanceof Refused || e.why === "silent")) return pasteHere(e.why ? "O PC não respondeu. Veja se ele está ligado, com o PRO2SIR aberto. Se o link já foi usado ou venceu, gere outro no PC." : "Este link já foi usado, venceu ou foi cancelado. Gere outro no PC.");
     if (e instanceof Refused) return help("Este " + thing + " não tem acesso", "O link já foi usado, venceu ou foi cancelado. Peça um link novo para o dono do PC.");
     if (!(e instanceof Unreachable)) { console.error(e); return help("Algo deu errado", e.message, [], start); }
     if (!navigator.onLine) return help("Este " + thing + " está sem internet", mobile ? "Ligue o Wi-Fi ou os dados móveis." : "Confira a conexão deste computador.", [], start);
@@ -256,7 +287,6 @@ async function start(back) {
       mobile ? "Troque de rede: se está no Wi-Fi, tente os dados móveis; se está nos dados móveis, tente um Wi-Fi." : "Troque de rede: por exemplo, use a internet do celular neste computador.",
       "Desligue a VPN, se tiver uma.",
       "Na mesma rede do PC sempre funciona."], start);
-    if (newIcon && link) return iconHelp(); // the icon kept an invite that was already used
     if (e.why === "silent") return help("O PC não respondeu", "", [
       "O PC precisa estar ligado e com internet, com o PRO2SIR aberto. Peça para o dono conferir.",
       link ? "O link vale uma vez e tem prazo. Se já passou, peça outro." : `Se o dono do PC removeu este ${thing}, peça um link novo.`,
@@ -286,18 +316,30 @@ let watchNow = new URLSearchParams(location.search).has("assistir");
 const pictures = new Map(), wanted = [];
 let fetching = false;
 function picture(g, kind = "", later) {
-  const key = conn.fp + g.id + kind + (kind ? g[kind] : "");
+  const key = picKey(g, kind), c = conn;
   if (!pictures.has(key)) {
-    pictures.set(key, new Promise(done => wanted[kind && !later ? "unshift" : "push"]({ c: conn, id: g.id, kind, done: i => { if (!i) pictures.delete(key); done(i); } })));
-    if (!fetching) fetchPictures();
+    pictures.set(key, kept(key).then(have => have || new Promise(done => {
+      wanted[kind && !later ? "unshift" : "push"]({ c, id: g.id, kind, key, done });
+      if (!fetching) fetchPictures();
+    })).then(i => { if (!i) pictures.delete(key); return i; }));
   }
   return pictures.get(key);
+}
+// They stay on this device until they change on the PC, so opening the page again downloads none. No date (an older PC): not kept.
+const picKey = (g, kind) => `pics/${hex(conn.fp)}/${kind || "cover"}/${g[kind || "at"] || 0}/${encodeURIComponent(g.name)}`;
+async function kept(key) {
+  try { const r = !key.includes("/0/") && await (await caches.open("pics")).match(key); return r ? await loaded(URL.createObjectURL(await r.blob())) : null; } catch { return null; }
+}
+const keep = (key, b) => key.includes("/0/") || caches.open("pics").then(s => s.put(key, new Response(b))).catch(() => {});
+async function dropOld(list) { // what this PC no longer has
+  const now = new Set(list.flatMap(g => ["", "hero", "logo"].map(k => new URL(picKey(g, k), location.href).href))), mine = new URL(`pics/${hex(conn.fp)}/`, location.href).href, s = await caches.open("pics");
+  for (const r of await s.keys()) if (r.url.startsWith(mine) && !now.has(r.url)) s.delete(r);
 }
 async function fetchPictures() {
   fetching = true;
   for (let w; w = wanted.shift();) {
     while (game && !w.c.closed) await wait(500); // the game needs the connection for itself
-    w.done(w.c.closed ? null : await w.c.ask({ t: "cover", id: w.id, kind: w.kind }).then(b => b && loaded(URL.createObjectURL(b))).catch(() => null));
+    w.done(w.c.closed ? null : await w.c.ask({ t: "cover", id: w.id, kind: w.kind }).then(b => { if (b) keep(w.key, b); return b && loaded(URL.createObjectURL(b)); }).catch(() => null));
   }
   fetching = false;
 }
@@ -314,7 +356,9 @@ let games = [], chosen = -1;
 async function library() {
   show("library");
   const c = conn;
-  ({ games } = await c.ask({ t: "games" }));
+  const asked = c.list || c.ask({ t: "games" }); c.list = null; // the first one went with the hello
+  ({ games } = await asked);
+  dropOld(games).catch(() => {});
   const off = hiddenHere(); games = games.filter(g => !off.includes(g.name));
   $("#none").hidden = games.length > 0; $("#info").hidden = $("#games").hidden = !games.length;
   const open = games.find(g => g.close); // left open: it goes on running on the PC
@@ -613,7 +657,7 @@ async function askGame(c, g, force) {
 const decoded = async c => [...(await c.pc.getReceivers().find(r => r.track.kind === "video").getStats()).values()].find(s => s.type === "inbound-rtp")?.framesDecoded || 0;
 let told = false;
 async function whenPicture(c) { // the game's picture takes the card's place when the first new one arrives
-  for (const mine = game; game === mine && !game.live && !c.closed; await wait(100)) {
+  for (const mine = game; game === mine && !game.live && !c.closed; await wait(50)) {
     const n = await decoded(c);
     if (game === mine && !game.held && !game.live && n > (c.before || 0) + 5) { // a few: over a bad connection the first ones may be all there is
       stopCard(); video.srcObject = c.media; video.play().catch(() => {});
@@ -938,9 +982,15 @@ addEventListener("gamepadconnected", e => { if (real(e.gamepad)) touchWins = fal
 // ---- the rest
 $("#paste").onsubmit = e => {
   e.preventDefault();
-  const text = $("#link").value;
-  if (!readLink(text)) return toast("Isto não é um link do PRO2SIR.");
-  history.replaceState(null, "", "#" + text.slice(text.indexOf("#") + 1).trim()); location.reload();
+  useLink($("#link").value);
+};
+function useLink(text) {
+  if (!readLink(text)) return toast("Isto não é um link do PRO2SIR. Copie de novo e cole aqui.");
+  history.replaceState(null, "", location.pathname + "#" + linkIn(text)); start();
+}
+$("#pasteBtn").onclick = async () => { // the iPhone shows its own Paste bubble
+  try { useLink(await navigator.clipboard.readText()); }
+  catch { $("#link").focus(); toast("Segure o dedo no campo e toque em Colar."); }
 };
 // ---- settings, as in the phone's app: the same 6 groups, a line for each setting, with what it is set to now
 const RES = { full: "Máxima", 1080: "1080p", 720: "720p" }, FORMAT = () => wide() ? "Tela inteira" : "16:9, sem esticar";
@@ -1030,25 +1080,36 @@ async function toHome(title = "Tela cheia desde o menu") {
   try {
     const { url } = await conn.ask({ t: "icon" }), mine = url.slice(url.indexOf("#"));
     history.replaceState(null, "", "?icone" + mine);
-    await ask(title, "O iPhone só dá a tela toda para quem abre pelo ícone:\n1. Toque em Compartilhar (o quadrado com a seta).\n2. Toque em “Adicionar à Tela de Início”.\n3. Abra pelo ícone. Ele conecta sozinho sempre.", "Entendi");
+    $("#askAlt").onclick = () => navigator.clipboard.writeText(location.href).then(() => toast("Link copiado. Agora cole no ícone."), () => toast("Não deu para copiar.")); // an icon made another way asks for it
+    await ask(title, "O iPhone só dá a tela toda para quem abre pelo ícone:\n1. Toque em Compartilhar (o quadrado com a seta).\n2. Toque em “Adicionar à Tela de Início”.\n3. Abra pelo ícone. Se ele pedir um link, volte aqui e toque em “Copiar link”.", "Entendi", "Copiar link");
+    $("#askAlt").onclick = null;
   } catch (e) { toast(e.message || "Não deu certo agora."); }
 }
 
+const addr = what => new URLSearchParams(location.search).has(what);
 // On the iPhone's browser the address always holds an unused link for the Home Screen icon (the PC keeps giving the same until one uses it)
-const forIcon = () => new URLSearchParams(location.search).has("icone");
 async function iconAddr() {
   if (!conn || conn.closed) return;
   try { const { url } = await conn.ask({ t: "icon" }); history.replaceState(null, "", "?icone" + url.slice(url.indexOf("#"))); } catch {}
 }
-function iconHelp() {
-  return kind === "iPhone" || kind === "iPad"
-    ? help("Este ícone ainda não conhece o PC", "No " + kind + ", o ícone da Tela de Início guarda os dados separado do Safari, então ele precisa de um link só dele.", [
-      "Apague este ícone da Tela de Início.",
-      "Abra o link do PRO2SIR no Safari e conecte.",
-      "Em Configurações › Este PC, toque em “Tela cheia pelo ícone” e siga os passos.",
-      "Abra pelo ícone novo: ele conecta sozinho sempre."], start)
-    : help("Este ícone ainda não conhece o PC", "Abra o link do convite no navegador e conecte uma vez. Depois o ícone conecta sozinho.", [], start);
+// ---- the icon in two steps: the first link only puts it on the Home Screen, the second is pasted in it and connects it
+const ios = kind === "iPhone" || kind === "iPad";
+function stepOne() {
+  help("Coloque o ícone no " + kind, iosNotSafari ? "Passo 1 de 2. Faça no Safari: toque em “Copiar link”, abra o Safari e cole." : "Passo 1 de 2. É uma vez só.", [
+    ["share", "Compartilhar", "Não achou? Toque antes em •••"],
+    ["add", "Adicionar à Tela de Início", "Fica mais para baixo na lista"],
+    ["ok", "Adicionar", "Se aparecer “Abrir como app web”, deixe ligado"],
+    ["pad", "Abra o ícone PRO2SIR", "E faça o passo 2, que está na tela do PC"]], null, "steps");
+  $("#copy").hidden = !iosNotSafari;
 }
+function stepTwo() {
+  help("Conecte o ícone ao PC", "Passo 2 de 2. Este link vale uma vez só.", [
+    ["copy", "Copiar link", "No botão laranja, aqui embaixo"],
+    ["pad", "Abra o ícone PRO2SIR", "Ele está na Tela de Início"],
+    ["ok", "Colar link", "O ícone conecta e mostra os jogos"]], () => { history.replaceState(null, "", location.pathname + location.hash); start(); }, "steps");
+  $("#copy").hidden = false; $("#retry").textContent = "Jogar aqui, sem o ícone";
+}
+const pasteHere = why => help("Cole o link do PC", why || "É o link do passo 2, na tela do PC. Para jogar no PC de outra pessoa, peça o link para ela.", [], null, "paste");
 
 const askPc = (o = {}) => Promise.race([conn.ask({ t: "pc", ...o }), wait(o.what ? 15000 : 2500)]);
 async function changePc(what, draw) {
@@ -1136,7 +1197,7 @@ async function forgetPC() {
   if (!await ask("Esquecer este PC?", `Este ${thing} deixa de abrir ${c.welcome.pc}, e o PC tira ele da lista de aparelhos. Para voltar, peça um link novo.`, "Esquecer")) return;
   if (game) leave(true);
   conn = null; // the PC removes this device and hangs up: that is no dropped connection
-  c.send({ t: "forget" }); await wait(500); c.close(); await forget({ id: hex(c.fp) }); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
+  c.send({ t: "forget" }); await wait(500); c.close(); await forget({ id: hex(c.fp) }); caches.delete("pics").catch(() => {}); history.replaceState(null, "", location.pathname); $("#settings").close(); start();
 }
 async function shutdownPC() {
   if (!await ask("Desligar o PC?", (game ? "O jogo aberto fecha sem salvar. " : "") + "Para jogar de novo, alguém precisa ligar o PC.", "Desligar")) return;

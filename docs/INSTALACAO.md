@@ -54,12 +54,12 @@ Não precisa instalar nada: o jogo abre num site, no Safari. O mesmo site també
 
 **No seu iPhone**
 
-1. No PC: PRO2SIR → Celular → **iPhone** → **Gerar QR code**. Na primeira vez o Windows pede a sua permissão: clique em Sim.
-2. Aponte a câmera do iPhone para o QR code e toque no link amarelo. O site abre já conectado e mostra os jogos.
-3. Conecte um controle Bluetooth no iPhone, toque num jogo e deite o iPhone. O jogo abre em tela cheia.
+1. **O ícone.** No PC: PRO2SIR → **Conectar um aparelho** → **iPhone e navegador**. Aponte a câmera do iPhone para o QR code e toque no link amarelo. No Safari: **Compartilhar** → **Adicionar à Tela de Início** → **Adicionar**. Este link não tem segredo e não vence.
+2. **A conexão.** No PC, **Ir para o passo 2** (na primeira vez o Windows pede a sua permissão: clique em Sim). Aponte a câmera para o novo QR code, toque no link amarelo e em **Copiar link**. Abra o ícone PRO2SIR e toque em **Colar link**: ele conecta e mostra os jogos. Também dá para copiar o link no PC e mandar para o iPhone por mensagem.
+3. Conecte um controle Bluetooth no iPhone, ou use o da tela, toque num jogo e deite o iPhone. O jogo abre em tela cheia.
 4. Para sair: segure Select + Start + LB + RB no controle, ou feche a tela cheia e toque em **Sair do jogo**.
 
-Da próxima vez é só abrir o mesmo site. Para ter um ícone, toque em **Pôr na Tela de Início** no site e siga o aviso.
+Da próxima vez é só abrir o ícone. Sem ícone também dá: no passo 2, toque em **Jogar aqui, sem o ícone**. Em outro navegador, o link do passo 2 entra direto.
 
 **No iPhone de outra pessoa**
 
@@ -67,7 +67,7 @@ PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite**. A mens
 
 **De outra casa**
 
-O mesmo link serve: o site tenta o caminho direto e, se não der, combina outro com o PC (veja “Como funciona”). O dono pode desligar isso em Celular → **Jogar no navegador fora de casa**. Se não conectar, a página diz se o PC não respondeu ou se a internet não deixou.
+O mesmo link serve: o site tenta o caminho direto e, se ele demorar quase um segundo, combina outro com o PC ao mesmo tempo (veja “Como funciona”). O dono pode desligar isso em Celular → **Jogar no navegador fora de casa**. Se não conectar, a página diz se o PC não respondeu ou se a internet não deixou.
 
 | Internet de quem joga | Internet do PC | Conecta? |
 |---|---|---|
@@ -108,7 +108,8 @@ O que isso não protege: um PC ou iPhone já invadido, e a conta do GitHub que p
 
 - Um site servido pelo próprio PC precisaria de um certificado instalado no iPhone, porque o Safari só libera controle e tela ligada em página segura. Com a página no GitHub e a ligação por WebRTC, isso não é preciso.
 - Instalado na Tela de Início, um site no iOS 27 perde uma faixa da tela com o iPhone deitado ([WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)). O tocador de vídeo do iPhone não tem esse problema, por isso o ícone também usa o tocador.
-- O ícone da Tela de Início tem uma memória separada da do Safari. Por isso o botão do site cria um link próprio para ele, com o mesmo acesso e removido junto.
+- O ícone da Tela de Início tem uma memória separada da do Safari. Por isso a ligação é em dois passos: o link de conectar é colado dentro do ícone, e a chave nasce nele. Quem já joga pelo Safari tem também o botão **Tela cheia pelo ícone**, que cria um link próprio para o ícone, com o mesmo acesso e removido junto.
+- Um código curto para digitar no lugar do link foi descartado: ele teria de encontrar o PC só pelos servidores de mensagens, e um segredo curto poderia ser adivinhado por quem guardasse o que passa neles.
 
 ### O que foi testado
 

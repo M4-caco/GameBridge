@@ -49,9 +49,8 @@ func pairLink(ip, pin, metricsToken string) string {
 	return "gamebridge://pair?" + q.Encode()
 }
 
-// apkQR: where a phone without the app gets it, the same file the app updates itself from (GbUpdater.BASE), and its QR code.
-func apkQR() (map[string]string, error) {
-	link := updateBase + "PRO2SIR.apk"
+// linkQR is a link that is no secret, with its QR code, for the window.
+func linkQR(link string) (map[string]string, error) {
 	png, err := qrcode.Encode(link, qrcode.Medium, 256)
 	return map[string]string{"url": link, "qr": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)}, err
 }

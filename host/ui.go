@@ -160,7 +160,7 @@ func (u *UI) Handler() http.Handler {
 			"night": c.Night, "openrgb": c.Night.OpenRGBExe != "" || openRGBFound(), "keepMonitors": c.KeepMonitors, "guestOnly": c.GuestOnly, "remote": currentRemote(),
 		}, nil
 	})
-	api("GET /api/apk", func(r *http.Request) (any, error) { return apkQR() })
+	api("GET /api/apk", func(r *http.Request) (any, error) { return linkQR(updateBase + "PRO2SIR.apk") }) // the same file the app updates itself from (GbUpdater.BASE)
 	api("GET /api/ping", func(r *http.Request) (any, error) { return map[string]any{"ok": true, "version": version}, nil })
 	api("GET /api/pad", func(r *http.Request) (any, error) {
 		p, n := readPads()
@@ -310,6 +310,7 @@ func (u *UI) Handler() http.Handler {
 	})
 	api("POST /api/pair", func(r *http.Request) (any, error) { return u.app.StartPair() })
 	api("GET /api/web", func(r *http.Request) (any, error) { return u.app.web.State(), nil })
+	api("GET /api/web/icon", func(r *http.Request) (any, error) { return linkQR(iconPage) })
 	api("POST /api/web/link", with(func(in struct { // Owner has to be asked for: anything else is a guest
 		Owner bool
 		Name  string

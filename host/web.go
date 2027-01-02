@@ -24,6 +24,7 @@ import (
 
 const (
 	siteURL      = "https://m4-caco.github.io/GameBridge/"
+	iconPage     = siteURL + "?icone"  // an iPhone's step 1: only puts the icon on the Home Screen. No secret in it, so it never expires
 	ownerLinkFor = 10 * time.Minute    // the owner's own QR code: full permissions
 	guestLinkFor = 24 * time.Hour      // someone has to see the message first
 	iconLinkFor  = 90 * 24 * time.Hour // from the page to its Home Screen icon, which iOS gives separate storage: the icon may be opened much later
@@ -131,6 +132,9 @@ func (w *Web) openLink(l WebLink, valid time.Duration) (WebLink, string, error) 
 	return l, encodeLink(fp, secret, w.addrs()), w.listen()
 }
 
+// iconStep2: on an iPhone the page gives this link to the icon, which has storage of its own, instead of spending it in Safari.
+func iconStep2(link string) string { return strings.Replace(link, "#", "?colar#", 1) }
+
 // CreateWebLink makes the owner's link (full permissions) or a guest's (games and controller only).
 func (w *Web) CreateWebLink(guest bool, name string) (map[string]any, error) {
 	if _, err := w.app.client(); err != nil {
@@ -150,6 +154,9 @@ func (w *Web) CreateWebLink(guest bool, name string) (map[string]any, error) {
 	l, url, err := w.openLink(WebLink{Guest: guest, Name: name}, valid)
 	if err != nil {
 		return nil, err
+	}
+	if !guest {
+		url = iconStep2(url)
 	}
 	png, err := qrcode.Encode(url, qrcode.Medium, 512)
 	if err != nil {

@@ -23,17 +23,19 @@ async function sealer(knock) {
   };
 }
 
-// meet sends our half and gives back the PC's. Failing that, why: "blocked" (the PC is there but gave no answer in time),
+// meet sends our half (a promise: the relays connect while it is made) and gives back the PC's. Failing that, why: "blocked" (the PC is there but gave no answer in time),
 // "silent" (nobody there) or "norelay" (no relay within reach).
-export async function meet(knock, sdp) {
+export async function meet(knock, ours) {
   const s = await sealer(knock), id = hex(random(16)), socks = [];
+  const pack = async () => JSON.stringify(["EVENT", await event(s.out, await s.seal({ id, at: Date.now(), sdp: await ours }))]); // signed once for all the relays
+  let offer = pack(); offer.catch(() => {});
   let reached = false, there = false, found;
   const answer = new Promise(ok => found = ok);
-  const send = async ws => { if (ws.readyState === 1) ws.send(JSON.stringify(["EVENT", await event(s.out, await s.seal({ id, at: Date.now(), sdp }))])); };
+  const send = async ws => { const o = await offer; if (ws.readyState === 1) ws.send(o); };
   for (const url of relays) {
     try {
       const ws = new WebSocket(url); socks.push(ws);
-      ws.onopen = () => { reached = true; ws.send(JSON.stringify(["REQ", "p", { kinds: [kind], "#x": [s.in], since: Math.floor(Date.now() / 1000) - 60 }])); send(ws); };
+      ws.onopen = () => { reached = true; ws.send(JSON.stringify(["REQ", "p", { kinds: [kind], "#x": [s.in], since: Math.floor(Date.now() / 1000) - 60 }])); send(ws).catch(() => {}); };
       ws.onmessage = async e => {
         try {
           const m = JSON.parse(e.data);
@@ -45,7 +47,8 @@ export async function meet(knock, sdp) {
       };
     } catch { }
   }
-  const again = setTimeout(() => socks.forEach(send), 3500); // the PC takes up to 3 s to hear a new link
+  try { await ours; } catch (e) { socks.forEach(ws => ws.close()); throw e; }
+  const again = setTimeout(() => { offer = pack(); socks.forEach(send); }, 3500); // the PC takes up to 3 s to hear a new link
   const late = async () => { await new Promise(r => setTimeout(r, 8000)); if (there) await new Promise(r => setTimeout(r, 3000)); };
   const got = await Promise.race([answer, late()]);
   clearTimeout(again); socks.forEach(ws => ws.close());

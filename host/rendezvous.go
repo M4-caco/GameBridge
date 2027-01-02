@@ -86,6 +86,12 @@ type rendezvous struct {
 	mu    sync.Mutex
 	conns map[*websocket.Conn]bool
 	seen  map[string]time.Time // offers already answered: each relay delivers its own copy, and anyone may repeat one later
+
+	allMu   sync.Mutex
+	all     map[string]*sealer // the last answer of sealers: every relay asks each relayEvery, all day, and it nearly never changes
+	allAt   time.Time
+	links   []WebLink // what it was made from: every change of the config makes new lists
+	devices []WebDevice
 }
 
 func (w *Web) meet() *rendezvous {
@@ -99,12 +105,20 @@ func (w *Web) meet() *rendezvous {
 // close ends it; the relays' connections close on their next tick.
 func (r *rendezvous) close() { close(r.stop) }
 
-// sealers is who may call now, by topic.
+func sameList[T any](a, b []T) bool { return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0]) }
+
+// sealers is who may call now, by topic. A link may stay a minute after it expires: enter refuses it anyway.
 func (r *rendezvous) sealers() map[string]*sealer {
 	c, out := r.web.app.Cfg(), map[string]*sealer{}
 	if c.WebHomeOnly {
 		return out
 	}
+	r.allMu.Lock()
+	defer r.allMu.Unlock()
+	if time.Since(r.allAt) < time.Minute && sameList(c.WebLinks, r.links) && sameList(c.WebDevices, r.devices) {
+		return r.all
+	}
+	r.all, r.allAt, r.links, r.devices = out, time.Now(), c.WebLinks, c.WebDevices
 	add := func(id string) {
 		if k := r.web.knock(id); k != "" { // "" = expired
 			s := newSealer(id, k)

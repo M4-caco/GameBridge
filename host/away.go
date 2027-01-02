@@ -111,10 +111,12 @@ func (w *awayWatch) state(now time.Time, limit time.Duration) *Away {
 	return &Away{Game: w.game, ClosesIn: in, Muted: w.muted, Desktop: notGame(w.game)}
 }
 
-// watchAway checks the service every 3 s while PRO2SIR runs. Quitting PRO2SIR calls away.release itself.
+// watchAway checks the service every 3 s while PRO2SIR runs (every 10 s with no game open: that is most of the day, and each
+// check is a new encrypted connection to the service). Quitting PRO2SIR calls away.release itself.
 func (a *App) watchAway() {
 	a.away.release() // a sound we muted before an update or a crash
-	for ; ; time.Sleep(3 * time.Second) {
+	pause := 3 * time.Second
+	for ; ; time.Sleep(pause) {
 		limit := a.Cfg().awayLimit()
 		awayMinutes.Store(int32(limit / time.Minute))
 		if limit == 0 {
@@ -131,6 +133,9 @@ func (a *App) watchAway() {
 		on, err := streaming(s, open)
 		if err != nil {
 			continue
+		}
+		if pause = 3 * time.Second; open == "" && !on {
+			pause = 10 * time.Second
 		}
 		if on {
 			noteStreamSink()

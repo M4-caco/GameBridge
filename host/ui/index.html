@@ -523,13 +523,24 @@
   </div>
   <div class="panel connect" id="c-web">
     <div>
-      <h3 class="first">iPhone ou navegador</h3>
-      <ol class="steps">
-        <li>Aponte a câmera do iPhone para o QR code e toque no link amarelo.</li>
-        <li>Toque num jogo: ele abre em tela cheia. Jogue com o controle na tela ou um controle Bluetooth.</li>
-      </ol>
-      <div class="btns"><button class="btn ghost" id="webBtn">Gerar QR code</button><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button></div>
-      <p class="d" style="margin-top:12px">Depois da primeira vez, é só abrir o mesmo site. Na primeira vez o Windows pede a sua permissão.</p>
+      <div id="webStep1">
+        <h3 class="first">Passo 1 de 2: o ícone</h3>
+        <ol class="steps">
+          <li>Aponte a câmera do iPhone para o QR code e toque no link amarelo.</li>
+          <li>No Safari: <b>Compartilhar</b>, <b>Adicionar à Tela de Início</b>, <b>Adicionar</b>.</li>
+        </ol>
+        <div class="btns"><button class="btn" id="webNext">Ir para o passo 2</button><button class="btn ghost" id="iconCopy">Copiar link</button></div>
+        <p class="d" style="margin-top:12px">Não é iPhone nem iPad? Vá direto ao passo 2 e abra o link no navegador do aparelho.</p>
+      </div>
+      <div id="webStep2" hidden>
+        <h3 class="first">Passo 2 de 2: conectar</h3>
+        <ol class="steps">
+          <li>Aponte a câmera para este QR code, toque no link amarelo e depois em <b>Copiar link</b>.</li>
+          <li>Abra o ícone <b>PRO2SIR</b> e toque em <b>Colar link</b>. Das próximas vezes ele entra sozinho.</li>
+        </ol>
+        <div class="btns"><button class="btn ghost" id="webCopy" hidden>Copiar link (só para você)</button><button class="btn ghost" id="webBtn">Gerar QR code</button></div>
+        <p class="d" style="margin-top:12px">Também dá para copiar o link aqui e mandar para o iPhone por mensagem. Na primeira vez o Windows pede a sua permissão.</p>
+      </div>
     </div>
     <div>
       <div class="qrbox" id="webQR" aria-live="polite">O QR code aparece aqui</div>
@@ -628,7 +639,7 @@ const pickTab = id => {
   pressed(page.querySelectorAll(".tabs [data-tab]"), b => b.dataset.tab === id);
   if (page.id === "connect") $("#cBack").hidden = id === "c-pick";
   ({ "l-all": renderGames, "l-emu": renderGames, // the wizard shows the QR code right away
-    "c-android": () => { loadApk(); guestOnly || $("#qrBox img") || $("#pairBtn").click(); }, "c-web": () => guestOnly || webLink || $("#webBtn").click() })[id]?.();
+    "c-android": () => { loadApk(); guestOnly || $("#qrBox img") || $("#pairBtn").click(); }, "c-web": () => webStep(1) })[id]?.();
 };
 const openPage = (page, to) => {
   $$("dialog[open]").forEach(d => d.close());
@@ -650,7 +661,7 @@ $$("[data-open]").forEach(b => b.onclick = () => api("/api/open", { What: b.data
 // "Conectar um aparelho": one wizard for the app, the link and a guest
 $$("[data-connect]").forEach(b => b.onclick = () => { pickTab("c-pick"); $("#connect").showModal(); loadWeb(); });
 $("#cClose").onclick = () => $("#connect").close();
-$("#cBack").onclick = () => pickTab("c-pick");
+$("#cBack").onclick = () => pickTab(!$("#c-web").hidden && !$("#webStep2").hidden ? "c-web" : "c-pick"); // from step 2 to step 1
 
 // first-run / login overlay
 let ovShown = "";
@@ -793,8 +804,18 @@ let apkLink = "";
 const loadApk = () => apkLink || api("/api/apk").then(r => { apkLink = r.url; $("#apkQR").src = r.qr; $("#apkQR").hidden = false; }).catch(() => {});
 $("#apkCopy").onclick = async () => { await loadApk(); if (apkLink) copyText(apkLink, "Link do app copiado. Abra no celular Android para baixar"); };
 
-// iPhone and browsers: a page that talks straight to this PC. The QR code here is the owner's, with every permission.
-let webLink = null;
+// iPhone and browsers: a page that talks straight to this PC. Step 1 puts its icon on the Home Screen and has no secret;
+// step 2 is the owner's own link, with every permission, to paste in the icon.
+let webLink = null, iconLink = null;
+const webPicture = (r, alt) => { const img = el("img"); img.alt = alt; img.src = r.qr; $("#webQR").classList.remove("paired"); $("#webQR").replaceChildren(img); };
+async function webStep(n) {
+  $("#webStep1").hidden = n !== 1; $("#webStep2").hidden = n !== 2; $("#webLeft").textContent = "";
+  if (n === 2) return webLink ? (webPicture(webLink, "QR code do passo 2"), loadWeb()) : ($("#webQR").textContent = "O QR code aparece aqui", guestOnly || $("#webBtn").click());
+  try { iconLink ??= await api("/api/web/icon"); } catch (e) { return fail(e); }
+  if (!$("#webStep1").hidden) webPicture(iconLink, "QR code do passo 1");
+}
+$("#webNext").onclick = () => webStep(2);
+$("#iconCopy").onclick = () => iconLink && copyText(iconLink.url, "Link do passo 1 copiado. Mande para o iPhone e abra no Safari");
 async function loadWeb() {
   const s = await api("/api/web").catch(() => null);
   if (!s) return;
@@ -804,21 +825,21 @@ async function loadWeb() {
   if (webLink && !s.links.some(l => l.id === webLink.id)) { // used, cancelled or expired
     const used = Date.now() < new Date(webLink.until);
     webLink = null; $("#webCopy").hidden = true; $("#webLeft").textContent = "";
-    $("#webQR").classList.toggle("paired", used); $("#webQR").textContent = used ? "✓ Aparelho conectado" : "O QR code expirou. Gere outro.";
+    if (!$("#webStep2").hidden) $("#webQR").classList.toggle("paired", used), $("#webQR").textContent = used ? "✓ Aparelho conectado" : "O QR code expirou. Gere outro.";
   }
-  if (webLink) $("#webLeft").textContent = "Vale por mais " + clock(new Date(webLink.until) - Date.now()) + ", uma vez só";
+  if (webLink && !$("#webStep2").hidden) $("#webLeft").textContent = "Vale por mais " + clock(new Date(webLink.until) - Date.now()) + ", uma vez só";
   const open = s.links.filter(l => l.guest);
   if (changed("webGuests", open)) $("#guestLinks").replaceChildren(...open.map(l => row(l.name, "Convite ainda não usado, vale até " + new Date(l.until).toLocaleString("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" }),
     button("Cancelar", "btn ghost", () => api("/api/web/cancel", { ID: l.id }).then(() => { toast("Convite cancelado"); loadWeb(); }).catch(fail)))));
 }
 setInterval(() => { if (isOn("#devices") || $("#connect").open) loadWeb(); }, 1500);
 $("#webBtn").onclick = busy("#webBtn", "", async () => {
-  const r = await api("/api/web/link", { Owner: true }), img = el("img");
-  webLink = r; img.alt = "QR code do site para o iPhone ou o navegador"; img.src = r.qr;
-  $("#webQR").classList.remove("paired"); $("#webQR").replaceChildren(img); $("#webCopy").hidden = false; $("#webBtn").textContent = "Gerar outro";
+  webLink = await api("/api/web/link", { Owner: true });
+  if (!$("#webStep2").hidden) webPicture(webLink, "QR code do passo 2");
+  $("#webCopy").hidden = false; $("#webBtn").textContent = "Gerar outro";
   loadWeb();
 });
-$("#webCopy").onclick = () => webLink && copyText(webLink.url, "Link copiado. Ele dá acesso total ao PC: abra só no seu aparelho");
+$("#webCopy").onclick = () => webLink && copyText(webLink.url, "Link copiado. Ele dá acesso total ao PC: use só no seu aparelho");
 
 // library
 let games = null;

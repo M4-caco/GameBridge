@@ -24,9 +24,14 @@ const cases = {
     const a = new Adapt(20000, 3500), t = [0];
     feed(a, t, 20, 0, 8); assert.equal(feed(a, t, 20, 9, 8), MIN_KBPS); assert.equal(feed(a, t, 60, 9, 8), -1);
   },
-  risingPingCountsAsTrouble() {
+  fullBuffersCountAsTrouble() { // the ping goes up and stays there
     const a = new Adapt(20000, 20000), t = [0];
-    feed(a, t, 20, 0, 10); assert.equal(feed(a, t, 5, 0, 90), 14000);
+    feed(a, t, 20, 0, 10); assert.equal(feed(a, t, 9, 0, 300), -1); assert.equal(feed(a, t, 6, 0, 300), 14000);
+    assert.equal(feed(a, t, 60, 0, 300), -1); // it didn't help: that is this network's ping, not too much data
+  },
+  jumpyPingOnAGoodLinkNeverChanges() { // a real session: same house, best ping 2 ms, nothing lost, and the quality fell 3 times in 75 s
+    const a = new Adapt(16174, 16174), t = [0];
+    for (let i = 0; i < 100; i++) assert.equal(feed(a, t, 3, 0, 2) + feed(a, t, 6, 0, 45 + i * 3), -2);
   },
   noDataIsNeutral() { assert.equal(feed(new Adapt(20000, 10000), [0], 600, -1, -1), -1); },
   climbsBackSlowlyAndStopsAtTarget() {

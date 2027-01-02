@@ -176,6 +176,11 @@ func TestRendezvous(t *testing.T) {
 	if m, ok := next(300 * time.Millisecond); ok {
 		t.Fatalf("answered again: %+v", m)
 	}
+	before := len(w.relays.sealers())
+	link(t, w, WebLink{Guest: true, Name: "Ana"}, time.Hour)
+	if n := len(w.relays.sealers()); n != before+1 {
+		t.Fatalf("a new link must be heard at once: %d, were %d", n, before)
+	}
 	w.app.update(func(c *Config) { c.WebHomeOnly = true })
 	if len(w.relays.sealers()) != 0 {
 		t.Fatal("still listening after the owner turned it off")

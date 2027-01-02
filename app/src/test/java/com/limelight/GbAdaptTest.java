@@ -51,11 +51,23 @@ public class GbAdaptTest {
     }
 
     @Test
-    public void risingPingCountsAsTrouble() {
+    public void fullBuffersCountAsTrouble() { // the ping goes up and stays there
         GbAdapt a = new GbAdapt(20000, 20000);
         long[] t = {0};
         feed(a, t, 20, 0, 10);
-        assertEquals(14000, feed(a, t, 5, 0, 90));
+        assertEquals(-1, feed(a, t, 9, 0, 300));
+        assertEquals(14000, feed(a, t, 6, 0, 300));
+        assertEquals(-1, feed(a, t, 60, 0, 300)); // it didn't help: that is this network's ping, not too much data
+    }
+
+    @Test
+    public void jumpyPingOnAGoodLinkNeverChanges() { // a real session: same house, best ping 2 ms, nothing lost, and the quality fell 3 times in 75 s
+        GbAdapt a = new GbAdapt(16174, 16174);
+        long[] t = {0};
+        for (int i = 0; i < 100; i++) {
+            assertEquals(-1, feed(a, t, 3, 0, 2));
+            assertEquals(-1, feed(a, t, 6, 0, 45 + i * 3));
+        }
     }
 
     @Test

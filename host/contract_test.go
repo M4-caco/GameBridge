@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func readPage(t *testing.T) string {
@@ -120,6 +121,21 @@ func TestPageAnswersAreSent(t *testing.T) {
 	for _, a := range answers {
 		if !hostSends[a] {
 			t.Errorf("site/app.js waits for {t: %q}, but the host never sends it: the page would hang", a)
+		}
+	}
+}
+
+// The two steps of an iPhone: the first address carries nothing (so it never expires), and the page knows both marks.
+func TestPageKnowsTheTwoSteps(t *testing.T) {
+	js, w := readPage(t), newTestWeb(t)
+	step2 := iconStep2(link(t, w, WebLink{Name: "iPhone"}, time.Hour))
+	if strings.Contains(iconPage, "#") || !strings.HasPrefix(step2, siteURL+"?colar#") {
+		t.Fatalf("step 1 has no secret, and the owner's link says it is for the icon: %q", step2[:len(siteURL)+10])
+	}
+	newPhone(t, step2) // still a whole link
+	for _, mark := range []string{"icone", "colar"} {
+		if !strings.Contains(js, `addr("`+mark+`")`) {
+			t.Errorf("site/app.js does not know ?%s", mark)
 		}
 	}
 }
