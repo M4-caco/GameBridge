@@ -116,5 +116,43 @@ const server = http.createServer((q, r) => {
   const open = () => p.evaluate(() => document.querySelector("#padTest").open && document.querySelectorAll("dialog[open]").length === 1);
   await p.keyboard.press("Escape"); assert.ok(await open()); assert.equal(await p.isVisible("#padTest [data-close]"), false);
   await hold(1, 1); await p.waitForTimeout(700); assert.ok(await open()); await p.waitForTimeout(600); assert.equal(await open(), false); await hold(1, 0); step("tester: only B held for a second leaves");
+
+  // which picture each controller gets, the same rules in the Android app
+  const models = await p.evaluate(async () => { const { modelOf } = await import("./padview.js"); return [["GameSir-X2 Pro", "3537"], ["Xbox 360 Controller", "3537"], ["GameSir-G8 Galileo", "3537"], ["GameSir-G7 SE", "3537"], ["GameSir-Nova Lite", "3537"], ["GameSir-T4k", "3537"], ["Razer Kishi V2", "1532"], ["Razer Wolverine", "1532"], ["Backbone One PlayStation Edition", "358a"],
+    ["Wireless Controller", "054c"], ["DualSense Wireless Controller", ""], ["PS4 Controller", "0f0d"], ["Xbox Wireless Controller", "045e"], ["8BitDo Ultimate", "2dc8"], ["Controle", ""]].map(a => modelOf(...a)).join(); });
+  assert.equal(models, "tele,tele,tele,desl,desl,desl,tele,desl,tele,lado,lado,lado,desl,desl,desl");
+  const js = fs.readFileSync(path.join(site, "padview.js"), "utf8"), java = fs.readFileSync(path.join(site, "../app/src/main/java/com/limelight/GbPadView.java"), "utf8");
+  const rules = [...java.matchAll(/Pattern\.compile\("(.*?)", /g)].map(m => m[1].replaceAll("\\\\", "\\")); assert.equal(rules.length, 3); for (const r of rules) assert.ok(js.includes(`/${r}/i`), r);
+  step("identification: the same in the page and in the app");
+
+  const shot = process.env.SHOT || require("node:os").tmpdir() + "/testador.png";
+  const ready = w => p.waitForFunction(w => { const c = document.querySelector("#padPic"); return c.width === w && c.getContext("2d").getImageData(c.width / 2, 520, 1, 1).data[3] === 255; }, w, { timeout: 15000 });
+  for (const [id, model, names, spots] of [
+    ["Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)", "lado", ["✕", "L1", "Touchpad"], [[0, 938, 521], [1, 1015, 446], [5, 1000, 230], [7, 960, 140], [14, 199, 446], [16, 600, 560], [17, 600, 296], [11, 766, 668]]],
+    ["Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", "desl", ["A", "LB", "Captura"], [[0, 938, 525], [3, 938, 375], [4, 200, 230], [6, 240, 140], [13, 426, 717], [9, 698, 296], [17, 600, 400], [10, 262, 446]]]]) {
+    await p.evaluate(id => { window.__pad.id = id; window.__pad.axes = [0, 0, 0, 0]; window.__rest = null; }, id); await plug(true);
+    await p.evaluate(() => document.querySelector("#padTest").showModal()); await ready(1200); await p.waitForTimeout(700); await look();
+    for (const [n, x, y] of spots) {
+      await hold(n, 1); await p.waitForTimeout(300); const d = await look(); assert.ok(d && d[0] <= x && d[2] >= x && d[1] <= y && d[3] >= y, model + " " + n + ": " + d);
+      await hold(n, 0); await p.waitForTimeout(500); assert.equal(await look(), null, model + " " + n + " didn't come back");
+    }
+    await hold(0, 1); await hold(4, 1); await hold(17, 1); await hold(7, 1); await hold(15, 1); await hold(18, 1); await p.evaluate(() => { window.__pad.axes = [-.6, -.5, .7, .3]; }); await p.waitForTimeout(400);
+    const said = await p.evaluate(() => [...document.querySelectorAll("#padKeys b")].map(b => b.textContent)); for (const n of [...names, "Extra 19"]) assert.ok(said.includes(n), said.join());
+    assert.equal(await p.isVisible("#padExtra"), false);
+    await p.screenshot({ path: shot.replace(".png", "-" + model + ".png") });
+    for (const n of [0, 4, 17, 7, 15, 18]) await hold(n, 0);
+    if (model === "lado") { await hold(1, 1); await p.waitForTimeout(1300); await hold(1, 0); }
+  }
+  step("tester: the other two pictures, their letters and the extra buttons");
+  await p.touchscreen.tap(...await mid("#padModel")); await ready(1704); assert.equal(await p.evaluate(() => localStorage.getItem("gbPadModel:045e:0b13")), "tele");
+  await press(0); await press(9); await p.waitForTimeout(200); assert.equal(await p.evaluate(() => localStorage.getItem("gbPadModel:045e:0b13")), "tele"); step("tester: a touch changes the picture, kept for that controller; its buttons don't");
+  await p.evaluate(() => { window.__pad.id = "GameSir-X2 Pro (Vendor: 3537 Product: 1051)"; }); await p.waitForTimeout(100); assert.equal(await p.isVisible("#padExtra"), true); await p.waitForTimeout(700); await p.screenshot({ path: shot.replace(".png", "-tele.png") });
+  await hold(1, 1); await p.waitForTimeout(1300); await hold(1, 0);
+
+  // the way in: the first line of the settings, with the controller's name, and back to it
+  await p.evaluate(() => document.querySelector("#gear").onclick()); await p.waitForTimeout(150); await p.screenshot({ path: shot.replace(".png", "-config.png") });
+  const first1 = await p.evaluate(() => { const b = document.querySelector("#groups button"), r = b.getBoundingClientRect(); return { text: b.textContent, seen: r.top >= 0 && r.bottom <= innerHeight }; }); assert.deepEqual(first1, { text: "Testar controleGameSir-X2 Pro", seen: true });
+  await press(12); await press(0); assert.ok(await p.evaluate(() => document.querySelector("#padTest").open && document.activeElement.id === "padTest")); await hold(1, 1); await p.waitForTimeout(1300); await hold(1, 0); await p.waitForTimeout(150);
+  assert.ok((await at()).id.startsWith("Testar controle")); step("settings: the tester is the first line, opened with the controller and back to it");
   await browser.close(); server.close();
 })().catch(e => { console.log("FAILED", e); process.exit(1); });

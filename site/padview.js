@@ -1,19 +1,36 @@
 // The controller's picture in the tester: each piece moves and lights with what is pressed, and the rest never changes.
 // The pieces (pads/<model>: at rest "<n>", lit "<n>x", in the browser's standard button order; pos.json says where) are shared
 // with the Android app (GbPadView.java), which draws them the same way.
-const W = 1704, H = 895, FIRE = "#FF6600", DOWN = 56, BUTTONS = 18; // DOWN: how far a trigger sinks
-const STICKS = { s0: [264, 464, 0, 10], s2: [1435, 697, 2, 11] }; // middle, first axis, click
+const FIRE = "#FF6600", BUTTONS = 18;
+const REST = ["Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide"];
+// what each picture has written on it, in the browser's order; the last one is the touchpad where there is one
+export const NAMES = {
+  tele: ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", ...REST, "Captura"],
+  lado: ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", ...REST, "Touchpad"],
+  desl: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", ...REST, "Captura"],
+};
+// Which picture a controller gets, by its name and vendor: the ones that hold a phone, then PlayStation's, then all others. A GameSir
+// that doesn't say its model is taken for one that holds a phone. The same as GbPadView.java's.
+export const modelOf = (name, vendor) =>
+  /backbone|kishi|gamevice|leadjoy|mg-x|\batom\b/i.test(name) || vendor === "358a" || vendor === "27f8"
+  || (vendor === "3537" || /gamesir/i.test(name)) && !/\b(g[3-7]|t\d)|nova|cyclone|kaleid|tegenaria|tarantula/i.test(name) ? "tele"
+  : vendor === "054c" || /dualsense|dualshock|\bps[45]\b/i.test(name) ? "lado" : "desl";
 
 export class PadView {
-  constructor(canvas, model = "tele") {
-    this.canvas = canvas; canvas.width = W; canvas.height = H; this.c = canvas.getContext("2d");
+  constructor(canvas) {
+    this.canvas = canvas; this.c = canvas.getContext("2d");
     this.b = Array(BUTTONS).fill(0); this.ax = [0, 0, 0, 0]; this.seen = ""; this.img = null; this.cut = document.createElement("canvas");
-    this.load("pads/" + model + "/").catch(() => {}); // no network: the names of what is pressed are still listed beside it
   }
-  async load(dir) {
-    const pos = await (await fetch(dir + "pos.json")).json(), img = {};
+  use(model) {
+    if (model === this.model) return;
+    this.model = model;
+    this.load("pads/" + model + "/", model).catch(() => { if (this.model === model) { this.img = null; this.canvas.width = this.canvas.width; } }); // no network: the names of what is pressed are still listed beside it
+  }
+  async load(dir, model) {
+    const { _: at, ...pos } = await (await fetch(dir + "pos.json")).json(), img = {}; // _: the picture's size, the sticks' middles, how far a trigger sinks, where its % is written
     await Promise.all(["fundo", ...Object.keys(pos)].map(k => { const i = img[k] = new Image(); i.src = dir + k + ".webp"; return i.decode(); }));
-    this.pos = pos; this.img = img;
+    if (this.model !== model) return; // changed again meanwhile
+    this.at = at; this.pos = pos; this.img = img; this.seen = ""; [this.canvas.width, this.canvas.height] = at.size;
   }
   // p: a gamepad, or null. Called again and again while the tester is open; draws only when something moved.
   show(p) {
@@ -30,23 +47,23 @@ export class PadView {
     c.drawImage(i, x + dx + (i.width - w) / 2, y + dy + (i.height - h) / 2, w, h); c.restore();
   }
   paint() {
-    const { c, b, img, pos, cut } = this; c.clearRect(0, 0, W, H); c.drawImage(img.fundo, 0, 0);
+    const { c, b, img, pos, cut, at } = this; c.clearRect(0, 0, ...at.size); c.drawImage(img.fundo, 0, 0);
     for (const n of [6, 7]) { // goes down behind the shoulder button: kept inside its own outline
       const v = b[n], i = img[n], t = (cut.width = i.width, cut.height = i.height, cut.getContext("2d"));
-      t.drawImage(i, 0, v * DOWN); if (v > .01) { t.globalAlpha = .25 + v * .75; t.drawImage(img[n + "x"], 0, v * DOWN); t.globalAlpha = 1; }
+      t.drawImage(i, 0, v * at.down); if (v > .01) { t.globalAlpha = .25 + v * .75; t.drawImage(img[n + "x"], 0, v * at.down); t.globalAlpha = 1; }
       t.globalCompositeOperation = "destination-in"; t.drawImage(i, 0, 0);
       c.save(); if (v > .01) { c.shadowColor = FIRE; c.shadowBlur = 22 * v; } c.drawImage(cut, ...pos[n]); c.restore();
     }
-    for (const n of [4, 5, 0, 1, 2, 3, 8, 9, 16, 17]) { const v = b[n], big = n === 4 || n === 5, dy = v * (big ? 5 : 3), size = 1 - v * (big ? .012 : .06); this.put("" + n, 1, 0, dy, size); this.put(n + "x", v, 0, dy, size); }
+    for (const n of [4, 5, 0, 1, 2, 3, 8, 9, 16, 17]) { const v = b[n], big = img[n].width > 150, dy = v * (big ? 5 : 3), size = 1 - v * (big ? .012 : .06); this.put("" + n, 1, 0, dy, size); this.put(n + "x", v, 0, dy, size); }
     const dx = (b[15] - b[14]) * 2, dy = b[13] * 3 - b[12] * 2 + (b[14] + b[15]) * 2; this.put("cruz", 1, dx, dy);
     for (const n of [12, 13, 14, 15]) this.put(n + "x", b[n], dx, dy);
-    for (const k in STICKS) {
-      const [x, y, a, n] = STICKS[k], X = this.ax[a], Y = this.ax[a + 1], v = b[n], on = Math.max(Math.min(1, Math.hypot(X, Y) * 3 - .15), v), i = img[k], w = i.width * (1 - v * .06), h = i.height * (1 - v * .06);
+    for (const [k, a, n] of [["s0", 0, 10], ["s2", 2, 11]]) { // first axis, click
+      const [x, y] = at[k], X = this.ax[a], Y = this.ax[a + 1], v = b[n], on = Math.max(Math.min(1, Math.hypot(X, Y) * 3 - .15), v), i = img[k], w = i.width * (1 - v * .06), h = i.height * (1 - v * .06);
       c.save();
       if (on > .01) { c.globalAlpha = on; c.lineWidth = 9; c.strokeStyle = c.shadowColor = FIRE; c.shadowBlur = 24; c.beginPath(); c.arc(x, y, 85, 0, 7); c.stroke(); c.globalAlpha = 1; }
       c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 14; c.shadowOffsetY = 6; c.drawImage(i, x + X * 22 - w / 2, y + 6 + Y * 22 - h / 2 + v * 3, w, h); c.restore();
     }
     c.font = "600 42px system-ui, sans-serif"; c.fillStyle = FIRE; c.textBaseline = "middle";
-    for (const [n, x, side] of [[6, 57, "left"], [7, W - 57, "right"]]) { const v = Math.round(b[n] * 100); c.textAlign = side; if (v) c.fillText(v + "%" + (v > 98 ? " máx." : ""), x, 32); }
+    for (const [n, x, side] of [[6, at.percent[0], "left"], [7, at.percent[1], "right"]]) { const v = Math.round(b[n] * 100); c.textAlign = side; if (v) c.fillText(v + "%" + (v > 98 ? " máx." : ""), x, at.percent[2]); }
   }
 }

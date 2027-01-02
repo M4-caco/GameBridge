@@ -27,7 +27,8 @@ import java.util.Locale;
 public class GbPadsActivity extends Activity implements InputManager.InputDeviceListener {
     private static final int HOLD_MS = 1000;
     private GbPadView pad;
-    private TextView name, id, keys, hint;
+    private TextView name, id, swap, extra, hint;
+    private LinearLayout keys;
     private View bar;
     private InputDevice shown; // the one in use: the last that sent something, or the first found
     private final Runnable leave = this::finish;
@@ -37,6 +38,15 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         if (d == null || d.isVirtual()) return false;
         int s = d.getSources();
         return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+
+    /** The first controller connected (null: none). */
+    static InputDevice first() {
+        for (int n : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(n);
+            if (isPad(d)) return d;
+        }
+        return null;
     }
 
     @Override
@@ -49,9 +59,23 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         all.setPadding(px(28), px(12), px(28), px(10));
         all.setOnClickListener(v -> { if (shown == null) finish(); });
         all.setFocusable(false); // clickable things get the focus from a controller, and Android paints it over the whole screen
-        all.addView(name = text(18, GbSheet.TEXT, Gravity.CENTER));
+        FrameLayout head = new FrameLayout(this);
+        LinearLayout who = new LinearLayout(this);
+        who.setOrientation(LinearLayout.VERTICAL);
+        who.addView(name = text(18, GbSheet.TEXT, Gravity.CENTER));
         name.setTypeface(Typeface.DEFAULT_BOLD);
-        all.addView(id = text(13, GbSheet.DIM, Gravity.CENTER));
+        who.addView(id = text(13, GbSheet.DIM, Gravity.CENTER));
+        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
+        wlp.leftMargin = wlp.rightMargin = px(130);
+        head.addView(who, wlp);
+        head.addView(swap = text(13, GbSheet.DIM, Gravity.CENTER_VERTICAL | Gravity.END), new FrameLayout.LayoutParams(px(126), px(48), Gravity.END));
+        swap.setText("Trocar desenho");
+        swap.setOnClickListener(v -> { // by touch only: a controller's buttons do nothing here
+            prefs().edit().putString(modelKey(shown), GbPadView.MODELS.get((GbPadView.MODELS.indexOf(model(shown)) + 1) % GbPadView.MODELS.size())).apply();
+            show(shown);
+        });
+        swap.setFocusable(false);
+        all.addView(head);
 
         pad = new GbPadView(this);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1);
@@ -59,7 +83,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         all.addView(pad, plp);
 
         FrameLayout foot = new FrameLayout(this); // what is pressed on the left; the hint stays still in the middle
-        foot.addView(keys = text(14, GbSheet.ORANGE, Gravity.START), new FrameLayout.LayoutParams(px(230), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
+        foot.addView(keys = new LinearLayout(this), new FrameLayout.LayoutParams(px(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL));
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -75,13 +99,16 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         tlp.topMargin = px(4);
         mid.addView(track, tlp);
         foot.addView(mid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        foot.addView(extra = text(11, GbSheet.DIM, Gravity.END), new FrameLayout.LayoutParams(px(260), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
+        extra.setMaxLines(3);
+        extra.setText("M1 e M2 vêm sem função. Segure View + Menu + M1 por 3 s e aperte o botão a imitar. O próprio M1 limpa.");
         all.addView(foot);
         setContentView(all);
 
         if (getIntent().getBooleanExtra("gb_demo", false)) { // for the emulator's picture: no controller there
             java.util.Collections.addAll(pad.down, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_DPAD_RIGHT);
             pad.lt = .5f; pad.rt = 1; pad.lx = -.6f; pad.ly = -.5f; pad.rx = .7f; pad.ry = .3f;
-            say();
+            pad.down.add(-704);
         }
     }
 
@@ -99,8 +126,27 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         }
     }
 
+    private android.content.SharedPreferences prefs() {
+        return android.preference.PreferenceManager.getDefaultSharedPreferences(this);
+    }
+
+    private static String modelKey(InputDevice d) { // the picture the person chose for it
+        return "gb_pad_model:" + (d.getVendorId() == 0 ? d.getName() : String.format(Locale.ROOT, "%04x:%04x", d.getVendorId(), d.getProductId()));
+    }
+
+    private String model(InputDevice d) {
+        String own = prefs().getString(modelKey(d), null);
+        return GbPadView.MODELS.contains(own) ? own : GbPadView.modelOf(d.getName(), d.getVendorId());
+    }
+
     private void show(InputDevice d) {
         shown = d;
+        String m = d != null ? model(d) : getIntent().getStringExtra("gb_model"); // that one for the emulator's picture
+        pad.use(m == null ? "tele" : m);
+        say();
+        swap.setVisibility(d == null ? View.GONE : View.VISIBLE);
+        boolean m1 = d != null && pad.isModel("tele") && GbPadView.gameSir(d.getName(), d.getVendorId()) && !d.getName().matches("(?i).*\\b(x[3-5]|g8).*");
+        extra.setVisibility(m1 || d == null && getIntent().getBooleanExtra("gb_demo", false) ? View.VISIBLE : View.GONE);
         if (d == null) {
             name.setText("Nenhum controle");
             id.setText("Ligue por USB ou Bluetooth e aperte um botão.");
@@ -115,7 +161,7 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         }
         name.setText(d.getName());
         id.setText(s);
-        hint.setText("Segure B por 1 segundo para sair");
+        hint.setText("Segure " + pad.nameOf(KeyEvent.KEYCODE_BUTTON_B) + " por 1 segundo para sair");
     }
 
     private void find() {
@@ -129,14 +175,25 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         pad.down.clear(); // the one in use left with something pressed
         pad.lx = pad.ly = pad.rx = pad.ry = pad.lt = pad.rt = pad.hatX = pad.hatY = 0;
         hold(false);
-        say();
         show(first);
     }
 
     private void say() { // every button by its name, also those the picture doesn't have
-        StringBuilder s = new StringBuilder();
-        for (int k : pad.down) s.append(s.length() > 0 ? "  " : "").append(KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "").replace("DPAD_UP", "↑").replace("DPAD_DOWN", "↓").replace("DPAD_LEFT", "←").replace("DPAD_RIGHT", "→").replace("THUMB", "analógico "));
-        keys.setText(s);
+        keys.removeAllViews();
+        for (int k : pad.down) {
+            String n = k < 0 ? "Extra " + -k : pad.nameOf(k);
+            if (n == null) n = KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replaceFirst("^BUTTON_(?=\\d)", "Extra ").replace("BUTTON_", "");
+            TextView t = text(13, GbSheet.ON_ORANGE, Gravity.CENTER);
+            t.setText(n);
+            t.setPadding(px(9), px(2), px(9), px(2));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(GbSheet.ORANGE);
+            bg.setCornerRadius(px(8));
+            t.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = px(6);
+            keys.addView(t, lp);
+        }
         pad.changed();
     }
 
@@ -152,9 +209,10 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         InputDevice dev = e.getDevice(); // looked up once: it can disconnect between calls
-        if (!isPad(dev)) return super.dispatchKeyEvent(e); // the phone's own keys
-        if (shown == null || shown.getId() != dev.getId()) show(dev);
-        int k = e.getKeyCode();
+        if (!isPad(dev)) { // the phone's own keys; but some controllers send their extra buttons as a keyboard of the same vendor and product
+            if (dev == null || shown == null || dev.getVendorId() == 0 || dev.getVendorId() != shown.getVendorId() || dev.getProductId() != shown.getProductId()) return super.dispatchKeyEvent(e);
+        } else if (shown == null || shown.getId() != dev.getId()) show(dev);
+        int k = e.getKeyCode() == KeyEvent.KEYCODE_UNKNOWN ? -e.getScanCode() : e.getKeyCode(); // one Android doesn't know: told apart by its scan code
         boolean b = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BACK; // some controllers send B as Back
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
             pad.down.add(k);

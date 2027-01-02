@@ -49,6 +49,7 @@ public class GbSettingsActivity extends Activity {
 
     static final int IMAGE = 0, SOUND = 1, PAD = 2, PLAY = 3, PC = 4, ABOUT = 5;
     private static final String[] NAMES = {"Imagem e internet", "Som", "Controles e toque", "Durante o jogo", "Este PC", "Sobre"};
+    private static final String TESTER = "Testar controle";
     private static final int[] ICONS = {R.drawable.gb_i_image, R.drawable.gb_i_sound, R.drawable.gb_i_pad, R.drawable.gb_i_bar,
             R.drawable.gb_i_monitor, R.drawable.gb_i_about};
     private static final String AWAY_PAGE = "gb_away"; // extra: open straight on "Este PC" (where "Fora de casa" is)
@@ -61,6 +62,7 @@ public class GbSettingsActivity extends Activity {
     private ScrollView page;
     private TextView where;
     private final View[] tiles = new View[NAMES.length];
+    private View tester; // above the groups: what people look for first
     private int current = -1; // the group that is open; -1 = the list of groups
     private boolean diagnostics; // the "Diagnóstico" line shows (after holding the version)
     private volatile boolean asking; // the PC is being asked, or told, something
@@ -127,8 +129,10 @@ public class GbSettingsActivity extends Activity {
         grid.setBackground(glass(px(20)));
         list.addView(grid);
         body.addView(list);
+        grid.addView(tester = tile(R.drawable.gb_i_pad, TESTER, this::test), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         for (int i = 0; i < NAMES.length; i++) {
-            tiles[i] = tile(i);
+            final int idx = i;
+            tiles[i] = tile(ICONS[i], NAMES[i], () -> show(idx));
             grid.addView(tiles[i], new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
@@ -200,18 +204,27 @@ public class GbSettingsActivity extends Activity {
         else show(-1);
     }
 
+    private void test() {
+        startActivity(new Intent(this, GbPadsActivity.class));
+    }
+
+    private static String padName() {
+        android.view.InputDevice d = GbPadsActivity.first();
+        return d == null ? "Nenhum controle" : d.getName();
+    }
+
     // A group's line: icon, name, what it is set to now, and an arrow.
-    private View tile(int i) {
+    private View tile(int picture, String label, Runnable run) {
         LinearLayout t = new LinearLayout(this);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(px(14), px(13), px(14), px(13));
         t.setFocusable(true);
         t.setBackground(rowBg());
         android.widget.ImageView icon = new android.widget.ImageView(this);
-        icon.setImageResource(ICONS[i]);
+        icon.setImageResource(picture);
         icon.setColorFilter(GbSheet.ORANGE);
         t.addView(icon, new LinearLayout.LayoutParams(px(24), px(24)));
-        TextView name = text(NAMES[i], 16, true, GbSheet.TEXT);
+        TextView name = text(label, 16, true, GbSheet.TEXT);
         name.setPadding(px(14), 0, px(12), 0);
         t.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView value = text("", 13, false, GbSheet.DIM);
@@ -221,7 +234,7 @@ public class GbSettingsActivity extends Activity {
         t.addView(value);
         t.addView(text("  ›", 18, true, GbSheet.DIM));
         t.setTag(value);
-        t.setOnClickListener(v -> show(i));
+        t.setOnClickListener(v -> run.run());
         return t;
     }
 
@@ -272,6 +285,8 @@ public class GbSettingsActivity extends Activity {
                 pc == null ? "PC não encontrado" : (pc.optBoolean("keep") ? "Monitor ligado" : "Monitor desliga no jogo")
                         + " · Luzes " + (pc.optBoolean("night") ? "apagam" : "acesas"),
                 "Versão " + GbUpdater.currentBuild()};
+        ((TextView) tester.getTag()).setText(padName());
+        tester.setContentDescription(TESTER + ": " + padName());
         for (int i = 0; i < v.length; i++) {
             ((TextView) tiles[i].getTag()).setText(v[i]);
             tiles[i].setContentDescription(NAMES[i] + ": " + v[i]);
@@ -378,7 +393,7 @@ public class GbSettingsActivity extends Activity {
                         on -> prefs.edit().putBoolean(VIBRATE, on).apply());
                 toggle("Vários controles", "Cada controle ligado no celular vira um jogador no PC. Desligado: o PC sempre vê um controle, mesmo sem nenhum.",
                         prefs.getBoolean(MULTI, true), on -> prefs.edit().putBoolean(MULTI, on).apply());
-                button("Testar controles conectados", () -> startActivity(new Intent(this, GbPadsActivity.class)));
+                button(TESTER, this::test);
                 section("Botões");
                 info("Trocar de jogo", "Setas, L1 e R1");
                 info("Jogar", "A");

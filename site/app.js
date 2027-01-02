@@ -5,7 +5,7 @@
 import { meet, stun } from "./relay.js";
 import { Adapt } from "./adapt.js";
 import * as V from "./vpad-math.js";
-import { PadView } from "./padview.js";
+import { PadView, NAMES, modelOf } from "./padview.js";
 
 const $ = s => document.querySelector(s);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
@@ -932,7 +932,8 @@ function move(dir) {
   best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
 }
 const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     LB RB  Trocar     Y  Opções do jogo     ☰  Configurações" : mobile ? "Sem controle ligado: ele aparece na tela durante o jogo" : "Ligue um controle neste computador e aperte um botão";
-addEventListener("gamepadconnected", e => { if (real(e.gamepad)) touchWins = false; padText(); }); addEventListener("gamepaddisconnected", padText); padText();
+const padChange = () => { padText(); if ($("#settings").open) drawSettings(); };
+addEventListener("gamepadconnected", e => { if (real(e.gamepad)) touchWins = false; padChange(); }); addEventListener("gamepaddisconnected", padChange); padText();
 
 // ---- the rest
 $("#paste").onsubmit = e => {
@@ -1156,6 +1157,8 @@ function row(icon, name, run, { sub, value, on, danger } = {}) {
   b.onclick = async () => { await run(); if ($("#settings").open) drawSettings(); };
   return b;
 }
+const testPad = () => { $("#padTest").showModal(); $("#padTest").focus(); return new Promise(ok => $("#padTest").addEventListener("close", ok, { once: true })); }; // the lines are drawn again (and get the focus back) only after it
+const padSays = () => pads().length ? idOf(pads()[0]).name : "Nenhum controle";
 const GROUPS = {
   image: ["image", "Imagem e internet", () => `${RES[general.res()]} · ${general.fps()} FPS · ${QUAL[general.q()]}`, () => [
     row("image", "Qualidade", pickQ, { value: QUAL[general.q()], sub: game && hasProfile(game.g) ? "Este jogo usa o próprio perfil" : "Quanto de internet a imagem usa" }),
@@ -1172,7 +1175,7 @@ const GROUPS = {
     touch && row("pad", "Tamanho", pickPadSize, { value: PADSIZE[padSize()] }),
     touch && row("pad", "Transparência", pickPadAlpha, { value: padAlpha()[1] }),
     touch && row("pad", "Botão Xbox na tela", () => { localStorage.setItem("gbPadGuide", localStorage.getItem("gbPadGuide") === "1" ? "0" : "1"); padPrefs(); }, { on: localStorage.getItem("gbPadGuide") === "1", sub: "Acima do botão PRO2SIR, vai para o PC (Xbox Game Bar, menu do Steam)" }),
-    row("pad", "Testar controle", () => $("#padTest").showModal(), { value: pads().length ? "Conectado" : "Não encontrado" }),
+    row("pad", "Testar controle", testPad, { value: padSays() }),
     row("pad", "Zona morta", async () => { const v = await pick("Zona morta", "Quanto o analógico do controle mexe antes de contar. Aumente se o jogo anda sozinho.", [["0", "Nenhuma"], ["5", "5%"], ["7", "7%"], ["10", "10%"], ["15", "15%"], ["20", "20%"]], String(Math.round(deadZone * 100))); if (v != null) { localStorage.setItem("gbDead", v); deadZone = +v / 100; } }, { value: deadZone ? Math.round(deadZone * 100) + "%" : "Nenhuma", sub: "Do controle ligado ao " + thing }),
     row("pad", "Inverter A/B e X/Y", () => { swapAB = !swapAB; localStorage.setItem("gbSwapAB", swapAB ? "1" : "0"); }, { on: swapAB, sub: "Para controles com A e B (e X e Y) trocados de lugar" }),
     row("list", "Botões", () => ask("Botões", "Nos jogos: A joga · Y opções do jogo · ☰ Configurações · X assiste quem está jogando · View fecha o jogo aberto · LB e RB trocam de jogo.\nJogando: botão Xbox abre o menu (segure para o do PC) · segure View para o menu · LB + RB + View + ☰ volta aos jogos." + (touch ? "\nNo controle na tela: o botão PRO2SIR, embaixo no meio, abre o menu; os analógicos aparecem onde você encostar o dedo." : "") + "\nNos menus: A escolhe · B volta.", "Entendi"))]],
@@ -1194,7 +1197,7 @@ const GROUPS = {
 let group = "image";
 function drawSettings() {
   const where = [$("#groups"), $("#rows")].find(x => x.contains(document.activeElement)), at = where ? [...where.children].indexOf(document.activeElement) : -1;
-  $("#groups").replaceChildren(...Object.entries(GROUPS).map(([k, [icon, name, says]]) => {
+  $("#groups").replaceChildren(row("pad", "Testar controle", testPad, { sub: padSays() }), ...Object.entries(GROUPS).map(([k, [icon, name, says]]) => {
     const b = row(icon, name, () => { group = k; }, { sub: says() });
     if (k === group) b.setAttribute("aria-current", "true");
     return b;
@@ -1206,22 +1209,34 @@ function drawSettings() {
 }
 function openSettings(g = "image") {
   group = g; drawSettings(); if (!$("#settings").open) $("#settings").showModal();
-  $("#groups [aria-current]").focus();
+  $("#settings .side").scrollTop = 0; $("#groups [aria-current]").focus({ preventScroll: true }); // the tester, the first line, stays in sight
   if (conn && !conn.welcome.guest) askPc().then(p => { pcSays = p || null; if ($("#settings").open) drawSettings(); }, () => {});
 }
 $("#gear").onclick = () => openSettings();
 document.addEventListener("fullscreenchange", () => { if ($("#settings").open) drawSettings(); });
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
-const KEYS = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "Guide", "Captura"];
 const BRANDS = { "054c": "Sony", "045e": "Microsoft", 3537: "GameSir", "2dc8": "8BitDo", "057e": "Nintendo", "046d": "Logitech", 1532: "Razer", "0b05": "ASUS" }; // as GbPadsActivity.java
+// a browser's "Name (… Vendor: 054c Product: 0ce6)" or "054c-0ce6-Name"
+const idOf = p => {
+  const [, vid = "", pid = ""] = /(?:vendor:\s*|^)([0-9a-f]{4})(?:\s*product:\s*|-)([0-9a-f]{4})/i.exec(p?.id || "") || [];
+  return { name: p?.id.replace(/\s*\(.*/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "Controle", vid: vid.toLowerCase(), pid: pid.toLowerCase() };
+};
+const modelKey = i => "gbPadModel:" + (i.vid ? i.vid + ":" + i.pid : i.name); // the picture the person chose for it
+const padModel = (p, i = idOf(p)) => { const own = localStorage.getItem(modelKey(i)); return !p ? "tele" : own in NAMES ? own : modelOf(i.name, i.vid); };
+$("#padModel").onclick = e => { // by touch: a controller's buttons do nothing in the tester
+  const p = pads()[0], all = Object.keys(NAMES); e.currentTarget.blur();
+  if (p) localStorage.setItem(modelKey(idOf(p)), all[(all.indexOf(padModel(p)) + 1) % all.length]);
+};
 let padPicture = null; // made the first time the tester opens
 function showPad(p, hold = 0) { // hold: how much of the second with B held has gone by
-  (padPicture ??= new PadView($("#padPic"))).show(p);
+  const i = idOf(p), model = padModel(p, i), names = NAMES[model];
+  (padPicture ??= new PadView($("#padPic"))).use(model); padPicture.show(p);
   const say = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
-  const [, vid, pid] = /(?:vendor:\s*|^)([0-9a-f]{4})(?:\s*product:\s*|-)([0-9a-f]{4})/i.exec(p?.id || "") || [], keys = p ? p.buttons.flatMap((b, n) => b.pressed ? [KEYS[n] || "Extra " + (n + 1)] : []) : [], sig = keys.join(); // no button goes unseen
-  say("#padName", !p ? "Nenhum controle" : p.id.replace(/\s*\(.*/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "Controle");
-  say("#padId", p ? [BRANDS[vid?.toLowerCase()], vid && vid + ":" + pid, p.buttons.length + " botões", p.axes.length + " eixos"].filter(Boolean).join(" · ") : "");
-  say("#padSay", p ? "Segure B por 1 segundo para sair" : "Ligue por USB ou Bluetooth e aperte um botão.");
+  const keys = p ? p.buttons.flatMap((b, n) => b.pressed ? [names[n] || "Extra " + (n + 1)] : []) : [], sig = keys.join(); // no button goes unseen
+  say("#padName", p ? i.name : "Nenhum controle");
+  say("#padId", p ? [BRANDS[i.vid], i.vid && i.vid + ":" + i.pid, p.buttons.length + " botões", p.axes.length + " eixos"].filter(Boolean).join(" · ") : "");
+  say("#padSay", p ? `Segure ${names[1]} por 1 segundo para sair` : "Ligue por USB ou Bluetooth e aperte um botão.");
+  $("#padModel").hidden = !p; $("#padExtra").hidden = !(p && model === "tele" && (i.vid === "3537" || /gamesir/i.test(i.name)) && !/\b(x[3-5]|g8)/i.test(i.name));
   $("#padTest [data-close]").hidden = !!p; $("#padHold").hidden = !p; $("#padHold").style.backgroundSize = hold * 100 + "% 100%";
   for (const a of [0, 2]) {
     const x = p?.axes[a] || 0, y = p?.axes[a + 1] || 0, d = $("#xy" + a), n = v => (Math.abs(v) < .005 ? 0 : v).toFixed(2).replace(".", ",");

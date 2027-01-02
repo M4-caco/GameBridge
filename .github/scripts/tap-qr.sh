@@ -66,5 +66,19 @@ adb root; adb wait-for-device; sleep 2
 adb shell am start -S -n $PKG/com.limelight.GbPadsActivity; sleep 9; adb exec-out screencap -p > shots/testador.png
 adb shell am start -S -n $PKG/com.limelight.GbPadsActivity --ez gb_demo true; sleep 9; adb exec-out screencap -p > shots/testador-apertado.png
 state "testador de controles"
+for m in lado desl; do adb shell am start -S -n $PKG/com.limelight.GbPadsActivity --ez gb_demo true --es gb_model $m; sleep 6; adb exec-out screencap -p > shots/testador-$m.png; done
+# Made-up controllers (uinput), from the settings' first line to the tester: the picture each one gets, and B held leaves
+pad() { # name vendor product shot
+  ev() { echo "{\"id\":1,\"command\":\"inject\",\"events\":[$1,0,0,0]}"; }
+  { echo "{\"id\":1,\"command\":\"register\",\"name\":\"$1\",\"vid\":$2,\"pid\":$3,\"bus\":\"usb\",\"configuration\":[{\"type\":100,\"data\":[1,3]},{\"type\":101,\"data\":[256,304,305,307,308,310,311,312,313,314,315,316,317,318,708]},{\"type\":103,\"data\":[0,1,2,5,9,10,16,17]}],\"abs_info\":[$(for c in 0 1 2 5; do echo -n "{\"code\":$c,\"info\":{\"value\":0,\"minimum\":-100,\"maximum\":100,\"fuzz\":0,\"flat\":0,\"resolution\":0}},"; done)$(for c in 9 10; do echo -n "{\"code\":$c,\"info\":{\"value\":0,\"minimum\":0,\"maximum\":100,\"fuzz\":0,\"flat\":0,\"resolution\":0}},"; done){\"code\":16,\"info\":{\"value\":0,\"minimum\":-1,\"maximum\":1,\"fuzz\":0,\"flat\":0,\"resolution\":0}},{\"code\":17,\"info\":{\"value\":0,\"minimum\":-1,\"maximum\":1,\"fuzz\":0,\"flat\":0,\"resolution\":0}}]}"
+    sleep 6; ev "1,304,1,1,310,1,1,256,1,1,708,1,3,0,-60,3,1,-50,3,16,1"; sleep 6; ev "1,304,0,1,310,0,1,256,0,1,708,0,1,305,1"; sleep 3; ev "1,305,0"; sleep 1; } | adb shell uinput - >> shots/uinput.txt 2>&1 &
+  adb shell am start -S -n $PKG/com.limelight.GbSettingsActivity; sleep 4
+  adb exec-out screencap -p > "shots/config-$4.png"
+  adb shell am start -n $PKG/com.limelight.GbPadsActivity; sleep 5; adb exec-out screencap -p > "shots/controle-$4.png"; sleep 6; state "$4: depois de segurar B"
+  wait
+}
+pad "GameSir-X2 Pro" 13623 4176 gamesir
+pad "DualSense Wireless Controller" 1356 3302 dualsense
+pad "Xbox Wireless Controller" 1118 2835 xbox
 adb logcat -d -b crash > shots/crash.txt
 exit 0
