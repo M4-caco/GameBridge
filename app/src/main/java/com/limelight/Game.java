@@ -3042,7 +3042,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }).icon(R.drawable.gb_i_sound);
         s.sub("Controle na tela", GbSettingsActivity.padMode(gp), () -> {
             String mode = gp.getString(GbSettingsActivity.PAD_MODE, "auto");
-            GbSheet c = new GbSheet(this, "Controle na tela", "Automático: aparece quando não há controle ligado e some quando você usa um.");
+            GbSheet c = new GbSheet(this, "Controle na tela", "Automático: aparece quando não há controle ligado e some quando você liga um.");
             for (int i = 0; i < GbSettingsActivity.PAD_MODES.length; i++) {
                 final String m = GbSettingsActivity.PAD_MODES[i];
                 c.action(GbSettingsActivity.PAD_MODE_LABEL[i], m.equals(mode) ? "Em uso" : null,

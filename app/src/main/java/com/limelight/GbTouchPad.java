@@ -24,7 +24,7 @@ import com.limelight.preferences.PreferenceConfiguration;
 /**
  * PRO2SIR on-screen controller (Controle v4): flat graphite pieces in one View, floating sticks, real multitouch.
  * Sends through ControllerHandler.reportOscState, the same path as Moonlight's on-screen controller (player 1).
- * Modes (gb_touchpad_mode): auto = shows without a physical controller and hides when one is used, comes back on a
+ * Modes (gb_touchpad_mode): auto = shows without a physical controller and hides when one is connected, comes back on a
  * touch; always; off = only the PRO2SIR button, at the bottom in the middle (no physical controller), to open the game menu.
  */
 final class GbTouchPad extends View implements SharedPreferences.OnSharedPreferenceChangeListener, InputManager.InputDeviceListener {
@@ -183,7 +183,8 @@ final class GbTouchPad extends View implements SharedPreferences.OnSharedPrefere
     @Override
     public void onInputDeviceAdded(int id) {
         if (isPad(InputDevice.getDevice(id))) {
-            padAttached = true;
+            padAttached = padUsed = true; // auto hides at once, before any button
+            releaseAll();
             invalidate();
         }
     }

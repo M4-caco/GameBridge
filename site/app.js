@@ -668,7 +668,7 @@ async function onHold(on) { // for a moment there is something else than the gam
 function onFocus(on, asked) { // someone at the PC clicked another window: many games then ignore the controller
   if (!game) return;
   game.away = !on;
-  const pad = pads().some(p => used.includes(p.index)) && !padOnScreen(); // a real controller in the hands
+  const pad = realOn(pads()) && !padOnScreen(); // a real controller in the hands
   $("#awayTitle").textContent = (pad ? "Aperte A" : touch ? "Toque" : "Clique") + " para voltar ao jogo";
   $("#awaySub").textContent = asked && !on ? "Não deu. Clique no jogo no PC." : "Alguém está usando o PC";
   showAway();
@@ -737,17 +737,18 @@ let guideAt = 0, guideToPC = false;
 // The browser may list a controller that isn't one ahead of the real one, and a game listens to the first: the first here
 // is the one whose buttons are used. The list is the same array each time: this runs 250 times a second during a game.
 const used = [], padsOn = [];
+const real = p => used.includes(p.index) || !/uinput|finger|goodix|fpc/i.test(p.id); // some phones list their fingerprint reader as a controller
 function pads() {
   const all = navigator.getGamepads?.() || [];
   let first = null; padsOn.length = 0;
-  for (const p of all) if (p?.connected) { first ??= p; if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index); }
+  for (const p of all) if (p?.connected) { if (!first || !real(first) && real(p)) first = p; if (!used.includes(p.index) && p.buttons.some(b => b.pressed)) used.push(p.index); }
   for (const i of used) for (const p of all) if (p?.connected && p.index === i && padsOn.length < 4) padsOn.push(p);
   if (!padsOn.length && first) padsOn.push(first);
   return padsOn;
 }
 
-// The controller on the screen, for who has none (matriz-paridade.md §3). Automático: there while no real one is used, and
-// back when the screen is touched; Sempre; Desligado: only the menu's button, while no real one is used. Settings and the
+// The controller on the screen, for who has none (matriz-paridade.md §3). Automático: there while no real one is connected, and
+// back when the screen is touched; Sempre; Desligado: only the menu's button, while no real one is connected. Settings and the
 // game's menu write gbPadMode (auto|always|off), gbPadSize (s|m|l), gbPadAlpha (30-80), gbPadGuide ("1": the Xbox button)
 // and call gbPadPrefsChanged(); it is read again each time the controller comes back too.
 const touch = navigator.maxTouchPoints > 0, vpad = $("#vpad");
@@ -765,10 +766,10 @@ function padPrefs() {
   zones = null;
 }
 window.gbPadPrefsChanged = padPrefs; addEventListener("storage", padPrefs); addEventListener("resize", () => zones = null); padPrefs();
-const realUsed = all => all.some(p => used.includes(p.index)); // one that was never used may not be a controller
-const padOnScreen = (all = pads()) => !!game && !game.watch && touch && (padMode === "always" || padMode === "auto" && (touchWins || !realUsed(all)));
+const realOn = all => all.some(real); // connected is enough, but browsers only tell of a controller after its first button
+const padOnScreen = (all = pads()) => !!game && !game.watch && touch && (padMode === "always" || padMode === "auto" && (touchWins || !realOn(all)));
 // with a real one in use too (Sempre, or the screen touched), the screen's presses join the first real one's
-const drawnOnly = [drawn], players = (all = pads()) => padOnScreen(all) && !realUsed(all) ? drawnOnly : all;
+const drawnOnly = [drawn], players = (all = pads()) => padOnScreen(all) && !realOn(all) ? drawnOnly : all;
 video.addEventListener("pointerdown", () => { if (game && padMode === "auto") touchWins = true; }); // before its click: no menu, the controller comes back
 $("#vpad [data-menu]").onclick = openMenu; // Desligado: the button alone takes touches
 function padSet(v) { // "pad", "only" (the menu's button) or "" (hidden)
@@ -864,7 +865,7 @@ setTimeout(function padLoop() { try { padTick(); } finally { setTimeout(padLoop,
 function padTick() {
   const all = pads(), list = players(all), p = list[0], live = stage.classList.contains("live"), guide = p !== drawn && !!p?.buttons[16]?.pressed, now = performance.now();
   if (touchWins && all.some(q => used.includes(q.index) && q.buttons.some(b => b.pressed))) touchWins = false; // Automático: a real one in use hides the screen's
-  const view = !game || !live || game.watch || !touch ? "" : padOnScreen(all) ? "pad" : padMode === "off" && !realUsed(all) ? "only" : "";
+  const view = !game || !live || game.watch || !touch ? "" : padOnScreen(all) ? "pad" : padMode === "off" && !realOn(all) ? "only" : "";
   if (view !== padView) padSet(view);
   if (guide && !guideAt) guideAt = now;
   if (guide && game && live && now - guideAt > 500) guideToPC = true;
@@ -897,7 +898,8 @@ function navigate(p) {
     const once = ["a", "b", "x", "y", "start", "select"].includes(k);
     if (nav[k] && (once || now < nav[k])) continue;
     nav[k] = now + (nav[k] ? 130 : 350);
-    if (k === "a") document.activeElement?.click?.();
+    document.documentElement.classList.add("pad"); // after a touch the browser wouldn't show where the focus is
+    if (k === "a") { const on = chosenHere(); if (!on) move(k); if (on || document.activeElement === $("#games")) document.activeElement.click(); }
     else if (k === "b") { if (topDialog()) topDialog().close(); else if (game && (inFull() || app || game.inline)) { menu = false; overlay(); } }
     else if (["x", "y", "start", "select"].includes(k)) { if (!game && !topDialog() && !$("#library").hidden) listButton(k); }
     else if ("lr".includes(k)) { if (!game && !topDialog()) step(k === "l" ? -1 : 1); }
@@ -911,11 +913,14 @@ function listButton(k) {
   if (k === "x") { const g = games.find(g => g.by); return g ? play(g) : toast("Ninguém está jogando agora."); }
   const open = games.find(g => g.close); if (open) endGame(open.name);
 }
+addEventListener("pointerdown", () => document.documentElement.classList.remove("pad"), true);
+const scope = () => topDialog() || (game ? $("#over") : document.body);
+const chosenHere = () => document.activeElement !== document.body && scope().contains(document.activeElement);
 function move(dir) {
   if (document.activeElement === $("#games") && (dir === "left" || dir === "right")) return step(dir === "left" ? -1 : 1);
-  const all = [...document.querySelectorAll("button, select, input, #games")].filter(e => e.getClientRects().length && (topDialog() || (game ? $("#over") : document.body)).contains(e));
+  const all = [...document.querySelectorAll("button, select, input, #games")].filter(e => e.getClientRects().length && scope().contains(e));
   const now = document.activeElement, from = all.includes(now) ? now.getBoundingClientRect() : null;
-  if (!from) return (topDialog() || game ? all[0] : $("#games"))?.focus({ preventScroll: true });
+  if (!from) return (all.includes($("#games")) ? $("#games") : all[0])?.focus({ preventScroll: true });
   const v = dir === "up" || dir === "down", sign = dir === "up" || dir === "left" ? -1 : 1;
   const mid = r => [r.left + r.width / 2, r.top + r.height / 2], [fx, fy] = mid(from);
   let best = null, bestD = Infinity;
@@ -926,7 +931,7 @@ function move(dir) {
   best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
 }
 const padText = () => $("#padState").textContent = pads().length ? "A  Jogar     LB RB  Trocar     Y  Opções do jogo     ☰  Configurações" : mobile ? "Sem controle ligado: ele aparece na tela durante o jogo" : "Ligue um controle neste computador e aperte um botão";
-addEventListener("gamepadconnected", padText); addEventListener("gamepaddisconnected", padText); padText();
+addEventListener("gamepadconnected", e => { if (real(e.gamepad)) touchWins = false; padText(); }); addEventListener("gamepaddisconnected", padText); padText();
 
 // ---- the rest
 $("#paste").onsubmit = e => {
@@ -1006,7 +1011,7 @@ const padSize = () => valid("gbPadSize", PADSIZE, "m"), padAlpha = () => (PADALP
 async function pickPadSize() { const v = await pick("Tamanho do controle na tela", "", Object.entries(PADSIZE), padSize()); if (v) { localStorage.setItem("gbPadSize", v); padPrefs(); } }
 async function pickPadAlpha() { const v = await pick("Transparência do controle na tela", "", PADALPHA, padAlpha()[0]); if (v) { localStorage.setItem("gbPadAlpha", v); padPrefs(); } }
 async function pickPadMode() { // in the game's menu its size and transparency too, as Configurações › Controles e toque
-  const m = await pick("Controle na tela", "Automático: aparece sem controle ligado e some quando você usa um.", [...Object.entries(PADMODE),
+  const m = await pick("Controle na tela", "Automático: some quando você liga um controle e volta se você tocar na tela.", [...Object.entries(PADMODE),
     ["size", `Tamanho (${PADSIZE[padSize()]})`], ["alpha", `Transparência (${padAlpha()[1]})`]], readMode());
   if (m === "size") return pickPadSize();
   if (m === "alpha") return pickPadAlpha();

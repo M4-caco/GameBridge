@@ -4,7 +4,7 @@ const { chromium } = require("playwright-core");
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
 
 const site = path.join(__dirname, ".."), types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".json": "application/json" };
-const hook = `\nwindow.__t = { drawn, go() { conn = { welcome: { guest: true }, pad: {}, closed: false }; game = { name: "Teste", live: true, inline: true }; stage.hidden = false; menu = false; overlay(); } };\n`;
+const hook = `\nwindow.__t = { drawn, go() { conn = { welcome: { guest: true }, pad: {}, pc: { getStats: async () => new Map() }, closed: false }; game = { name: "Teste", live: true, inline: true }; stage.hidden = false; menu = false; overlay(); } };\n`;
 const server = http.createServer((q, r) => {
   const name = q.url.split("?")[0] === "/" ? "index.html" : q.url.split("?")[0].slice(1), file = path.join(site, name);
   if (!file.startsWith(site) || !fs.existsSync(file)) { r.writeHead(404); return r.end(); }
@@ -72,5 +72,26 @@ const server = http.createServer((q, r) => {
 
   await fire("pointerdown", 10, await mid("[data-menu]")); await fire("pointerup", 10, await mid("[data-menu]"));
   await p.waitForSelector("#vpad", { state: "hidden" }); assert.equal(await p.evaluate(() => document.querySelector("#stage").classList.contains("live")), false); step("the PRO2SIR button opens the menu");
+
+  // a real controller, made up: connected (as the browser tells the page) with nothing pressed yet
+  await p.evaluate(() => { window.__pad = { connected: true, index: 0, id: "GameSir", mapping: "", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.__all = []; navigator.getGamepads = () => window.__all; });
+  const plug = on => p.evaluate(on => { window.__all = on ? [window.__pad] : []; window.dispatchEvent(Object.assign(new Event(on ? "gamepadconnected" : "gamepaddisconnected"), { gamepad: window.__pad })); }, on);
+  const press = async n => { await p.evaluate(n => { window.__pad.buttons[n].pressed = true; }, n); await p.waitForTimeout(80); await p.evaluate(n => { window.__pad.buttons[n].pressed = false; }, n); await p.waitForTimeout(80); };
+  const at = () => p.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return { id: e.id || e.textContent.slice(0, 20), seen: s.boxShadow !== "none" && s.boxShadow.includes("255, 106, 0") || s.outlineStyle === "solid" }; });
+  await p.touchscreen.tap(20, 20); // the menu was opened, and closed again, by a finger
+  await p.waitForSelector("#vpad:not([hidden])");
+  await plug(true); await p.waitForSelector("#vpad", { state: "hidden", timeout: 1000 }); step("a controller is connected: the screen's hides before any button");
+  await p.touchscreen.tap(430, 150); await p.waitForSelector("#vpad:not([hidden])"); step("a touch brings it back");
+  await plug(false); await plug(true); await p.waitForSelector("#vpad", { state: "hidden", timeout: 1000 }); step("connected again: hides again");
+  await plug(false); await p.waitForSelector("#vpad:not([hidden])"); step("disconnected: the screen's comes back");
+  await fire("pointerdown", 11, await mid("[data-menu]")); await fire("pointerup", 11, await mid("[data-menu]")); await p.waitForSelector("#vpad", { state: "hidden" });
+  await plug(true); await press(0);
+  assert.deepEqual(await at(), { id: "full", seen: true }); step("A with nothing chosen: shows where it is, doesn't press blindly");
+  await press(15); let now = await at(); assert.ok(now.seen && now.id !== "full", JSON.stringify(now)); step("the cross moves in the game's menu, and it shows");
+  await p.evaluate(() => document.querySelector("#ovMore").focus()); await press(0); await p.waitForSelector("#settings[open]");
+  await press(13); now = await at(); assert.ok(now.seen, JSON.stringify(now)); const first = now.id; await press(13); now = await at(); assert.ok(now.seen && now.id !== first, JSON.stringify(now)); step("and in the settings");
+  await p.evaluate(() => { window.__pad.axes[1] = -1; }); await p.waitForTimeout(80); await p.evaluate(() => { window.__pad.axes[1] = 0; }); await p.waitForTimeout(80);
+  now = await at(); assert.ok(now.seen && now.id === first, JSON.stringify(now)); step("the stick too");
+  await press(1); assert.equal(await p.evaluate(() => document.querySelector("#settings").open), false); step("B goes back");
   await browser.close(); server.close();
 })().catch(e => { console.log("FAILED", e); process.exit(1); });

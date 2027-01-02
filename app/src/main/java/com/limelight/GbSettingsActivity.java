@@ -358,7 +358,7 @@ public class GbSettingsActivity extends Activity {
                         v -> prefs.edit().putString(Game.GB_TOUCH, v).apply());
                 info("Teclado", "Toque com 3 dedos");
                 section("Controle na tela");
-                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você usa um. O botão PRO2SIR, embaixo no meio, abre o menu do jogo (também com o controle na tela desligado), e lá isto também muda.",
+                choice("Mostrar", "Automático: aparece quando não há controle ligado e some quando você liga um. O botão PRO2SIR, embaixo no meio, abre o menu do jogo (também com o controle na tela desligado), e lá isto também muda.",
                         PAD_MODE_LABEL, PAD_MODES, java.util.Arrays.asList(PAD_MODES).indexOf(prefs.getString(PAD_MODE, "auto")),
                         v -> prefs.edit().putString(PAD_MODE, v).apply());
                 choice("Tamanho", null, PAD_SIZE_LABEL, PAD_SIZES,
