@@ -256,6 +256,11 @@ func testSite(t *testing.T, host *App, s *Sunshine) {
 	if err := host.web.pairDevice(&caio); err != nil {
 		t.Fatal(err)
 	}
+	for range 3 { // how long the phone waits for its list, and what it is made of
+		took := func(f func()) time.Duration { at := time.Now(); f(); return time.Since(at).Round(time.Millisecond) }
+		t.Logf("list of games: %v (applist %v, serverinfo %v, covers %v)", took(func() { must(host.web.listGames(caio)) }),
+			took(func() { must(caio.ask(true, "applist", nil)) }), took(func() { must(caio.ask(true, "serverinfo", nil)) }), took(func() { must(s.apps()) }))
+	}
 	other := ""
 	for _, g := range must(host.web.listGames(caio)) {
 		if g.Name == "Outro Jogo" {

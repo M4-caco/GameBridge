@@ -67,7 +67,7 @@ PRO2SIR → Outro PC → Deixar alguém jogar aqui → **Criar convite**. A mens
 
 **De outra casa**
 
-O mesmo link serve: o site tenta o caminho direto e, se não der, combina outro com o PC (veja “Como funciona”). O dono pode desligar isso em Celular → **Jogar no navegador fora de casa**. Se não conectar, a página diz se o PC não respondeu ou se a internet não deixou.
+O mesmo link serve: o site tenta o caminho direto e, se ele demorar quase um segundo, combina outro com o PC ao mesmo tempo (veja “Como funciona”). O dono pode desligar isso em Celular → **Jogar no navegador fora de casa**. Se não conectar, a página diz se o PC não respondeu ou se a internet não deixou.
 
 | Internet de quem joga | Internet do PC | Conecta? |
 |---|---|---|

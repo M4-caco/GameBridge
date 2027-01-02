@@ -356,7 +356,8 @@ let games = [], chosen = -1;
 async function library() {
   show("library");
   const c = conn;
-  ({ games } = await (c.list || c.ask({ t: "games" }))); c.list = null;
+  const asked = c.list || c.ask({ t: "games" }); c.list = null; // the first one went with the hello
+  ({ games } = await asked);
   dropOld(games).catch(() => {});
   const off = hiddenHere(); games = games.filter(g => !off.includes(g.name));
   $("#none").hidden = games.length > 0; $("#info").hidden = $("#games").hidden = !games.length;
