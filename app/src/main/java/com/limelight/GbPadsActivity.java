@@ -216,9 +216,8 @@ public class GbPadsActivity extends Activity implements InputManager.InputDevice
         } else if (shown == null || shown.getId() != dev.getId()) show(dev);
         int k = e.getKeyCode() == KeyEvent.KEYCODE_UNKNOWN ? -e.getScanCode() : e.getKeyCode(); // one Android doesn't know: told apart by its scan code
         boolean b = k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_BACK; // some controllers send B as Back
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-            pad.down.add(k);
-            if (b) hold(true);
+        if (e.getAction() == KeyEvent.ACTION_DOWN) { // not by the repeat count: Android counts a second unknown key as a repeat of the first
+            if (pad.down.add(k) && b) hold(true);
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
             pad.down.remove(k);
             if (b) hold(false);
