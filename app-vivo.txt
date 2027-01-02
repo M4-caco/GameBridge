@@ -1,0 +1,15 @@
+scanQr em 1785,125 1901,241
+--- ícone QR: pid=2376     topResumedActivity=ActivityRecord{649d01 u0 app.gamebridge.debug/com.journeyapps.barcodescanner.CaptureActivity t8}
+scanQrBig em 1012,659 1514,785
+--- botão grande: pid=2376     topResumedActivity=ActivityRecord{658e7fa u0 app.gamebridge.debug/com.journeyapps.barcodescanner.CaptureActivity t8}
+--- tela de jogos: pid=4730     topResumedActivity=ActivityRecord{14ad3ac u0 app.gamebridge.debug/com.limelight.AppView t9}
+settingsButton em 2069,125 2185,241
+--- configurações: pid=5639     topResumedActivity=ActivityRecord{f3fac1e u0 app.gamebridge.debug/com.limelight.GbSettingsActivity t10}
+--- configurações, depois de entrar e voltar: pid=5639       topResumedActivity=ActivityRecord{1f8eef1 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+--- testador de controles: pid=6350     topResumedActivity=ActivityRecord{7ad397a u0 app.gamebridge.debug/com.limelight.GbPadsActivity t12}
+--- gamesir: aberto pelo controle: pid=6458     topResumedActivity=ActivityRecord{f2a8d72 u0 app.gamebridge.debug/com.limelight.GbPadsActivity t13}
+--- gamesir: depois de segurar B: pid=6458     topResumedActivity=ActivityRecord{dbb12db u0 app.gamebridge.debug/com.limelight.GbSettingsActivity t13}
+--- dualsense: aberto pelo controle: pid=7050     topResumedActivity=ActivityRecord{f7fa861 u0 app.gamebridge.debug/com.limelight.GbPadsActivity t14}
+--- dualsense: depois de segurar B: pid=7050     topResumedActivity=ActivityRecord{ad00b4f u0 app.gamebridge.debug/com.limelight.GbSettingsActivity t14}
+--- xbox: aberto pelo controle: pid=7189     topResumedActivity=ActivityRecord{c0caf23 u0 app.gamebridge.debug/com.limelight.GbPadsActivity t15}
+--- xbox: depois de segurar B: pid=7189     topResumedActivity=ActivityRecord{17fdfa3 u0 app.gamebridge.debug/com.limelight.GbSettingsActivity t15}
