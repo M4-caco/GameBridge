@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -92,6 +93,11 @@ func TestGuestPairingForReal(t *testing.T) {
 	}
 	t.Logf("brought: %v", readBrought(partsDir()))
 	state, msg := "", ""
+	t.Cleanup(func() { // the uninstall test takes the service's log away
+		if b, err := os.ReadFile(filepath.Join(serviceDir(), "config", "sunshine.log")); err == nil && t.Failed() {
+			os.WriteFile(filepath.Join(os.TempDir(), "servico.log"), b, 0o644)
+		}
+	})
 	for i := 0; i < 150 && state != "ok"; i++ {
 		state, msg = host.SunshineState()
 		time.Sleep(2 * time.Second)
@@ -811,24 +817,15 @@ func TestOldInstallForReal(t *testing.T) {
 			runBat(filepath.Join(old, bat+".bat"), "")
 		}
 	}
-	// the automatic update: silent, and nothing about the service changes
-	if out, err := exec.Command(setupProgram(t), "/VERYSILENT").CombinedOutput(); err != nil {
-		t.Errorf("update: %v %s", err, out)
-	}
-	cfg, _ := configPath()
-	open := false
-	for i := 0; i < 30 && !open; i++ {
-		time.Sleep(time.Second)
-		_, _, open = runningInstance(cfg)
-	}
-	if !open {
-		t.Error("PRO2SIR didn't come back after the update")
-	}
 	before := visible(t)
 	if dir := serviceDir(); !strings.EqualFold(dir, old) {
 		t.Fatalf("the service's folder: %s", dir)
 	}
-	host, err := NewApp(filepath.Join(t.TempDir(), "host.json"))
+	cfg, err := configPath() // the real one: PRO2SIR opens with it below
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := NewApp(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -842,6 +839,23 @@ func TestOldInstallForReal(t *testing.T) {
 	}
 	if _, err := host.CreateInvite("Ana"); err != nil {
 		t.Error(err)
+	}
+	// the automatic update: silent, and the service and its login go on as they were
+	if out, err := exec.Command(setupProgram(t), "/VERYSILENT").CombinedOutput(); err != nil {
+		t.Errorf("update: %v %s", err, out)
+	}
+	var st struct{ Sunshine, SunshineMsg string }
+	for i := 0; i < 40 && st.Sunshine != "ok"; i++ {
+		time.Sleep(time.Second)
+		if url, _, open := runningInstance(cfg); open {
+			if resp, err := callInstance("GET", url, "/api/status"); err == nil {
+				json.NewDecoder(resp.Body).Decode(&st)
+				resp.Body.Close()
+			}
+		}
+	}
+	if st.Sunshine != "ok" {
+		t.Errorf("PRO2SIR after the update: %+v", st)
 	}
 	muteService(true)
 	// a click on install, and then uninstalling PRO2SIR with its parts: the person's service must not move

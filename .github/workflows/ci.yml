@@ -152,7 +152,7 @@ jobs:
       - name: Registro do serviço
         if: failure()
         shell: pwsh
-        run: Get-ChildItem 'C:\Program Files\PRO2SIR\Transmissao\config\*.log' | % { $_.Name; Select-String -Path $_ -Pattern 'Error|Warning|Fatal|Executing|session|CLIENT|Virtual Display|Configuration UI|Terminat|shutdown|version|Changing|topology' | % Line | Select-Object -Last 150 }
+        run: Get-ChildItem "$env:TEMP\servico.log" -ErrorAction SilentlyContinue | % { $_.Name; Select-String -Path $_ -Pattern 'Error|Warning|Fatal|Executing|session|CLIENT|Virtual Display|Configuration UI|Terminat|shutdown|version|Changing|topology' | % Line | Select-Object -Last 150 }
 
   release:
     name: Publicar downloads
